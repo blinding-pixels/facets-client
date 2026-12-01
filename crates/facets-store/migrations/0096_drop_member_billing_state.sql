@@ -1,0 +1,3 @@
+ALTER TABLE space_member_authority DROP COLUMN billing_state;
+
+ALTER TABLE space_membership_reconciliation_candidate_members DROP COLUMN billing_state;

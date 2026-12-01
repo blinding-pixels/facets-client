@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Facets saves the files you export to the Facets Exports folder in Downloads.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Facets uses the camera only to scan the code shown on your other device when you add a device.</string>
+  <key>LSRequiresCarbon</key>
+  <false/>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>app.facets.link-callback</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>facets</string>
+      </array>
+    </dict>
+  </array>
+</dict>
+</plist>

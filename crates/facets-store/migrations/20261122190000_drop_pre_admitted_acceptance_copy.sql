@@ -1,0 +1,1 @@
+ALTER TABLE delivered_invite_relay_material DROP COLUMN pre_admitted_acceptance_package;

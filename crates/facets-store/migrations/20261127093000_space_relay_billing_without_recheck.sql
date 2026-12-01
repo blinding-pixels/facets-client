@@ -1,0 +1,1 @@
+ALTER TABLE space_relay_billing_status DROP COLUMN recheck_at_unix_ms;

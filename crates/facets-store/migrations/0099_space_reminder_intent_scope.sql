@@ -1,0 +1,1 @@
+CREATE INDEX idx_background_reminder_intents_space_workspace ON background_reminder_intents (space_id, workspace_id);

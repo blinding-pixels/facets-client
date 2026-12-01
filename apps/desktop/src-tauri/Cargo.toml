@@ -1,0 +1,70 @@
+[package]
+name = "facets-desktop"
+version = "0.1.4"
+edition = "2021"
+publish = false
+
+[features]
+perf-observers = ["facets-host/perf-observers", "facets-runtime/perf-observers"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64 = "0.22"
+async-trait = "0.1"
+arboard = { version = "3.7.0", default-features = false, features = ["image-data"] }
+bip39 = "2"
+facets-bridge = { path = "../../../crates/facets-bridge", features = ["specta-types"] }
+facets-dispatch = { path = "../../../crates/facets-dispatch" }
+facets-host = { path = "../../../crates/facets-host", features = ["specta-types"] }
+facets-ipc = { path = "../../../crates/facets-ipc", features = ["capture-onnx", "specta-types"] }
+facets-ipc-bindings = { path = "../../../tools/ipc-bindings" }
+facets-runtime = { path = "../../../crates/facets-runtime" }
+facets-sync = { path = "../../../crates/facets-sync" }
+facets-zeroizing-buffer = { path = "../../../crates/facets-zeroizing-buffer" }
+image = { version = "0.25.8", default-features = false, features = ["png"] }
+rand_core = { version = "0.9", features = ["os_rng"] }
+reqwest = { version = "0.13.3", default-features = false, features = ["json", "rustls"] }
+rfd = { version = "0.17.2", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+specta = { version = "=2.0.0-rc.25", features = ["derive", "serde_json"] }
+specta-serde = "=0.0.12"
+specta-typescript = "=0.0.12"
+tauri = { version = "2", features = [] }
+tauri-plugin-updater = "=2.10.1"
+tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
+time = { version = "0.3", features = ["formatting", "parsing"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time"] }
+zeroize = { version = "1", features = ["serde"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.6", features = ["alloc"] }
+core-foundation = "0.10.1"
+objc2 = { version = "0.6", features = ["std"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSAccessibilityConstants", "NSAccessibilityElement", "NSAccessibilityProtocols", "NSApplication", "NSAttributedString", "NSButton", "NSColor", "NSControl", "NSFont", "NSGraphics", "NSResponder", "NSStringDrawing", "NSText", "NSTextField", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", features = ["block2", "NSArray", "NSDictionary", "NSDistributedNotificationCenter", "NSError", "NSNotification", "NSOperation", "NSProcessInfo", "NSString", "NSTimeZone"] }
+objc2-user-notifications = { version = "0.3", features = ["block2", "UNNotification", "UNNotificationAction", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+facets-runtime = { path = "../../../crates/facets-runtime", features = ["test-support"] }
+tauri = { version = "2", features = ["test"] }
+tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+libc = "0.2"
+objc2-foundation = { version = "0.3", features = ["NSURL"] }
+objc2-user-notifications = { version = "0.3", features = ["UNNotificationAttachment"] }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "facets-desktop"
+path = "src/desktop_entry_source.rs"
+

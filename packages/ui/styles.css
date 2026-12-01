@@ -1,0 +1,113 @@
+@import "./tokens.css";
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  /* Desktop app, not a page: no rubber-band bounce past the edges. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    /* Numbers line up in lists, counts and times. */
+    font-variant-numeric: tabular-nums;
+    /* Interface text is not selectable, as in native Mac apps... */
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* ...but anything worth copying is: fields, the document editor (read-only
+     too), the legal text, and status or alert messages (so an error reference
+     can be copied). */
+  input,
+  textarea,
+  [contenteditable="true"],
+  .ProseMirror,
+  pre,
+  [role="status"],
+  [role="alert"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  button,
+  a {
+    font: inherit;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  }
+
+  /* Images and links are not drag sources. */
+  img,
+  a {
+    -webkit-user-drag: none;
+  }
+
+  /* Headings take focus so VoiceOver lands on the new view or state. They are
+     not controls, so they draw no box. A page title (h1) is self-evidently
+     where you are; a section heading that takes focus after a state change
+     gets an underline so sighted keyboard users can see where focus went. */
+  :is(h1, h2, h3, h4)[tabindex="-1"]:focus {
+    outline: none;
+  }
+
+  :is(h2, h3, h4)[tabindex="-1"]:focus-visible {
+    text-decoration: underline;
+    text-decoration-color: var(--color-primary);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* Unlayered on purpose so it wins over the decorative border utilities: a text
+   field, menu or text area is only recognisable by its edge, so that edge
+   meets 3:1 non-text contrast (WCAG 1.4.11). Cards and dividers keep the
+   faint fold hairline. Borderless fields (border-0) are unaffected. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+select,
+textarea {
+  border-color: var(--color-muted);
+}
+
+.error-slip {
+  transform-origin: bottom center;
+  animation: error-slip-unfold 260ms var(--press-ease) both;
+}
+
+.error-slip[data-state="folding"] {
+  animation: error-slip-fold 180ms var(--press-ease) both;
+}
+
+@keyframes error-slip-unfold {
+  from {
+    transform: perspective(40rem) rotateX(-90deg);
+  }
+  to {
+    transform: perspective(40rem) rotateX(0deg);
+  }
+}
+
+@keyframes error-slip-fold {
+  from {
+    transform: perspective(40rem) rotateX(0deg);
+  }
+  to {
+    transform: perspective(40rem) rotateX(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .error-slip,
+  .error-slip[data-state="folding"] {
+    animation-duration: 1ms;
+  }
+}

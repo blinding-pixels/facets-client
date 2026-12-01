@@ -1,0 +1,25 @@
+[package]
+name = "facets-runtime-authority-checks"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/runtime_authority_checks_crate.rs"
+test = false
+
+[features]
+default = []
+# Compatibility alias for in-flight builders; diagnostics are always enabled. Remove after #923 follow-ups.
+alpha-diagnostics = []
+test-support = ["facets-runtime-foundation/test-support"]
+
+[dependencies]
+facets-runtime-foundation = { path = "../facets-runtime-foundation" }
+facets-crypto = { path = "../facets-crypto" }
+facets-store = { path = "../facets-store" }
+facets-sync = { path = "../facets-sync" }
+time = { version = "0.3", features = ["formatting", "parsing"] }
+
+[lints]
+workspace = true

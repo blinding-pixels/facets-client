@@ -1,0 +1,18 @@
+[package]
+name = "facets-authority-judge"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+facets-sync = { path = "../facets-sync" }
+facets-crypto = { path = "../facets-crypto" }
+serde_json = "1"
+
+[dev-dependencies]
+facets-sync = { path = "../facets-sync", features = ["test-support"] }
+facets-crypto = { path = "../facets-crypto", features = ["test-support"] }
+base64 = "0.22"
+
+[lints]
+workspace = true

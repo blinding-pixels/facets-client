@@ -1,0 +1,1 @@
+ALTER TABLE space_membership_reconciliation_candidates DROP COLUMN pending_payload_bytes;

@@ -1,0 +1,33 @@
+[package]
+name = "facets-runtime-profile-avatar"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/runtime_profile_avatar_crate.rs"
+test = false
+
+[features]
+default = []
+# Compatibility alias for in-flight builders; diagnostics are always enabled. Remove after #923 follow-ups.
+alpha-diagnostics = []
+test-support = ["facets-runtime-foundation/test-support"]
+
+[dependencies]
+facets-runtime-foundation = { path = "../facets-runtime-foundation" }
+base64 = "0.22"
+facets-crypto = { path = "../facets-crypto" }
+facets-store = { path = "../facets-store" }
+facets-sync = { path = "../facets-sync" }
+image = { version = "0.25.8", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+facets-runtime-foundation = { path = "../facets-runtime-foundation", features = ["test-support"] }
+facets-crypto = { path = "../facets-crypto", features = ["test-support"] }
+tempfile = "3"
+tokio = { version = "1", features = ["net", "rt", "test-util"] }
+
+[lints]
+workspace = true

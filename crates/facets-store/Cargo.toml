@@ -1,0 +1,37 @@
+[package]
+name = "facets-store"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+test-support = []
+# Compatibility alias for in-flight builders; diagnostics are always enabled. Remove after #923 follow-ups.
+alpha-diagnostics = []
+perf-observers = []
+
+[dependencies]
+facets-authority-judge = { path = "../facets-authority-judge" }
+facets-crypto = { path = "../facets-crypto" }
+facets-sync = { path = "../facets-sync" }
+fs2 = "0.4"
+rusqlite = { version = "=0.32.1", default-features = false, features = ["bundled-sqlcipher-vendored-openssl", "functions", "hooks"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zeroize = "1"
+yrs = "=0.28.0"
+
+[dev-dependencies]
+rusqlite = { version = "=0.32.1", default-features = false, features = ["hooks"] }
+base64 = "0.22"
+ed25519-dalek = { version = "2", default-features = false }
+facets-crypto = { path = "../facets-crypto", features = ["test-support"] }
+facets-sync = { path = "../facets-sync", features = ["test-support"] }
+tempfile = "3"
+trybuild = "1"
+
+[lints]
+workspace = true

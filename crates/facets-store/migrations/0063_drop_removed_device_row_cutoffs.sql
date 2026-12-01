@@ -1,0 +1,1 @@
+DROP TABLE sync_removed_device_row_cutoffs;

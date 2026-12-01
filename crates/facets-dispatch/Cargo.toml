@@ -1,0 +1,24 @@
+[package]
+name = "facets-dispatch"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/dispatch_crate.rs"
+
+[dependencies]
+async-trait = "0.1"
+facets-ipc = { path = "../facets-ipc" }
+facets-sync = { path = "../facets-sync" }
+facets-runtime = { path = "../facets-runtime" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+facets-runtime = { path = "../facets-runtime", features = ["test-support"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[lints]
+workspace = true

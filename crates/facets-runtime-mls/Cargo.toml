@@ -1,0 +1,26 @@
+[package]
+name = "facets-runtime-mls"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/runtime_mls_crate.rs"
+test = false
+
+[features]
+default = []
+# Compatibility alias for in-flight builders; diagnostics are always enabled. Remove after #923 follow-ups.
+alpha-diagnostics = []
+test-support = ["facets-runtime-foundation/test-support"]
+
+[dependencies]
+facets-authority-judge = { path = "../facets-authority-judge" }
+facets-runtime-foundation = { path = "../facets-runtime-foundation" }
+facets-crypto = { path = "../facets-crypto" }
+facets-store = { path = "../facets-store" }
+facets-sync = { path = "../facets-sync" }
+serde_json = { version = "1", features = ["raw_value"] }
+
+[lints]
+workspace = true

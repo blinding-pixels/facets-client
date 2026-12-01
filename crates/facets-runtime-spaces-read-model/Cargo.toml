@@ -1,0 +1,30 @@
+[package]
+name = "facets-runtime-spaces-read-model"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/runtime_spaces_read_model_crate.rs"
+test = false
+
+[features]
+default = []
+# Compatibility alias for in-flight builders; diagnostics are always enabled. Remove after #923 follow-ups.
+alpha-diagnostics = []
+test-support = ["facets-runtime-foundation/test-support"]
+
+[dependencies]
+facets-runtime-foundation = { path = "../facets-runtime-foundation" }
+facets-crypto = { path = "../facets-crypto" }
+facets-store = { path = "../facets-store" }
+facets-sync = { path = "../facets-sync" }
+
+[dev-dependencies]
+facets-runtime-foundation = { path = "../facets-runtime-foundation", features = ["test-support"] }
+facets-crypto = { path = "../facets-crypto", features = ["test-support"] }
+tempfile = "3"
+tokio = { version = "1", features = ["net", "rt", "test-util"] }
+
+[lints]
+workspace = true

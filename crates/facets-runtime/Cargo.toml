@@ -1,0 +1,77 @@
+[package]
+name = "facets-runtime"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/runtime_crate.rs"
+
+[features]
+# Compatibility alias for in-flight builders; diagnostics are always enabled. Remove after #923 follow-ups.
+alpha-diagnostics = []
+perf-observers = ["facets-runtime-foundation/perf-observers", "facets-store/perf-observers"]
+test-support = ["facets-runtime-space-mutations/test-support", "facets-runtime-file-workflows/test-support", "facets-runtime-profile-avatar/test-support", "facets-runtime-shared-surfaces/test-support", "facets-runtime-search/test-support", "facets-runtime-spaces-read-model/test-support", "facets-runtime-foundation/test-support", "facets-store/test-support", "facets-sync/test-support", "facets-runtime-backup/test-support", "facets-runtime-background/test-support", "facets-runtime-authority-checks/test-support", "facets-runtime-invites/test-support", "facets-runtime-security-engine/test-support", "facets-runtime-account/test-support", "facets-runtime-control/test-support", "facets-runtime-cloud-session/test-support", "facets-runtime-identity/test-support", "facets-runtime-project-documents/test-support", "facets-runtime-sync-orchestration/test-support", "facets-runtime-mls/test-support"]
+
+[dependencies]
+facets-authority-judge = { path = "../facets-authority-judge" }
+facets-runtime-space-mutations = { path = "../facets-runtime-space-mutations" }
+facets-runtime-file-workflows = { path = "../facets-runtime-file-workflows" }
+facets-runtime-profile-avatar = { path = "../facets-runtime-profile-avatar" }
+facets-runtime-shared-surfaces = { path = "../facets-runtime-shared-surfaces" }
+facets-runtime-search = { path = "../facets-runtime-search" }
+facets-runtime-spaces-read-model = { path = "../facets-runtime-spaces-read-model" }
+facets-runtime-backup = { path = "../facets-runtime-backup" }
+facets-runtime-background = { path = "../facets-runtime-background" }
+facets-runtime-authority-checks = { path = "../facets-runtime-authority-checks" }
+facets-runtime-invites = { path = "../facets-runtime-invites" }
+facets-runtime-security-engine = { path = "../facets-runtime-security-engine" }
+facets-runtime-account = { path = "../facets-runtime-account" }
+facets-runtime-control = { path = "../facets-runtime-control" }
+facets-runtime-cloud-session = { path = "../facets-runtime-cloud-session" }
+facets-runtime-identity = { path = "../facets-runtime-identity" }
+facets-runtime-project-documents = { path = "../facets-runtime-project-documents" }
+facets-runtime-sync-orchestration = { path = "../facets-runtime-sync-orchestration" }
+facets-runtime-foundation = { path = "../facets-runtime-foundation" }
+facets-runtime-mls = { path = "../facets-runtime-mls" }
+base64 = "0.22"
+facets-crypto = { path = "../facets-crypto" }
+facets-files-tree = { path = "../facets-files-tree" }
+facets-store = { path = "../facets-store" }
+facets-sync = { path = "../facets-sync" }
+hkdf = "0.13"
+infer = "0.19"
+image = { version = "0.25.8", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+hayro = "0.8"
+regex = "1"
+rand_core = "0.6"
+reqwest = { version = "0.13.3", default-features = false, features = ["blocking", "json", "rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+time = { version = "0.3", features = ["formatting", "parsing"] }
+tokio = { version = "1", features = ["net", "rt-multi-thread", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+xattr = "1.6.1"
+
+[dev-dependencies]
+futures-util = "0.3"
+axum = { version = "0.8", features = ["ws"] }
+facets-crypto = { path = "../facets-crypto", features = ["test-support"] }
+facets-runtime = { path = ".", features = ["test-support"] }
+facets-sync = { path = "../facets-sync", features = ["test-support"] }
+jsonwebtoken = { version = "10.3", features = ["aws_lc_rs"] }
+ring = "0.17"
+tempfile = "3"
+tokio = { version = "1", features = ["net", "rt", "test-util"] }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "facets-sync-courier-map"
+path = "src/bin/facets-sync-courier-map.rs"
+test = false
+bench = false
+

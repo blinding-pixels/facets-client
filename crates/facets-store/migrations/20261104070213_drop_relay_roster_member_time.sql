@@ -1,0 +1,1 @@
+ALTER TABLE space_membership_relay_roster_members DROP COLUMN updated_at_unix_ms;

@@ -1,0 +1,13 @@
+[package]
+name = "facets-ipc-bindings"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+facets-ipc = { path = "../../crates/facets-ipc", features = ["specta-types"] }
+specta = "=2.0.0-rc.25"
+specta-typescript = "=0.0.12"
+
+[lints]
+workspace = true

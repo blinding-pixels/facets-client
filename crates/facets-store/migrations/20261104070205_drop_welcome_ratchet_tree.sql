@@ -1,0 +1,1 @@
+ALTER TABLE space_membership_reconciliation_candidate_artifacts DROP COLUMN ratchet_tree_bytes;

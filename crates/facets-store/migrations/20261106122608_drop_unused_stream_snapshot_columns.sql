@@ -1,0 +1,4 @@
+ALTER TABLE sync_stream_authority DROP COLUMN active_snapshot_sequence;
+ALTER TABLE sync_stream_authority DROP COLUMN snapshot_activation_sequence;
+ALTER TABLE sync_stream_authority DROP COLUMN snapshot_activated_frontier_id;
+ALTER TABLE sync_stream_authority DROP COLUMN snapshot_activated_frontier_epoch;

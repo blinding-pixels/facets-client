@@ -1,0 +1,3 @@
+DROP TABLE file_tree_local_cursors;
+DROP TABLE sync_stream_head_observation;
+DROP TABLE sync_stream_head_attestation_suspicion;

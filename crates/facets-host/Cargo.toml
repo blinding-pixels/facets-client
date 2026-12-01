@@ -1,0 +1,35 @@
+[package]
+name = "facets-host"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+facets-bridge = { path = "../facets-bridge" }
+facets-dispatch = { path = "../facets-dispatch" }
+facets-ipc = { path = "../facets-ipc" }
+facets-runtime = { path = "../facets-runtime" }
+facets-sync = { path = "../facets-sync" }
+reqwest = { version = "0.13.3", default-features = false, features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+specta = { version = "=2.0.0-rc.25", features = ["derive"], optional = true }
+time = { version = "0.3", features = ["formatting", "parsing"] }
+tokio = { version = "1", features = ["macros", "sync", "time"] }
+uniffi = { version = "=0.32.2", optional = true }
+
+[build-dependencies]
+url = "2.5.8"
+
+[features]
+perf-observers = ["facets-runtime/perf-observers"]
+specta-types = ["dep:specta"]
+uniffi = ["dep:uniffi"]
+
+[dev-dependencies]
+facets-runtime = { path = "../facets-runtime", features = ["test-support"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[lints]
+workspace = true

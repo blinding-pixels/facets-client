@@ -1,0 +1,3 @@
+DROP INDEX idx_sync_mls_artifact_upload_outbox_claim;
+DROP INDEX idx_sync_mls_artifact_upload_outbox_stream_epoch;
+DROP TABLE sync_mls_artifact_upload_outbox;

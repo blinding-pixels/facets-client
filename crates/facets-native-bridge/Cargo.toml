@@ -1,0 +1,30 @@
+[package]
+name = "facets-native-bridge"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+test-support = []
+
+[dependencies]
+facets-bridge = { path = "../facets-bridge", features = ["uniffi"] }
+facets-host = { path = "../facets-host", features = ["uniffi"] }
+facets-ipc = { path = "../facets-ipc", features = ["uniffi"] }
+facets-runtime = { path = "../facets-runtime" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "time"] }
+uniffi = { version = "=0.32.2", features = ["tokio"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,17 @@
+DROP TABLE vault_backup_space_frontiers;
+DROP TABLE vault_backup_generation_request_aliases;
+DROP TABLE vault_backup_generations;
+
+DROP TRIGGER IF EXISTS vault_backup_configuration_active_coordinate_insert;
+DROP TRIGGER IF EXISTS vault_backup_configuration_active_coordinate_update;
+DROP TRIGGER IF EXISTS vault_backup_configuration_active_manifest_insert;
+DROP TRIGGER IF EXISTS vault_backup_configuration_active_manifest_update;
+DROP TABLE vault_backup_configuration;
+
+DROP TABLE vault_backup_recovery_space_journal;
+DROP TABLE vault_backup_recovery_journal;
+DROP TABLE vault_backup_recovery_pending_updates;
+DROP TABLE vault_backup_recovery_preparation;
+DROP TABLE space_device_recovery_events;
+
+DELETE FROM read_notifications WHERE entity_kind = 'vault-backup';

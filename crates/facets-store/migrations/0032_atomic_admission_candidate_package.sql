@@ -1,0 +1,2 @@
+ALTER TABLE space_membership_reconciliation_candidates
+ADD COLUMN admission_candidate_json BLOB;

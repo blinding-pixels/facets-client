@@ -1,0 +1,1 @@
+ALTER TABLE identity_assertion_publication_state DROP COLUMN countersignature_expires_at_unix_ms;

@@ -1,0 +1,2 @@
+ALTER TABLE space_membership_reconciliation_outbox
+  RENAME COLUMN target_member_public_key TO target_member_registration_commitment;

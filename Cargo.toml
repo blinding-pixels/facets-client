@@ -1,0 +1,51 @@
+[workspace]
+resolver = "2"
+members = [
+  "apps/desktop/src-tauri",
+  "crates/facets-authority-judge",
+  "crates/facets-bridge",
+  "crates/facets-capture-parser",
+  "crates/facets-crypto",
+  "crates/facets-dispatch",
+  "crates/facets-files-tree",
+  "crates/facets-host",
+  "crates/facets-ipc",
+  "crates/facets-native-bridge",
+  "crates/facets-runtime",
+  "crates/facets-runtime-account",
+  "crates/facets-runtime-authority-checks",
+  "crates/facets-runtime-background",
+  "crates/facets-runtime-backup",
+  "crates/facets-runtime-cloud-session",
+  "crates/facets-runtime-control",
+  "crates/facets-runtime-file-workflows",
+  "crates/facets-runtime-foundation",
+  "crates/facets-runtime-identity",
+  "crates/facets-runtime-invites",
+  "crates/facets-runtime-mls",
+  "crates/facets-runtime-profile-avatar",
+  "crates/facets-runtime-project-documents",
+  "crates/facets-runtime-search",
+  "crates/facets-runtime-security-engine",
+  "crates/facets-runtime-shared-surfaces",
+  "crates/facets-runtime-space-mutations",
+  "crates/facets-runtime-spaces-read-model",
+  "crates/facets-runtime-sync-orchestration",
+  "crates/facets-store",
+  "crates/facets-sync",
+  "crates/facets-zeroizing-buffer",
+  "tools/ipc-bindings",
+]
+
+[workspace.lints.clippy]
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+allow_attributes_without_reason = "deny"
+result_unit_err = "deny"
+manual_inspect = "allow"
+manual_ok_err = "allow"
+new_without_default = "allow"
+result_map_or_into_option = "allow"

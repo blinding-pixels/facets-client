@@ -1,0 +1,1 @@
+DROP TABLE sync_stream_compromise_policy;

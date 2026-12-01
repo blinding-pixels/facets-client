@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Facets",
+  "version": "0.1.4",
+  "identifier": "app.facets",
+  "build": {
+    "frontendDist": "../../web/dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev:web",
+    "beforeBuildCommand": "npm run build:web"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Facets",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 720
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data: asset: facets-file: http://facets-file.localhost; connect-src 'self' ipc: http://ipc.localhost",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: asset: http://asset.localhost facets-file: http://facets-file.localhost; connect-src 'self' ipc: http://ipc.localhost http://localhost:5173 ws://localhost:5173 http://127.0.0.1:5173 ws://127.0.0.1:5173"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "copyright": "Copyright © 2026 Eshaan Sood",
+    "targets": ["app", "dmg"],
+    "macOS": {
+      "files": {
+        "embedded.provisionprofile": "embedded.provisionprofile"
+      },
+      "entitlements": "Entitlements.plist",
+      "signingIdentity": "Developer ID Application: Eshaan Sood (KJX4GZ438Z)",
+      "minimumSystemVersion": "15.0"
+    },
+    "resources": {
+      "resources/capture-parser/": "capture-parser/",
+      "../../../packages/ui/fonts/manrope-latin.woff2": "native-fonts/manrope-latin.woff2",
+      "../../../packages/ui/fonts/newsreader-normal-latin.woff2": "native-fonts/newsreader-normal-latin.woff2"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU2RDFDMkU3RTEwQkU5NjIKUldSaTZRdmg1OExSNXJqUVhoSFhTUXlsUm9SMXp4OWlHa2Z2RzlNNkF6bmpxeGswSEFnRi9CdXAK",
+      "endpoints": ["https://download.getfacets.app/macos/latest.json"]
+    }
+  }
+}

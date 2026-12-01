@@ -1,0 +1,79 @@
+use tauri::{
+    menu::{Menu, MenuItem, MenuItemKind},
+    AppHandle, Runtime,
+};
+
+#[cfg(target_os = "macos")]
+pub(crate) fn place_application_menu_items<R: Runtime>(
+    app: &AppHandle<R>,
+    menu: &Menu<R>,
+    check_for_updates: &MenuItem<R>,
+    legal_notices: &MenuItem<R>,
+) -> tauri::Result<()> {
+    let app_menu = menu
+        .items()?
+        .into_iter()
+        .next()
+        .and_then(|item| match item {
+            MenuItemKind::Submenu(submenu) => Some(submenu),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            tauri::Error::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "Facets app menu was not created",
+            ))
+        })?;
+
+    let predefined_quit = app_menu
+        .items()?
+        .iter()
+        .position(|item| match item {
+            MenuItemKind::Predefined(item) => {
+                item.text().is_ok_and(|text| text.starts_with("Quit"))
+            }
+            _ => false,
+        })
+        .ok_or_else(|| {
+            tauri::Error::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "Facets app menu has no Quit item",
+            ))
+        })?;
+    app_menu.remove_at(predefined_quit)?;
+    app_menu.append(&MenuItem::with_id(
+        app,
+        crate::shell::QUIT_MENU_ID,
+        "Quit Facets",
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?)?;
+    app_menu.insert(check_for_updates, 1)?;
+    app_menu.insert(legal_notices, 3)?;
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn place_application_menu_items<R: Runtime>(
+    _app: &AppHandle<R>,
+    menu: &Menu<R>,
+    check_for_updates: &MenuItem<R>,
+    legal_notices: &MenuItem<R>,
+) -> tauri::Result<()> {
+    let help_menu = menu
+        .get(tauri::menu::HELP_SUBMENU_ID)
+        .and_then(|item| match item {
+            MenuItemKind::Submenu(submenu) => Some(submenu),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            tauri::Error::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "Facets Help menu was not created",
+            ))
+        })?;
+
+    help_menu.append(check_for_updates)?;
+    help_menu.append(legal_notices)?;
+    Ok(())
+}

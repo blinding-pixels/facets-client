@@ -1,0 +1,8 @@
+DROP INDEX local_device_identity_certificates_leaf_key_idx;
+
+ALTER TABLE local_device_identity_certificates DROP COLUMN mls_leaf_signing_public_key;
+ALTER TABLE local_device_identity_certificates DROP COLUMN mls_leaf_signing_private_key;
+ALTER TABLE local_device_identity_certificates DROP COLUMN mls_leaf_certificate_bytes;
+
+DROP INDEX local_device_authority_keys_public_key_idx;
+DROP TABLE local_device_authority_keys;

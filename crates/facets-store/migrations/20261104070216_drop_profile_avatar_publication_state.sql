@@ -1,0 +1,3 @@
+DROP TABLE local_profile_avatar_revision_state;
+ALTER TABLE local_profile_avatar_assets DROP COLUMN revision;
+ALTER TABLE local_profile_avatar_assets DROP COLUMN share_with_collaborators;

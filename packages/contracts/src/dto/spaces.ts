@@ -1,0 +1,31 @@
+export type {
+  AccountBillingPageDto,
+  CreateProjectPresentationDefaultsDto,
+  CreateProjectRequestDto,
+  CreateProjectResponseDto,
+  CreateSpacePresentationDefaultsDto,
+  CreateSpaceRequestDto,
+  CreateSpaceResponseDto,
+  DeleteSpaceRequestDto,
+  ForgetSpaceRequestDto,
+  ForgetSpaceResponseDto,
+  OpenAccountBillingRequestDto,
+  OpenSpaceBillingRequestDto,
+  OpenSpaceBillingResponseDto,
+  OpenSpaceBillingStatusDto,
+  OpenSpaceBillingUnavailableReasonDto,
+  OpenSpaceRequestDto,
+  ReorderSpaceProjectsRequestDto,
+  ReorderSpaceProjectsResponseDto,
+  SpaceProjectMutationStatusDto,
+} from "../generated/spaces-read-model";
+
+export const FACETS_SPACES_COMMANDS = {
+  createSpace: "facets_spaces_create_space",
+  createProject: "facets_spaces_create_project",
+  reorderProjects: "facets_spaces_reorder_projects",
+  deleteSpace: "facets_spaces_delete_space",
+  openSpace: "facets_spaces_open_space",
+  forgetSpace: "facets_spaces_forget_space",
+  openPaidBilling: "facets_spaces_open_paid_billing",
+} as const;

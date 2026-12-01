@@ -1,0 +1,1 @@
+ALTER TABLE sync_stream_authority DROP COLUMN structure_projection_applied_through_sequence;

@@ -1,0 +1,33 @@
+[package]
+name = "facets-bridge"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/bridge_crate.rs"
+
+[dependencies]
+async-trait = "0.1"
+facets-dispatch = { path = "../facets-dispatch" }
+facets-ipc = { path = "../facets-ipc" }
+facets-runtime = { path = "../facets-runtime" }
+facets-sync = { path = "../facets-sync" }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand_core = { version = "0.9", features = ["os_rng"] }
+specta = { version = "=2.0.0-rc.25", features = ["derive"], optional = true }
+tokio = { version = "1", features = ["io-util", "net", "rt", "sync", "time"] }
+uniffi = { version = "=0.32.2", optional = true }
+
+[features]
+specta-types = ["dep:specta"]
+uniffi = ["dep:uniffi"]
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+
+[lints]
+workspace = true
