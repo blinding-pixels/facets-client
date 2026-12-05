@@ -1,29 +1,19 @@
-use openmls_traits::crypto::OpenMlsCrypto;
-use openmls_traits::types::{HpkeAeadType, HpkeCiphertext, HpkeConfig, HpkeKdfType, HpkeKemType};
+use openmls_traits::types::HpkeCiphertext;
 use tls_codec::{
     Serialize as TlsSerializeTrait, TlsDeserializeBytes, TlsSerialize, TlsSize, VLBytes,
 };
 
+use crate::mls::openmls_group_state::{
+    facets_hpke_key_pair, facets_hpke_open, facets_hpke_seal, FACETS_HPKE_PUBLIC_KEY_BYTES,
+};
 use crate::tls_exact_bytes_decoding::decode_tls_exact_bytes;
-use x25519_dalek::{PublicKey, StaticSecret};
-use zeroize::Zeroize;
 
 use crate::vault::LocalRootDerivation;
 use crate::LocalRootSecret;
 
-pub const FACETS_INVITE_INBOX_KEY_SUITE: &str = "hpke-dhkem-x25519-hkdf-sha256-aes256gcm-v1";
-pub const FACETS_SEALED_INVITE_CAPSULE_SCHEMA_VERSION: u16 = 3;
+pub const FACETS_SEALED_INVITE_CAPSULE_SCHEMA_VERSION: u16 = 4;
 
 const INVITE_CAPSULE_HPKE_INFO: &[u8] = b"facets-invite-capsule-hpke-v1";
-const X25519_KEY_BYTES: usize = 32;
-
-fn invite_inbox_hpke_config() -> HpkeConfig {
-    HpkeConfig(
-        HpkeKemType::DhKem25519,
-        HpkeKdfType::HkdfSha256,
-        HpkeAeadType::AesGcm256,
-    )
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InviteInboxCryptoError {
@@ -118,9 +108,12 @@ struct SealedInviteInboxCapsule {
     ciphertext: VLBytes,
 }
 
-pub fn invite_inbox_public_key_bytes(local_root: &LocalRootSecret) -> Vec<u8> {
-    let private_key = invite_inbox_private_key(local_root);
-    PublicKey::from(&private_key).as_bytes().to_vec()
+pub fn invite_inbox_public_key_bytes(
+    local_root: &LocalRootSecret,
+) -> Result<Vec<u8>, InviteInboxCryptoError> {
+    invite_inbox_key_pair(local_root)
+        .map(|key_pair| key_pair.public)
+        .map_err(InviteInboxCryptoError::hpke_seal_failed)
 }
 
 pub fn seal_invite_capsule(
@@ -144,20 +137,20 @@ fn seal_to_invite_inbox(
     if request.plaintext_package_bytes.is_empty() {
         return Err(InviteInboxCryptoError::InvalidRequest);
     }
-    public_key_from_bytes(&request.recipient_invite_inbox_public_key)?;
+    if request.recipient_invite_inbox_public_key.len() != FACETS_HPKE_PUBLIC_KEY_BYTES {
+        return Err(InviteInboxCryptoError::InvalidRequest);
+    }
     let aad = aad_from_routing(request.routing);
     let aad_bytes = aad
         .tls_serialize_detached()
         .map_err(InviteInboxCryptoError::from)?;
-    let sealed = openmls_rust_crypto::RustCrypto::default()
-        .hpke_seal(
-            invite_inbox_hpke_config(),
-            &request.recipient_invite_inbox_public_key,
-            purpose_info,
-            &aad_bytes,
-            &request.plaintext_package_bytes,
-        )
-        .map_err(InviteInboxCryptoError::hpke_seal_failed)?;
+    let sealed = facets_hpke_seal(
+        &request.recipient_invite_inbox_public_key,
+        purpose_info,
+        &aad_bytes,
+        &request.plaintext_package_bytes,
+    )
+    .map_err(InviteInboxCryptoError::hpke_seal_failed)?;
     SealedInviteInboxCapsule {
         schema_version: FACETS_SEALED_INVITE_CAPSULE_SCHEMA_VERSION,
         routing: InviteCapsuleStoredRouting {
@@ -186,20 +179,18 @@ fn open_from_invite_inbox(
     let aad_bytes = capsule_aad_for(&sealed.routing, request.routing)?
         .tls_serialize_detached()
         .map_err(InviteInboxCryptoError::from)?;
-    let private_key =
-        zeroize::Zeroizing::new(*local_root.derive(LocalRootDerivation::InviteInboxPrivateKey));
-    openmls_rust_crypto::RustCrypto::default()
-        .hpke_open(
-            invite_inbox_hpke_config(),
-            &HpkeCiphertext {
-                kem_output: sealed.kem_output,
-                ciphertext: sealed.ciphertext,
-            },
-            private_key.as_slice(),
-            purpose_info,
-            &aad_bytes,
-        )
-        .map_err(InviteInboxCryptoError::hpke_open_failed)
+    let key_pair =
+        invite_inbox_key_pair(local_root).map_err(InviteInboxCryptoError::hpke_open_failed)?;
+    facets_hpke_open(
+        &HpkeCiphertext {
+            kem_output: sealed.kem_output,
+            ciphertext: sealed.ciphertext,
+        },
+        key_pair.private.as_ref(),
+        purpose_info,
+        &aad_bytes,
+    )
+    .map_err(InviteInboxCryptoError::hpke_open_failed)
 }
 
 fn capsule_aad_for(
@@ -221,18 +212,14 @@ fn capsule_aad_for(
     })
 }
 
-fn invite_inbox_private_key(local_root: &LocalRootSecret) -> StaticSecret {
-    let mut private_key_bytes = *local_root.derive(LocalRootDerivation::InviteInboxPrivateKey);
-    let private_key = StaticSecret::from(private_key_bytes);
-    private_key_bytes.zeroize();
-    private_key
-}
-
-fn public_key_from_bytes(bytes: &[u8]) -> Result<PublicKey, InviteInboxCryptoError> {
-    let bytes: [u8; X25519_KEY_BYTES] = bytes
-        .try_into()
-        .map_err(|std::array::TryFromSliceError { .. }| InviteInboxCryptoError::InvalidRequest)?;
-    Ok(PublicKey::from(bytes))
+pub(crate) fn invite_inbox_key_pair(
+    local_root: &LocalRootSecret,
+) -> Result<openmls_traits::types::HpkeKeyPair, openmls_traits::types::CryptoError> {
+    facets_hpke_key_pair(
+        local_root
+            .derive(LocalRootDerivation::InviteInboxSeed)
+            .as_slice(),
+    )
 }
 
 fn aad_from_routing(routing: InviteCapsuleRouting) -> InviteCapsuleAadV1 {
@@ -273,15 +260,17 @@ mod tests {
         }
     }
 
-    fn hex(bytes: &[u8]) -> String {
-        bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-    }
-
     #[test]
-    fn invite_inbox_public_key_is_unchanged_by_the_closed_derivation_set() {
+    fn invite_inbox_public_key_is_an_x_wing_key_fixed_by_the_local_root() {
+        let key = invite_inbox_public_key_bytes(&root(7)).expect("invite inbox key");
+        assert_eq!(key.len(), FACETS_HPKE_PUBLIC_KEY_BYTES);
         assert_eq!(
-            hex(&invite_inbox_public_key_bytes(&root(7))),
-            "281e87180dfb7339ed034564336e27e6e0caf82ea4c78fd7a228645d3ea69b18"
+            invite_inbox_public_key_bytes(&root(7)).expect("same key"),
+            key
+        );
+        assert_ne!(
+            invite_inbox_public_key_bytes(&root(8)).expect("other key"),
+            key
         );
     }
 
@@ -291,7 +280,8 @@ mod tests {
         let plaintext = b"Design Space / invited by Alice / claim-secret-sentinel".to_vec();
         let sealed = seal_invite_capsule(SealInviteCapsuleRequest {
             routing: routing(),
-            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root),
+            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root)
+                .expect("invite inbox key"),
             plaintext_package_bytes: plaintext.clone(),
         })
         .expect("seal");
@@ -315,7 +305,8 @@ mod tests {
         let bob_root = root(7);
         let sealed = seal_invite_capsule(SealInviteCapsuleRequest {
             routing: routing(),
-            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root),
+            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root)
+                .expect("invite inbox key"),
             plaintext_package_bytes: b"private invite".to_vec(),
         })
         .expect("seal");
@@ -349,7 +340,8 @@ mod tests {
         let bob_root = root(7);
         let sealed = seal_invite_capsule(SealInviteCapsuleRequest {
             routing: routing(),
-            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root),
+            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root)
+                .expect("invite inbox key"),
             plaintext_package_bytes: b"private invite".to_vec(),
         })
         .expect("seal");
@@ -378,7 +370,8 @@ mod tests {
         let plaintext = b"Design Space / invited by Alice / claim-secret-sentinel".to_vec();
         let request = SealInviteCapsuleRequest {
             routing: routing(),
-            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root),
+            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root)
+                .expect("invite inbox key"),
             plaintext_package_bytes: plaintext.clone(),
         };
 
@@ -399,7 +392,8 @@ mod tests {
         let plaintext = b"private invite".to_vec();
         let sealed = seal_invite_capsule(SealInviteCapsuleRequest {
             routing: routing(),
-            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root),
+            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root)
+                .expect("invite inbox key"),
             plaintext_package_bytes: plaintext.clone(),
         })
         .expect("seal at generation three");
@@ -436,7 +430,8 @@ mod tests {
         let bob_root = root(7);
         let sealed = seal_invite_capsule(SealInviteCapsuleRequest {
             routing: routing(),
-            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root),
+            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&bob_root)
+                .expect("invite inbox key"),
             plaintext_package_bytes: b"private invite".to_vec(),
         })
         .expect("seal");

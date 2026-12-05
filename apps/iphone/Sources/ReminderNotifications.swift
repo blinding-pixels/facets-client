@@ -48,8 +48,10 @@ final class ReminderNotifications {
 
     @MainActor private static let delegate = Delegate()
 
-    @MainActor static func install(acting: @escaping (ReminderAlertActionRequestDto, String) async -> Void) {
+    @MainActor static func install(acting: @escaping (ReminderAlertActionRequestDto, String) async -> Void,
+                                   openingPendingInvites: @escaping () async -> Void) {
         delegate.acting = acting
+        delegate.openingPendingInvites = openingPendingInvites
         let center = UNUserNotificationCenter.current()
         center.delegate = delegate
         center.setNotificationCategories([UNNotificationCategory(
@@ -64,6 +66,7 @@ final class ReminderNotifications {
 
     @MainActor private final class Delegate: NSObject, UNUserNotificationCenterDelegate {
         var acting: ((ReminderAlertActionRequestDto, String) async -> Void)?
+        var openingPendingInvites: (() async -> Void)?
 
         func userNotificationCenter(_ center: UNUserNotificationCenter,
                                     willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
@@ -71,19 +74,37 @@ final class ReminderNotifications {
         }
 
         func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+            if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+               response.notification.request.content.userInfo["opensPendingInvites"] as? Bool == true {
+                await openingPendingInvites?()
+            }
             guard let request = ReminderNotifications.action(for: response) else { return }
             await acting?(request, response.notification.request.content.title)
         }
     }
 
-    func notApplied(_ title: String, words: String) async throws {
+    func notApplied(_ title: String, words: String, sound: String?) async throws {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = words
-        content.sound = .default
+        content.sound = Self.sound(named: sound)
         content.categoryIdentifier = Self.category
         try await center.add(UNNotificationRequest(identifier: "facets.reminder.not-applied.\(UUID().uuidString)",
                                                    content: content, trigger: nil))
+    }
+
+    func notice(_ notificationId: String, title: String, body: String, show: DeviceNotificationShowDto,
+                opensPendingInvites: Bool) async throws {
+        guard await allowed(asking: false) else { return }
+        let content = UNMutableNotificationContent()
+        if show == .content {
+            (content.title, content.body) = (title, body)
+        } else {
+            content.body = "You have a new notification"
+        }
+        content.sound = .default
+        content.userInfo = ["opensPendingInvites": opensPendingInvites]
+        try await center.add(UNNotificationRequest(identifier: "facets.notice.\(notificationId)", content: content, trigger: nil))
     }
 
     static func action(for response: UNNotificationResponse) -> ReminderAlertActionRequestDto? {
@@ -101,7 +122,11 @@ final class ReminderNotifications {
         return ReminderAlertActionRequestDto(spaceId: spaceId, reminderId: reminderId, occurrence: occurrence, action: action)
     }
 
-    static func content(for reminder: ScheduledReminder, show: DeviceNotificationShowDto) -> UNMutableNotificationContent {
+    static func sound(named name: String?) -> UNNotificationSound {
+        name.map { UNNotificationSound(named: UNNotificationSoundName($0)) } ?? .default
+    }
+
+    static func content(for reminder: ScheduledReminder, show: DeviceNotificationShowDto, sound: String?) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         switch show {
         case .content:
@@ -113,7 +138,7 @@ final class ReminderNotifications {
         case .nothing:
             content.body = "You have a reminder"
         }
-        content.sound = .default
+        content.sound = Self.sound(named: sound)
         content.categoryIdentifier = show == .content ? actionable : category
         content.userInfo = reminder.occurrence
         return content
@@ -126,13 +151,13 @@ final class ReminderNotifications {
         center.removeDeliveredNotifications(withIdentifiers: delivered)
     }
 
-    func replaceAll(with reminders: [ScheduledReminder], show: DeviceNotificationShowDto, asking: Bool) async -> Bool {
-        let wanted = Dictionary(reminders.map { ($0.id, Self.request(for: $0, show: show)) },
+    func replaceAll(with reminders: [ScheduledReminder], show: DeviceNotificationShowDto, sound: String?) async -> Bool {
+        let wanted = Dictionary(reminders.map { ($0.id, Self.request(for: $0, show: show, sound: sound)) },
                                 uniquingKeysWith: { first, _ in first })
         let pending = Dictionary(await center.pendingNotificationRequests()
             .filter(Self.isReminder)
             .map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
-        let alerting = await allowed(asking: asking || !reminders.isEmpty)
+        let alerting = await allowed(asking: false)
         let stale = pending.filter { id, request in
             !alerting || wanted[id].map { !Self.same($0, request) } ?? true
         }
@@ -149,10 +174,10 @@ final class ReminderNotifications {
         [category, actionable].contains(request.content.categoryIdentifier)
     }
 
-    private static func request(for reminder: ScheduledReminder, show: DeviceNotificationShowDto) -> UNNotificationRequest {
+    private static func request(for reminder: ScheduledReminder, show: DeviceNotificationShowDto, sound: String?) -> UNNotificationRequest {
         UNNotificationRequest(
             identifier: reminder.id,
-            content: content(for: reminder, show: show),
+            content: content(for: reminder, show: show, sound: sound),
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: reminder.firesIn, repeats: false))
     }
 
@@ -163,7 +188,11 @@ final class ReminderNotifications {
             && wanted.content.categoryIdentifier == pending.content.categoryIdentifier
     }
 
-    private func allowed(asking: Bool) async -> Bool {
+    func decided() async -> Bool {
+        await center.notificationSettings().authorizationStatus != .notDetermined
+    }
+
+    func allowed(asking: Bool) async -> Bool {
         let status = await center.notificationSettings().authorizationStatus
         if status == .notDetermined && asking {
             return (try? await center.requestAuthorization(options: [.alert, .sound])) == true
@@ -179,6 +208,9 @@ struct NotificationSettingsView: View {
 
     var body: some View {
         FacetsForm {
+            if session.notificationsUndecided {
+                Section { Button("Turn on notifications") { Task { await session.turnOnNotifications() } } }
+            }
             if let settings = session.deviceSettings {
                 Picker("Show", selection: Binding(get: { settings.notificationShow },
                                                   set: { value in Task { await session.saveDeviceSettings(notificationShow: value) } })) {

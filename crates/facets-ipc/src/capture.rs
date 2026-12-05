@@ -10,6 +10,7 @@ use facets_capture_parser::{
 use facets_sync::SpaceId;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use crate::ShellStateMutationEnvelopeDto;
 
@@ -17,20 +18,34 @@ const CAPTURE_PREVIEW_WARNING_CODE: &str = "capture-preview-warning";
 const INTENT_AMBIGUOUS_WARNING_CODE: &str = "intent_ambiguous";
 
 pub struct CapturePreviewHost {
-    parser: Result<CaptureParser, CaptureParserError>,
+    resource_root: PathBuf,
+    parser: OnceLock<Result<CaptureParser, CaptureParserError>>,
 }
 
 impl CapturePreviewHost {
     pub fn new(resource_root: impl Into<PathBuf>) -> Self {
         Self {
-            parser: CaptureParser::new(resource_root),
+            resource_root: resource_root.into(),
+            parser: OnceLock::new(),
         }
     }
 
     pub fn unavailable() -> Self {
         Self {
-            parser: Err(CaptureParserError::NotWired),
+            resource_root: PathBuf::new(),
+            parser: OnceLock::from(Err(CaptureParserError::NotWired)),
         }
+    }
+
+    pub fn warm_up(&self) {
+        if let Ok(parser) = self.parser() {
+            let _ = parser.warm_up();
+        }
+    }
+
+    fn parser(&self) -> &Result<CaptureParser, CaptureParserError> {
+        self.parser
+            .get_or_init(|| CaptureParser::new(&self.resource_root))
     }
 }
 
@@ -843,7 +858,7 @@ fn run_capture_preview(
     settings: Option<facets_capture_parser::CaptureSettings>,
     observe_schedule_failure: &dyn Fn(CaptureScheduleError),
 ) -> CapturePreviewResultDto {
-    match &host.parser {
+    match host.parser() {
         Ok(parser) => runtime_preview_result_to_dto(
             parser.preview_capture(CapturePreviewRequest {
                 text: request.text.clone(),
@@ -857,24 +872,10 @@ fn run_capture_preview(
             observe_schedule_failure,
         ),
         Err(error) => runtime_preview_result_to_dto(
-            CapturePreviewResult::unsupported(error.code(), capture_preview_error_message(error)),
+            CapturePreviewResult::unsupported(error.code(), error.message()),
             &request,
             observe_schedule_failure,
         ),
-    }
-}
-
-fn capture_preview_error_message(error: &CaptureParserError) -> &'static str {
-    match error {
-        CaptureParserError::NotWired => "Capture preview is not wired.",
-        CaptureParserError::ManifestMissing => "Capture parser manifest is missing.",
-        CaptureParserError::ManifestInvalid => "Capture parser manifest is invalid.",
-        CaptureParserError::ArtifactMissing => "Capture parser artifact is missing.",
-        CaptureParserError::ArtifactIntegrityMismatch => {
-            "Capture parser artifact integrity verification failed."
-        }
-        CaptureParserError::SessionLoadFailed => "Capture parser session failed to load.",
-        CaptureParserError::InferenceFailed => "Capture parser inference failed.",
     }
 }
 

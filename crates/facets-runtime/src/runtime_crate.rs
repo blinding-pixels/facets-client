@@ -43,6 +43,7 @@ pub(crate) use facets_runtime_sync_orchestration::sync;
 pub use project_documents::space_document_lane_id;
 pub use project_documents::DocumentLaneAuthorshipError;
 pub use project_documents::DOCUMENT_UPDATE_MAX_BYTES;
+pub use spaces::JOIN_BUNDLE_SEND_WORKERS;
 
 pub(crate) use facets_runtime_background::background;
 pub(crate) use facets_runtime_backup::backup;
@@ -253,7 +254,7 @@ pub(crate) use runtime_authority::RuntimeSyncEnrollment;
 pub(crate) use sync::space_membership_mls_artifact_transport::AuthenticatedTerminalSelfRemovalCommit;
 
 pub use bootstrap::NativeHostHandoffLease;
-pub use facets_crypto::{Zeroize, Zeroizing};
+pub use facets_crypto::{Zeroize, Zeroizing, RECOVERY_PHRASE_WORD_COUNT};
 
 pub use runtime_capabilities::RuntimeYdocMaintenanceAccess;
 

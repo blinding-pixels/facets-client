@@ -4,7 +4,7 @@ pub mod atomic_admission;
 pub(crate) mod join_bundle_send;
 #[path = "spaces/join_bundle_structure_entry.rs"]
 mod join_bundle_structure_entry;
-pub use join_bundle_send::JoinBundleSends;
+pub use join_bundle_send::{JoinBundleSends, JOIN_BUNDLE_SEND_WORKERS};
 #[path = "spaces/projection_snapshots.rs"]
 pub mod projection_snapshots;
 #[path = "spaces/space_capability_projection.rs"]

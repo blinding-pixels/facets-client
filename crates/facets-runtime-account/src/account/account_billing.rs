@@ -11,6 +11,12 @@ pub struct RuntimeAccountBillingAllowance {
     pub storage_limit_bytes: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuntimeAccountStorage {
+    pub used_bytes: u64,
+    pub limit_bytes: u64,
+}
+
 impl<H: AccountRuntimeHost + ?Sized> RuntimeAccount<'_, H> {
     pub fn account_billing_allowance(
         &self,
@@ -24,6 +30,22 @@ impl<H: AccountRuntimeHost + ?Sized> RuntimeAccount<'_, H> {
             devices_allowed: stored.map_or(FREE_ACCOUNT_DEVICES, |stored| stored.devices_allowed),
             storage_limit_bytes: stored.map(|stored| stored.storage_limit_bytes),
         })
+    }
+
+    pub fn account_storage(
+        &self,
+    ) -> Result<Option<RuntimeAccountStorage>, RuntimeStoreAccessError> {
+        let mut store = self
+            .store
+            .main_store_handle_lock_or_record_unavailable(self.diagnostics)
+            .map_err(RuntimeStoreAccessError::Store)?;
+        let Some(billing) = store.load_account_relay_billing_status()? else {
+            return Ok(None);
+        };
+        Ok(Some(RuntimeAccountStorage {
+            used_bytes: store.load_account_pool_storage_used()?.unwrap_or(0),
+            limit_bytes: billing.storage_limit_bytes,
+        }))
     }
 
     pub fn account_over_device_limit(&self) -> Result<bool, AccountSealedRecordPublicationError> {

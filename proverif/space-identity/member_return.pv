@@ -1,0 +1,73 @@
+(* MEMBER-RETURN: Bob restores his account on a new Mac and asks an existing member (Alice) to re-admit
+   his device to Space sp. Mallory was removed at e2 (holds epoch-1 group secret es1). Attacker = relay
+   colluding with Mallory. Derivations as in code:
+     directory key = HKDF(root, "facets-space-directory-v1"); AAD = domain||0x01||revision
+       (vault/secrets.rs; account_sealed_record.rs#account_sealed_record_aad)
+     directory entry return recipient = from the LATEST local keying epoch at publication
+       (space_directory_publication.rs; space_directory_return_recipient.rs)
+     recipient key pair = derive_hpke_keypair(MLS export_secret("facets-space-member-return-recipient-v1",
+       scope||epoch_be64)) (space_member_return_recipient.rs); HPKE info = LP(domain, space, epoch,
+       request_id), AAD empty 
+     es2 = KDF(es1, commit_secret); commit secret never reaches Mallory (proved in rm_epoch_keys_collude).
+   The returning device seals to the epoch named in the directory entry (device_admission_relay.rs); approver opens with its saved group at that epoch (member_return_request_sealing.rs)
+   and runs member_return_admission.rs checks (the chain verifies at the pinned generation or, for another
+   account, the next one, and on the next one the approver advances its pin); verification words are compared by the people on both screens
+   (member_return_approval.rs): a real out-of-band channel, modelled as private channel oob. *)
+free sp, e1, e2, dirinfo, retlabel, retdom, v1, acct_b, part_b, role_ed, st_active, g2, g3, wordsdom,
+     commit_label, rev1, mut1, empty, kpdom: bitstring.
+free es1, cs, root_b, bind_b: bitstring [private].
+free oob: channel [private].
+event NewDeviceKP(bitstring, bitstring).
+event ReturnAdmitted(bitstring, bitstring).
+
+letfun es2() = hkdf(es1, (commit_label, cs)).
+letfun retsk(es: bitstring, e: bitstring) = hkdf(hkdf(es, (retlabel, sp, e)), retdom).
+letfun dirkey(root: bitstring) = hkdf(root, dirinfo).
+
+(* Bob's previous Mac published the directory on its last sync pass, at its latest keying epoch *)
+let OldMacPublishes =
+  let ret_e = e2 in let ret_es = es2() in                                     (*@latest_epoch*)
+  new n: bitstring;
+  let entry = (sp, part_b, g2, role_ed, st_active, e1, ret_e, pk(retsk(ret_es, ret_e))) in
+  out(c, (acct_b, rev1, (v1, n, aead(dirkey(root_b), n, (dirinfo, v1, rev1), entry)), mut1)).  (* account_space_directories row *)
+
+(* Restored Mac (same root via recovery phrase): device_admission_relay.rs *)
+let NewMac =
+  new leaf_new: bitstring; new init_new: bitstring; new dev_new: bitstring; new bid_new: bitstring;
+  new rid: bitstring; new r: bitstring;
+  in(c, (=acct_b, rev: bitstring, (=v1, n: bitstring, ct: bitstring), mut: bitstring));      (* relay-served *)
+  let (=sp, part: bitstring, gen: bitstring, role: bitstring, =st_active, me: bitstring, ret_e: bitstring, ret_pk: bitstring) =
+      aead_open(dirkey(root_b), n, (dirinfo, v1, rev), ct) in
+  let cert = ((acct_b, dev_new, bid_new, pk(leaf_new), g2), sign((acct_b, dev_new, bid_new, pk(leaf_new), g2), bind_b)) in
+  let kp = (pk(init_new), pk(leaf_new), cert, sign((kpdom, pk(init_new), pk(leaf_new), cert), leaf_new)) in
+  event NewDeviceKP(pk(leaf_new), pk(init_new));
+  let body = (v1, rid, sp, acct_b, dev_new, bid_new, pk(leaf_new), kp, e2) in      (* accepted_epoch from roster *)
+  let sealed = (ret_e, hpke(ret_pk, (retdom, sp, ret_e, rid), empty, body, r)) in
+  out(c, (rid, sealed, hash(sealed), sp, part));        (* facets_device_admission_request_packages row *)
+  out(oob, (wordsdom, acct_b, pk(bind_b), dev_new, bid_new, pk(leaf_new))).        (* words on screen *)
+
+(* Approver Alice at accepted epoch e2, holding saved groups for e1 and e2 *)
+let Approver =
+  in(c, (rid: bitstring, sealed: bitstring, sha: bitstring, =sp, part: bitstring));
+  if sha = hash(sealed) then                                                         (*  *)
+  let (e: bitstring, hct: bitstring) = sealed in
+  let es = if e = e2 then es2() else if e = e1 then es1 else hash(empty) in         (* group at sealed epoch *)
+  let (=v1, =rid, =sp, acct: bitstring, dev: bitstring, bid: bitstring, leafpk: bitstring, kp: bitstring, acc: bitstring) =
+      hpke_open(retsk(es, e), (retdom, sp, e, rid), empty, hct) in
+  if acc = e2 then                                                                   (* accepted_epoch == authority,  *)
+  let (initpk: bitstring, kleaf: bitstring, ((kacct: bitstring, kdev: bitstring, kbid: bitstring, kl: bitstring, kg: bitstring), csig: bitstring), ksig: bitstring) = kp in
+  if kacct = acct && kdev = dev && kbid = bid && kl = leafpk && kleaf = leafpk then  (* KP identity *)
+  if acct = acct_b then                                                              (* returning participant same account *)
+  if (kg = g2 || kg = g3) && verify(csig, pk(bind_b)) = (kacct, kdev, kbid, kl, kg) then         (*@chain*)
+  if verify(ksig, leafpk) = (kpdom, initpk, leafpk, ((kacct, kdev, kbid, kl, kg), csig)) then
+  in(oob, w: bitstring);
+  if w = (wordsdom, acct, pk(bind_b), dev, bid, leafpk) then                        (*@words*)
+  event ReturnAdmitted(leafpk, initpk).
+
+query l: bitstring, i: bitstring; event(ReturnAdmitted(l, i)) ==> event(NewDeviceKP(l, i)).
+query b: bitstring; attacker(new bid_new).
+query l: bitstring, i: bitstring; event(ReturnAdmitted(l, i)).                    (* sanity *)
+
+process
+  out(c, (es1, pk(bind_b)));                         (* Mallory's old epoch secret; Bob's public binding key *)
+  (!OldMacPublishes | !NewMac | !Approver)

@@ -4,7 +4,6 @@ import type { StreamViewModel } from "../../stream";
 import { HomeHubPanel } from "../components/HomeHubPanel";
 import { HomeSectionNavigation } from "../components/HomeSectionNavigation";
 import { HomeSectionPanel } from "../components/HomeSectionPanel";
-import { HomeSpacesOverview } from "../components/HomeSpacesOverview";
 import { HomeStreamView } from "../components/HomeStreamView";
 import { DailyBrief } from "../components/DailyBrief";
 import type { HomeOperationalSurfaceStatus, HomeRuntime } from "../runtime";
@@ -25,6 +24,8 @@ interface HomeScreenProps {
   activeSection: ShellSectionId;
   onSectionChange: (section: ShellSectionId) => void;
   onCreateSpace: () => void;
+  onOpenQuickThoughts: () => void;
+  onSelectSpace: (spaceId: string) => void;
   runtime: HomeRuntime;
   sharedSurfaceRuntime: SharedSurfaceRuntime;
   operationalSurfaceStatus: HomeOperationalSurfaceStatus;
@@ -38,6 +39,8 @@ export const HomeScreen = ({
   activeSection,
   onSectionChange,
   onCreateSpace,
+  onOpenQuickThoughts,
+  onSelectSpace,
   runtime,
   sharedSurfaceRuntime,
   operationalSurfaceStatus,
@@ -68,8 +71,13 @@ export const HomeScreen = ({
           reminders={sharedSurfaceRuntime.reminders}
           onMoveToTime={sharedSurfaceRuntime.moveToTime}
         />
-        <HomeSpacesOverview onCreateSpace={onCreateSpace} spaces={spaces} />
-        <HomeHubPanel onCreateSpace={onCreateSpace} runtime={runtime} />
+        <HomeHubPanel
+          onCreateSpace={onCreateSpace}
+          onOpenQuickThoughts={onOpenQuickThoughts}
+          onSelectSpace={onSelectSpace}
+          runtime={runtime}
+          spaces={spaces}
+        />
       </HomeSectionPanel>
 
       <HomeSectionPanel activeSection={activeSection} section="calendar">
@@ -84,7 +92,7 @@ export const HomeScreen = ({
         <SharedRemindersSurface state={sharedSurfaceRuntime.reminders} />
       </HomeSectionPanel>
 
-      <HomeSectionPanel activeSection={activeSection} section="stream">
+      <HomeSectionPanel activeSection={activeSection} section="timeline">
         <HomeStreamView
           projection={streamRuntime.projection}
           onFilterChange={streamRuntime.setFilter}

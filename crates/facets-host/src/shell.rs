@@ -51,6 +51,10 @@ pub fn facets_preview_capture(
     )
 }
 
+pub fn facets_warm_capture_parser(host: &impl CommandHost) {
+    host.capture_parser().warm_up();
+}
+
 pub fn facets_event_end_after_start_moves(
     host: &impl CommandHost,
     request: facets_ipc::CaptureEventEndRequestDto,

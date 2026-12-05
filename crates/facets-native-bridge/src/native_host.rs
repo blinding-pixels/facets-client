@@ -30,6 +30,7 @@ impl NativeHost {
         unlock: facets_host::UnlockOrchestrator,
         screens: crate::NativeScreens,
         directory: &Path,
+        capture_parser: facets_ipc::CapturePreviewHost,
     ) -> Self {
         let diagnostics = directory.join("diagnostics");
         runtime.set_runtime_diagnostics_sink(Arc::new(
@@ -47,7 +48,7 @@ impl NativeHost {
             recovery_phrase_screen,
             sync_link: facets_host::DesktopSyncLinkCoordinator::default(),
             diagnostics,
-            capture_parser: facets_ipc::CapturePreviewHost::new(directory.join("capture-parser")),
+            capture_parser,
         }))
     }
 
@@ -173,6 +174,32 @@ impl facets_host::CommandHost for NativeHost {
         self.emit(&refresh);
         let background = self.0.runtime.background();
         let actions = background.background_take_pending_actions();
+        for action in &actions {
+            let facets_runtime::BackgroundPlatformAction::ShowNotification(request) = action else {
+                continue;
+            };
+            let handed_off = background.background_hand_off_notification(
+                &request.notification_id,
+                || facets_runtime::BackgroundNotificationAuthorization::Granted,
+                |_| {
+                    self.0.platform.show_notification(
+                        request.notification_id.clone(),
+                        request.title.clone(),
+                        request.body.clone(),
+                        request.route_path.as_deref() == Some("/spaces"),
+                    )
+                },
+            );
+            if matches!(
+                handed_off,
+                facets_runtime::BackgroundNotificationHandoff::HandedOff(())
+            ) {
+                let _ = background.background_notification_delivered_for_presentation(
+                    &request.notification_id,
+                    facets_runtime::BackgroundNotificationPresentation::Full,
+                );
+            }
+        }
         if actions.contains(&facets_runtime::BackgroundPlatformAction::WithdrawAllReminders) {
             self.0.platform.reminders_withdrawn();
         }

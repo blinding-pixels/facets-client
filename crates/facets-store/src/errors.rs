@@ -458,7 +458,7 @@ impl SqliteFailure {
             | rusqlite::Error::ExecuteReturnedResults => return Self::Misuse,
             _ => {}
         }
-        match error.sqlite_error_code() {
+        let failure = match error.sqlite_error_code() {
             Some(rusqlite::ErrorCode::ConstraintViolation) => Self::Constraint,
             Some(rusqlite::ErrorCode::DatabaseCorrupt) => Self::Corrupt,
             Some(rusqlite::ErrorCode::NotADatabase) => Self::NotADatabase,
@@ -475,8 +475,18 @@ impl SqliteFailure {
                 Self::Misuse
             }
             _ => Self::Other,
+        };
+        if matches!(failure, Self::Io | Self::DiskFull) {
+            LOCAL_STORE_IO_FAILURES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
+        failure
     }
+}
+
+static LOCAL_STORE_IO_FAILURES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn local_store_io_failure_count() -> u64 {
+    LOCAL_STORE_IO_FAILURES.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 impl std::fmt::Display for StoreError {

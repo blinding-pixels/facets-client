@@ -89,18 +89,6 @@ fn member_return_admission_mutation_id(
     )
 }
 
-fn member_return_admission_resumes_later(reason: &InviteAdmissionRefusal) -> bool {
-    matches!(reason, InviteAdmissionRefusal::Gate(_)) || reason.is_retryable()
-}
-
-enum MemberReturnResume {
-    NothingApproved,
-    Resumed {
-        admitted: usize,
-        waiting: Option<facets_sync::Wake>,
-    },
-}
-
 fn member_return_resume_wake(reason: &InviteAdmissionRefusal) -> facets_sync::Wake {
     match reason.diagnostic_class() {
         crate::RuntimeDiagnosticErrorClass::SYNC_EPOCH_MISMATCH => facets_sync::Wake::LaneRead,
@@ -178,6 +166,16 @@ fn seat_account_generation(
         }
     }
     Ok(seat_generation)
+}
+
+fn device_already_active_in_space(
+    snapshot: &StoredSpaceCapabilitySnapshot,
+    request: &StoredDeviceAdmissionRequestRecord,
+) -> bool {
+    snapshot.devices.iter().any(|device| {
+        device.device_id == request.new_device_id
+            && device.device_state == facets_store::SpaceDeviceState::Active
+    })
 }
 
 fn member_return_words_for_request(
@@ -518,21 +516,53 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 }
                 _ => MemberReturnApprovalRefusal::RequestUnavailable,
             })?;
-        match self.admit_approved_member_return(&binding, &device_binding_id, &request) {
-            Err(MemberReturnApprovalRefusal::Admission(reason))
-                if member_return_admission_resumes_later(&reason) =>
-            {
-                Ok(SpaceMembershipMutationOutcome::Pending)
-            }
-            Err(refusal) => {
-                if self.withdraw_refused_member_return_approval(&request.request_id) {
-                    Err(refusal)
-                } else {
-                    Ok(SpaceMembershipMutationOutcome::Pending)
-                }
-            }
-            outcome => outcome,
+        self.admit_approved_member_return(&binding, &device_binding_id, &request)
+            .or_else(
+                |refusal| match self.keep_refused_member_return_approval(&request, &refusal) {
+                    None
+                    | Some(facets_sync::RowVerdict::Wait(facets_sync::Wait::Data(
+                        facets_sync::DataWait::PersonMustAct,
+                    ))) => Err(refusal),
+                    Some(_) => Ok(SpaceMembershipMutationOutcome::Pending),
+                },
+            )
+    }
+
+    fn keep_refused_member_return_approval(
+        &self,
+        request: &StoredDeviceAdmissionRequestRecord,
+        refusal: &MemberReturnApprovalRefusal,
+    ) -> Option<facets_sync::RowVerdict> {
+        let (class, verdict) = match refusal {
+            MemberReturnApprovalRefusal::Admission(reason) => (
+                reason.diagnostic_class(),
+                super::claim_processing::refused_admission_verdict(reason.diagnostic_class()),
+            ),
+            _ => (
+                crate::RuntimeDiagnosticErrorClass::DEVICE_ADMISSION_DENIED,
+                None,
+            ),
+        };
+        let kept = verdict.filter(|verdict| {
+            !matches!(
+                verdict,
+                facets_sync::RowVerdict::Refuse(_) | facets_sync::RowVerdict::ReasonGone(_)
+            )
+        });
+        self.diagnostics.record_runtime_operation_error(
+            crate::diagnostics::RuntimeOperationErrorDiagnostic::local_for_operation(
+                "device-admission",
+                crate::RuntimeDiagnosticStage::DEVICE_ADMISSION,
+                class,
+                kept.is_some(),
+            ),
+        );
+        if kept.is_none() && !self.withdraw_refused_member_return_approval(&request.request_id) {
+            return Some(facets_sync::RowVerdict::Retry(
+                facets_sync::RetryReason::LocalStoreFailure,
+            ));
         }
+        kept
     }
 
     fn withdraw_refused_member_return_approval(&self, request_id: &str) -> bool {
@@ -553,7 +583,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             .is_ok()
     }
 
-    pub fn approve_own_account_member_returns(&self) -> Result<usize, InviteAdmissionRefusal> {
+    pub fn admit_member_returns(&self) -> Result<bool, InviteAdmissionRefusal> {
         self.host.ensure_local_store_open()?;
         let binding = self
             .authority
@@ -565,55 +595,90 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             .map_err(InviteAdmissionRefusal::from)?;
         let now_unix_ms = facets_sync::positive_unix_time_ms()
             .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)?;
-        let approvals = {
-            let mut store = self
-                .store
-                .main_store_handle_lock_or_record_failure(self.diagnostics)
+        self.approve_member_returns_without_a_person(
+            &binding,
+            &context.device_binding_id,
+            now_unix_ms,
+        )?;
+        self.host
+            .ensure_verified_account_for_remote_authority()
+            .map_err(InviteAdmissionRefusal::from)?;
+        let mut retry = false;
+        for request in self.unsettled_approved_member_returns(None, now_unix_ms)? {
+            retry |= match self.admit_approved_member_return(
+                &binding,
+                &context.device_binding_id,
+                &request,
+            ) {
+                Ok(outcome) => matches!(outcome, SpaceMembershipMutationOutcome::Pending),
+                Err(refusal) => self
+                    .keep_refused_member_return_approval(&request, &refusal)
+                    .is_some_and(|verdict| match verdict {
+                        facets_sync::RowVerdict::Retry(_) => true,
+                        facets_sync::RowVerdict::Wait(wait) => {
+                            wait.wake() == facets_sync::Wake::Retry
+                        }
+                        facets_sync::RowVerdict::Refuse(_)
+                        | facets_sync::RowVerdict::ReasonGone(_) => false,
+                    }),
+            };
+        }
+        Ok(retry)
+    }
+
+    fn approve_member_returns_without_a_person(
+        &self,
+        binding: &RuntimeAccountBinding,
+        device_binding_id: &str,
+        now_unix_ms: u64,
+    ) -> Result<(), InviteAdmissionRefusal> {
+        let mut store = self
+            .store
+            .main_store_handle_lock_or_record_failure(self.diagnostics)
+            .map_err(member_return_store_refusal)?;
+        let Some(account_binding_public_key) = store
+            .load_account_authority_binding_public_key(&binding.account_id)
+            .map_err(member_return_store_refusal)?
+        else {
+            return Ok(());
+        };
+        let account_authority_generation = store
+            .load_account_authority_generation(&binding.account_id)
+            .map_err(member_return_store_refusal)?;
+        let devices = <facets_runtime_foundation::DeviceListContents as facets_runtime_foundation::AccountRecordContents>::load_held(&mut **store)
                 .map_err(member_return_store_refusal)?;
-            let Some(account_binding_public_key) = store
-                .load_account_authority_binding_public_key(&binding.account_id)
+        let being_removed = self
+            .host
+            .devices_this_device_is_removing(&mut **store)
+            .map_err(member_return_store_refusal)?;
+        let handed_over = store
+            .load_approved_member_return_requests(now_unix_ms)
+            .map_err(member_return_store_refusal)?
+            .into_iter()
+            .filter(|request| {
+                request.requesting_account_subject == binding.account_id
+                    && request.new_device_binding_id != device_binding_id
+            })
+            .map(|request| (request.space_id, request.accepted_epoch))
+            .collect::<std::collections::BTreeSet<_>>();
+        for authority in store
+            .list_space_authority_records()
+            .map_err(member_return_store_refusal)?
+        {
+            if handed_over.contains(&(authority.space_id.clone(), authority.accepted_epoch)) {
+                continue;
+            }
+            let Some(snapshot) = store
+                .load_space_capability_snapshot(&authority.space_id)
                 .map_err(member_return_store_refusal)?
             else {
-                return Ok(0);
+                continue;
             };
-            let account_authority_generation = store
-                .load_account_authority_generation(&binding.account_id)
-                .map_err(member_return_store_refusal)?;
-            let devices = <facets_runtime_foundation::DeviceListContents as facets_runtime_foundation::AccountRecordContents>::load_held(&mut **store)
-                .map_err(member_return_store_refusal)?;
-            let being_removed = self
-                .host
-                .devices_this_device_is_removing(&mut **store)
-                .map_err(member_return_store_refusal)?;
-            let handed_over = store
-                .load_approved_member_return_requests(now_unix_ms)
-                .map_err(member_return_store_refusal)?
-                .into_iter()
-                .filter(|request| {
-                    request.requesting_account_subject == binding.account_id
-                        && request.new_device_binding_id != context.device_binding_id
-                })
-                .map(|request| (request.space_id, request.accepted_epoch))
-                .collect::<std::collections::BTreeSet<_>>();
-            let mut approvals = Vec::new();
-            for authority in store
-                .list_space_authority_records()
-                .map_err(member_return_store_refusal)?
-            {
-                if handed_over.contains(&(authority.space_id.clone(), authority.accepted_epoch)) {
-                    continue;
-                }
-                let Some(snapshot) = store
-                    .load_space_capability_snapshot(&authority.space_id)
-                    .map_err(member_return_store_refusal)?
-                else {
-                    continue;
-                };
-                if !snapshot.device_holds_a_seat(&binding.account_id, &context.device_binding_id) {
-                    continue;
-                }
-                let active_member_role = |account: &str| {
-                    snapshot
+            if !snapshot.device_holds_a_seat(&binding.account_id, device_binding_id) {
+                continue;
+            }
+            let active_member_role = |account: &str| {
+                snapshot
                         .members
                         .iter()
                         .find(|member| {
@@ -624,129 +689,106 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                                 )
                         })
                         .map(|member| member.role)
-                };
-                if !active_member_role(&binding.account_id).is_some_and(SpaceRole::may_publish) {
+            };
+            if !active_member_role(&binding.account_id).is_some_and(SpaceRole::may_publish) {
+                continue;
+            }
+            for request in store
+                .load_pending_member_return_requests_for_space(&authority.space_id, now_unix_ms)
+                .map_err(member_return_store_refusal)?
+            {
+                if request.new_device_binding_id == device_binding_id
+                    || request.accepted_epoch != snapshot.authority.accepted_epoch
+                    || device_already_active_in_space(&snapshot, &request)
+                    || member_return_request_already_applied(store.as_mut(), &request)
+                        .map_err(member_return_store_refusal)?
+                {
                     continue;
                 }
-                for request in store
-                    .load_pending_member_return_requests_for_space(&authority.space_id, now_unix_ms)
-                    .map_err(member_return_store_refusal)?
-                {
-                    let device_already_admitted = snapshot.devices.iter().any(|device| {
-                        device.device_id == request.new_device_id
-                            && device.device_state == facets_store::SpaceDeviceState::Active
-                    });
-                    if request.new_device_binding_id == context.device_binding_id
-                        || request.accepted_epoch != snapshot.authority.accepted_epoch
-                        || device_already_admitted
-                        || member_return_request_already_applied(store.as_mut(), &request)
-                            .map_err(member_return_store_refusal)?
+                let own = request.requesting_account_subject == binding.account_id;
+                let requester_key = if own {
+                    if !devices.device_is_active(&request.new_device_binding_id)
+                        || being_removed.contains(&request.new_device_binding_id)
+                        || !request_signed_by_the_current_account_key(
+                            self.diagnostics,
+                            &request,
+                            account_authority_generation,
+                        )
                     {
                         continue;
                     }
-                    let own = request.requesting_account_subject == binding.account_id;
-                    let requester_key = if own {
-                        if !devices.device_is_active(&request.new_device_binding_id)
-                            || being_removed.contains(&request.new_device_binding_id)
-                            || !request_signed_by_the_current_account_key(
-                                self.diagnostics,
-                                &request,
-                                account_authority_generation,
-                            )
-                        {
-                            continue;
-                        }
-                        account_binding_public_key.clone()
-                    } else {
-                        if active_member_role(&request.requesting_account_subject)
-                            .is_none_or(SpaceRole::may_publish)
-                        {
-                            continue;
-                        }
-                        let Some(pin) = store
-                            .load_active_trust_pin(
-                                &binding.account_id,
-                                &request.requesting_account_subject,
-                            )
-                            .map_err(member_return_store_refusal)?
-                        else {
-                            continue;
-                        };
-                        let Some(seat_generation) = seat_account_generation(
-                            self.diagnostics,
-                            store.as_mut(),
-                            &authority,
+                    account_binding_public_key.clone()
+                } else {
+                    if active_member_role(&request.requesting_account_subject)
+                        .is_none_or(SpaceRole::may_publish)
+                    {
+                        continue;
+                    }
+                    let Some(pin) = store
+                        .load_active_trust_pin(
+                            &binding.account_id,
                             &request.requesting_account_subject,
                         )
                         .map_err(member_return_store_refusal)?
-                        else {
-                            continue;
-                        };
-                        if !request_signed_by_the_current_account_key(
-                            self.diagnostics,
-                            &request,
-                            seat_generation,
-                        ) {
-                            continue;
-                        }
-                        pin.account_binding_public_key
-                    };
-                    let Some(words) = member_return_words_for_request(&request, &requester_key)
                     else {
                         continue;
                     };
-                    approvals.push(ApproveMemberReturnRequest {
-                        space_id: request.space_id.clone(),
-                        client_mutation_id: format!(
-                            "{}-member-return:{}",
-                            if own { "own-account" } else { "viewer-device" },
-                            request.request_id
-                        ),
-                        request_id: request.request_id,
-                        verification_words: words.join(" "),
-                    });
-                    break;
+                    let Some(seat_generation) = seat_account_generation(
+                        self.diagnostics,
+                        store.as_mut(),
+                        &authority,
+                        &request.requesting_account_subject,
+                    )
+                    .map_err(member_return_store_refusal)?
+                    else {
+                        continue;
+                    };
+                    if !request_signed_by_the_current_account_key(
+                        self.diagnostics,
+                        &request,
+                        seat_generation,
+                    ) {
+                        continue;
+                    }
+                    pin.account_binding_public_key
+                };
+                if member_return_words_for_request(&request, &requester_key).is_none() {
+                    continue;
                 }
-            }
-            approvals
-        };
-        let mut admitted = 0usize;
-        for approval in approvals {
-            match self.approve_member_return_under_unchanged_record(approval) {
-                Ok(SpaceMembershipMutationOutcome::Applied) => admitted += 1,
-                Ok(_) => {}
-                Err(MemberReturnApprovalRefusal::Admission(reason))
-                    if member_return_admission_resumes_later(&reason) => {}
-                Err(MemberReturnApprovalRefusal::Admission(reason)) => return Err(reason),
-                Err(error) => {
-                    let cause=match error {MemberReturnApprovalRefusal::WordsMismatch=>crate::RuntimeDiagnosticErrorClass::INVITES_RETURN_APPROVAL_WORDS_MISMATCH,MemberReturnApprovalRefusal::RequestUnavailable=>crate::RuntimeDiagnosticErrorClass::INVITES_RETURN_APPROVAL_REQUEST_UNAVAILABLE,MemberReturnApprovalRefusal::ClientMutationConflict=>crate::RuntimeDiagnosticErrorClass::INVITES_RETURN_APPROVAL_CLIENT_MUTATION_CONFLICT,MemberReturnApprovalRefusal::CliGrantStale=>crate::RuntimeDiagnosticErrorClass::INVITES_RETURN_APPROVAL_CLI_GRANT_STALE,MemberReturnApprovalRefusal::Admission(reason)=>reason.diagnostic_class()};
-                    self.diagnostics.record_runtime_local_cause(
-                        crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,
-                        crate::RuntimeDiagnosticErrorClass::INVITES_RETURN_APPROVAL,
-                        cause,
-                        false,
-                    );
+                match store.mark_member_return_request_approved(&request.request_id, now_unix_ms) {
+                    Ok(_) => {}
+                    Err(facets_store::InviteAdmissionError::Store(error)) => {
+                        return Err(member_return_store_refusal(error));
+                    }
+                    Err(error) => {
+                        self.diagnostics.record_runtime_store_error(
+                                crate::diagnostics::RuntimeStoreErrorDiagnostic::from_invite_admission_error(
+                                    "device-admission",
+                                    request.request_id.clone(),
+                                    request.space_id.clone(),
+                                    &error,
+                                ),
+                            );
+                        continue;
+                    }
                 }
+                break;
             }
         }
-        Ok(admitted)
+        Ok(())
     }
 
-    pub fn resume_approved_member_returns_for_sync_progress(
+    pub fn member_return_awaits_admission(
         &self,
         space_id: &facets_sync::SpaceId,
-    ) -> Option<facets_runtime_foundation::SpaceSyncStep> {
-        match self.resume_approved_member_returns(space_id) {
-            Ok(MemberReturnResume::NothingApproved) => None,
-            Ok(MemberReturnResume::Resumed { admitted, waiting }) => Some(match waiting {
-                Some(wake) if admitted == 0 => {
-                    facets_runtime_foundation::SpaceSyncStep::Waiting(wake)
-                }
-                _ => facets_runtime_foundation::SpaceSyncStep::Progressed {
-                    follow_up: admitted > 0 || waiting.is_some(),
-                },
-            }),
-            Err(reason) => {
+    ) -> Result<bool, facets_runtime_foundation::SpaceSyncStep> {
+        facets_sync::positive_unix_time_ms()
+            .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)
+            .and_then(|now_unix_ms| {
+                self.unsettled_approved_member_returns(Some(space_id), now_unix_ms)
+            })
+            .map(|waiting| !waiting.is_empty())
+            .map_err(|reason| {
                 self.diagnostics.record_runtime_operation_error(
                     crate::diagnostics::RuntimeOperationErrorDiagnostic::local_for_operation(
                         "device-admission",
@@ -755,95 +797,40 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                         true,
                     ),
                 );
-                Some(facets_runtime_foundation::SpaceSyncStep::Waiting(
-                    member_return_resume_wake(&reason),
+                facets_runtime_foundation::SpaceSyncStep::Waiting(member_return_resume_wake(
+                    &reason,
                 ))
-            }
-        }
+            })
     }
 
-    fn resume_approved_member_returns(
+    fn unsettled_approved_member_returns(
         &self,
-        space_id: &facets_sync::SpaceId,
-    ) -> Result<MemberReturnResume, InviteAdmissionRefusal> {
-        self.host.ensure_local_store_open()?;
-        let binding = self
-            .authority
-            .required_account_binding()
-            .map_err(InviteAdmissionRefusal::from)?;
-        self.host
-            .ensure_verified_account_for_remote_authority()
-            .map_err(InviteAdmissionRefusal::from)?;
-        let context = self.host.current_context()?;
-        let now_unix_ms = facets_sync::positive_unix_time_ms()
-            .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)?;
-        let resumable = {
-            let mut store = self
-                .store
-                .main_store_handle_lock_or_record_failure(self.diagnostics)
-                .map_err(member_return_store_refusal)?;
-            let mut resumable = Vec::new();
-            for request in store
-                .load_approved_member_return_requests(now_unix_ms)
+        space_id: Option<&facets_sync::SpaceId>,
+        now_unix_ms: u64,
+    ) -> Result<Vec<StoredDeviceAdmissionRequestRecord>, InviteAdmissionRefusal> {
+        let mut store = self
+            .store
+            .main_store_handle_lock_or_record_failure(self.diagnostics)
+            .map_err(member_return_store_refusal)?;
+        let mut unsettled = Vec::new();
+        for request in store
+            .load_approved_member_return_requests(now_unix_ms)
+            .map_err(member_return_store_refusal)?
+            .into_iter()
+            .filter(|request| space_id.is_none_or(|space_id| &request.space_id == space_id))
+        {
+            let waiting = store
+                .load_space_capability_snapshot(&request.space_id)
                 .map_err(member_return_store_refusal)?
-                .into_iter()
-                .filter(|request| &request.space_id == space_id)
-            {
-                let current = store
-                    .load_space_capability_snapshot(&request.space_id)
+                .is_some_and(|snapshot| !device_already_active_in_space(&snapshot, &request));
+            if waiting
+                && !member_return_request_already_applied(store.as_mut(), &request)
                     .map_err(member_return_store_refusal)?
-                    .is_some();
-                if current
-                    && !member_return_request_already_applied(store.as_mut(), &request)
-                        .map_err(member_return_store_refusal)?
-                {
-                    resumable.push(request);
-                }
-            }
-            resumable
-        };
-        if resumable.is_empty() {
-            return Ok(MemberReturnResume::NothingApproved);
-        }
-        let mut admitted = 0usize;
-        let mut waiting = None;
-        for request in resumable {
-            match self.admit_approved_member_return(&binding, &context.device_binding_id, &request)
             {
-                Ok(SpaceMembershipMutationOutcome::Applied) => admitted += 1,
-                Ok(_) => {}
-                Err(refusal) => {
-                    match &refusal {
-                        MemberReturnApprovalRefusal::Admission(reason)
-                            if member_return_admission_resumes_later(reason) =>
-                        {
-                            waiting = Some(member_return_resume_wake(reason));
-                        }
-                        _ => {
-                            self.withdraw_refused_member_return_approval(&request.request_id);
-                        }
-                    }
-                    self.diagnostics.record_runtime_operation_error(
-                        crate::diagnostics::RuntimeOperationErrorDiagnostic::local_for_operation(
-                            "device-admission",
-                            crate::RuntimeDiagnosticStage::DEVICE_ADMISSION,
-                            match &refusal {
-                                MemberReturnApprovalRefusal::Admission(reason) => {
-                                    reason.diagnostic_class()
-                                }
-                                _ => crate::RuntimeDiagnosticErrorClass::DEVICE_ADMISSION_DENIED,
-                            },
-                            matches!(
-                                &refusal,
-                                MemberReturnApprovalRefusal::Admission(reason)
-                                    if member_return_admission_resumes_later(reason)
-                            ),
-                        ),
-                    );
-                }
+                unsettled.push(request);
             }
         }
-        Ok(MemberReturnResume::Resumed { admitted, waiting })
+        Ok(unsettled)
     }
 
     fn admit_approved_member_return(
@@ -1063,14 +1050,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             Err(reason) => {
                 self.host
                     .settle_rejected_atomic_admission_candidate(&job.job_id, &reason)?;
-                return match self.host.staged_atomic_admission_for_source(
-                    &request.space_id,
-                    AuthorityGrantSourceKind::DeviceAdmissionApproval,
-                    &member_return_approval_id(&request.request_id),
-                )? {
-                    Some(_) => Ok(SpaceMembershipMutationOutcome::Pending),
-                    None => Err(reason.into()),
-                };
+                return Err(reason.into());
             }
         };
         drop(settlement_timing);

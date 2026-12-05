@@ -8,6 +8,8 @@ mod lifecycle;
 mod manual_verification;
 #[path = "account/ipc_account_settings.rs"]
 mod settings;
+#[path = "account/ipc_account_storage.rs"]
+mod storage;
 
 pub use access_gate::*;
 pub use devices::*;
@@ -22,3 +24,4 @@ pub use manual_verification::{
     ManualVerificationFlowStatusDto,
 };
 pub use settings::*;
+pub use storage::*;

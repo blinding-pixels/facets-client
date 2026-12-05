@@ -28,11 +28,6 @@ pub trait InviteAdmissionStore: SpaceCapabilityStore + Send {
         record: NewInviteAuthorityRecord,
     ) -> Result<StoredInviteAuthorityRecord, InviteAdmissionError>;
 
-    fn revert_pre_admitted_invite_to_issued(
-        &mut self,
-        record: NewInviteAuthorityRecord,
-    ) -> Result<Option<StoredInviteAuthorityRecord>, InviteAdmissionError>;
-
     fn save_verified_delivered_invite_authority_record_with_relay_material(
         &mut self,
         record: NewInviteAuthorityRecord,

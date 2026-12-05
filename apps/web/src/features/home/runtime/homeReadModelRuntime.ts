@@ -15,7 +15,11 @@ export const createHomeRuntime = (
   return {
     hubRows: buildHomeHubRows(snapshot, options.spacesSnapshot),
     dailyBrief: createDailyBriefViewModel(
-      buildHomeDailyBrief(options.today ?? null, referenceDate),
+      buildHomeDailyBrief(
+        options.today ?? null,
+        referenceDate,
+        new Map((options.spacesSnapshot?.spaces ?? []).map((space) => [space.spaceId, space.name]))
+      ),
       referenceDate,
       options.today?.days[0] ?? null
     ),

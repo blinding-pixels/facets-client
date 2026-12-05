@@ -173,12 +173,14 @@ impl IdentityInviteEnvelopeAdmissionLookup {
     pub fn lookup(
         &self,
         config: facets_sync::RelayClientConfig,
+        client: std::sync::Arc<reqwest::blocking::Client>,
         headers: &facets_sync::RelayControlPlaneHeaders,
         envelope_id: &str,
         diagnostics: std::sync::Arc<crate::RuntimeDiagnosticsRecorder>,
     ) -> Result<Vec<String>, facets_sync::RelayClientError> {
         use facets_runtime_foundation::RecipientKeyPackagePoolTransport;
-        let mut client = super::HttpIdentityAssertionPublicationClient::new(config, diagnostics)?;
+        let mut client =
+            super::HttpIdentityAssertionPublicationClient::new(config, client, diagnostics)?;
         client.devices_admitted_for_invite_envelope(headers, envelope_id)
     }
 }

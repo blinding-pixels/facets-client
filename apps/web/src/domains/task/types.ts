@@ -30,7 +30,7 @@ export interface HomeTaskView {
   dueLabel: string | null;
   priority: TaskPriority;
   priorityLabel: string | null;
-  contextLabel: string;
+  contextLabel: string | null;
   isComplete: boolean;
 }
 

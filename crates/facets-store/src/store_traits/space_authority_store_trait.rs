@@ -153,6 +153,8 @@ pub trait SpaceCapabilityStore: Send {
         space_id: &facets_sync::SpaceId,
     ) -> Result<Option<crate::StoredSpaceStorageUsage>, StoreError>;
 
+    fn load_account_pool_storage_used(&mut self) -> Result<Option<u64>, StoreError>;
+
     fn space_storage_usage_refresh_due(
         &mut self,
         space_id: &facets_sync::SpaceId,

@@ -42,6 +42,7 @@ export type {
 
 export const FACETS_CAPTURE_COMMANDS = {
   preview: "facets_preview_capture",
+  warmParser: "facets_warm_capture_parser",
   eventEndAfterStartMoves: "facets_event_end_after_start_moves",
   resolve: "facets_resolve_capture",
   recordSpace: "facets_record_capture_space",

@@ -48,7 +48,7 @@ extension PhoneSession {
         await read(or: "Project creation is unavailable.", reloads: true) {
             try await host.facetsSpacesCreateProject(request: .init(
                 spaceId: spaceId, name: name, clientMutationId: mutationId("spaces-create-project"),
-                presentation: pinned ? .init(isPinned: true) : nil))
+                presentation: .init(isPinned: pinned)))
         }.value
     }
 
@@ -117,7 +117,7 @@ extension PhoneSession {
 
     func saveToScratchPad(_ thought: String, space: SpacesReadModelSpaceDto, project: SpacesReadModelProjectDto,
                           clientMutationId: String) async -> CaptureSubmitResponseDto? {
-        await read(or: "This capture couldn't be saved. Try again.", reloads: true) {
+        let response = await read(or: "This capture couldn't be saved. Try again.", reloads: true) {
             try await host.facetsSubmitCapture(request: .init(
                 clientMutationId: clientMutationId, sourceText: thought,
                 draft: .thought(text: thought), nowIso: nil, timezone: TimeZone.current.identifier,
@@ -125,6 +125,8 @@ extension PhoneSession {
                 scope: .project(label: project.name, spaceId: space.spaceId, projectId: project.sourceProjectId),
                 captureApplyCapability: nil))
         }.value
+        if let response { sounds.play(response.status == .applied ? .done : .error) }
+        return response
     }
 
     func markNotificationRead(_ notificationId: String) async -> ShellMutationResultDto? {

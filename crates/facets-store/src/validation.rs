@@ -1029,6 +1029,7 @@ mod tests {
             account_recovery_completed_at_unix_ms: None,
             device_transfer_completed_at_unix_ms: None,
             device_link_completed_at_unix_ms: None,
+            first_run_step: None,
         }
     }
 

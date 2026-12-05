@@ -14,6 +14,7 @@ import { usePlatform } from "../../../platform/context";
 import { useProfileMenu } from "./useProfileMenu";
 import { BusyButton } from "../../../ui/BusyButton";
 import { focusNextFrame } from "../../../ui/deferredFocus";
+import { useMenuShortcut } from "../../router/useMenuShortcut";
 
 interface SidebarProfileProps {
   menuLabel: string;
@@ -68,17 +69,7 @@ export const SidebarProfile = ({
     focusNextFrame(() => triggerRef.current);
   };
 
-  useEffect(() => {
-    const openSettingsShortcut = (event: KeyboardEvent) => {
-      if (event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && event.key === ",") {
-        event.preventDefault();
-        closeMenu({ restoreFocus: false });
-        setSettingsOpen(true);
-      }
-    };
-    window.addEventListener("keydown", openSettingsShortcut);
-    return () => window.removeEventListener("keydown", openSettingsShortcut);
-  }, [closeMenu]);
+  useMenuShortcut("settings", openSettings);
 
   const profileLabel = `${profile.name} profile`;
 
@@ -102,7 +93,7 @@ export const SidebarProfile = ({
           sizeClassName="h-[calc(var(--space-xl)+var(--space-sm))] w-[calc(var(--space-xl)+var(--space-sm))] text-body-sm"
         />
         <span className="grid min-w-0 flex-1 gap-2xs">
-          <strong>{profile.name}</strong>
+          <strong className="truncate">{profile.name}</strong>
           <button
             ref={triggerRef}
             type="button"
@@ -121,7 +112,7 @@ export const SidebarProfile = ({
           id="sidebar-profile-menu"
           aria-label="Profile menu"
           aria-labelledby="sidebar-profile-menu-heading"
-          className="fixed bottom-[calc(var(--space-xl)+var(--space-xl)+var(--space-sm))] left-[var(--space-sm)] z-20 grid max-h-[calc(100vh-var(--space-xl)-var(--space-xl)-var(--space-xl)-var(--space-sm))] w-[22rem] max-w-[calc(100vw-var(--space-md))] gap-sm overflow-y-auto scroll-pb-36 rounded-panel border border-border-muted bg-surface p-sm shadow-soft-subtle"
+          className="fixed bottom-[calc(var(--space-2xl)+var(--space-xl)+var(--space-md))] left-[var(--space-sm)] z-20 grid max-h-[calc(100vh-var(--space-2xl)-var(--space-2xl)-var(--space-xl))] w-[22rem] max-w-[calc(100vw-var(--space-md))] gap-sm overflow-y-auto scroll-pb-36 rounded-panel border border-border-muted bg-surface p-sm pb-0 shadow-soft-subtle"
           role="dialog"
         >
           <h2
@@ -172,7 +163,7 @@ export const SidebarProfile = ({
             spacesSnapshot={spacesSnapshot ?? null}
             headingRef={accountStatusHeadingRef}
           />
-          <div className="sticky bottom-0 z-10 grid gap-xs border-t border-border-muted bg-surface pt-xs">
+          <div className="sticky bottom-0 z-10 grid gap-xs border-t border-border-muted bg-surface pt-xs pb-sm">
             <button
               type="button"
               className="flex items-center justify-between rounded-control border border-border-muted bg-surface-low px-sm py-xs text-left text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"

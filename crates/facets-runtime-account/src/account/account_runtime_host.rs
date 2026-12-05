@@ -51,6 +51,10 @@ pub trait AccountRuntimeHost:
     fn configured_account_recovery_relay_config(
         &self,
     ) -> Result<Option<facets_sync::RelayClientConfig>, facets_sync::RelayClientError>;
+    fn configured_relay_http_client(
+        &self,
+        config: facets_sync::RelayClientConfig,
+    ) -> Result<facets_sync::HttpRelayClient, facets_sync::RelayClientError>;
     fn account_verify_recovery_phrase_with_committed_wrap(
         &self,
         bootstrap_store: &crate::VaultBootstrapStoreHandle,
@@ -59,7 +63,10 @@ pub trait AccountRuntimeHost:
     fn account_recovery_phrase_public_key(
         &self,
         words: &facets_crypto::RecoveryPhraseWords,
-    ) -> Result<[u8; 32], facets_crypto::VaultProviderFailure>;
+    ) -> Result<
+        [u8; facets_crypto::RECOVERY_PHRASE_PUBLIC_KEY_BYTES],
+        facets_crypto::VaultProviderFailure,
+    >;
     fn set_bootstrap_context(
         &self,
         account_subject: &str,

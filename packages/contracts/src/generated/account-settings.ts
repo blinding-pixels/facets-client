@@ -65,13 +65,13 @@ export type AccountSettingDto = {
 	isDefault: boolean,
 };
 
-export type AccountSettingKeyDto = "time-zone" | "clock" | "week-start" | "weekend-days" | "day-start" | "default-notification-time" | "default-event-length" | "morning" | "afternoon" | "evening" | "tonight" | "after-work" | "breakfast" | "brunch" | "lunch" | "afternoon-tea" | "dinner" | "drinks" | "holidays" | "delete-account";
+export type AccountSettingKeyDto = "time-zone" | "clock" | "week-start" | "weekend-days" | "day-start" | "default-notification-time" | "default-event-length" | "morning" | "afternoon" | "evening" | "tonight" | "after-work" | "breakfast" | "brunch" | "lunch" | "afternoon-tea" | "dinner" | "drinks" | "holidays" | "sounds" | "delete-account";
 
-export type AccountSettingKindDto = { kind: "timeZone" } | { kind: "clock" } | { kind: "weekday" } | { kind: "weekdays" } | { kind: "timeOfDay" } | { kind: "minutes"; min: number; max: number; step: number } | { kind: "holidays" } | { kind: "action" };
+export type AccountSettingKindDto = { kind: "timeZone" } | { kind: "clock" } | { kind: "weekday" } | { kind: "weekdays" } | { kind: "timeOfDay" } | { kind: "minutes"; min: number; max: number; step: number } | { kind: "holidays" } | { kind: "onOff" } | { kind: "action" };
 
 export type AccountSettingMutationStatusDto = "applied" | "replayed" | "denied" | "unavailable";
 
-export type AccountSettingValueDto = { kind: "timeZone"; value: string | null } | { kind: "clock"; value: AccountClockDto } | { kind: "weekday"; value: AccountWeekdayDto } | { kind: "weekdays"; value: AccountWeekdayDto[] } | { kind: "timeOfDay"; value: string } | { kind: "minutes"; value: number } | { kind: "holidays"; value: AccountHolidaysDto } | { kind: "accountDeletion"; value: AccountDeletionStateDto };
+export type AccountSettingValueDto = { kind: "timeZone"; value: string | null } | { kind: "clock"; value: AccountClockDto } | { kind: "weekday"; value: AccountWeekdayDto } | { kind: "weekdays"; value: AccountWeekdayDto[] } | { kind: "timeOfDay"; value: string } | { kind: "minutes"; value: number } | { kind: "holidays"; value: AccountHolidaysDto } | { kind: "onOff"; value: boolean } | { kind: "accountDeletion"; value: AccountDeletionStateDto };
 
 export type AccountSettingsDto = {
 	status: AccountSettingsStatusDto,
@@ -83,9 +83,15 @@ export type AccountSettingsDto = {
 	unavailableReason: SpaceRefusalReasonDto | null,
 };
 
-export type AccountSettingsSectionDto = "date-and-time" | "reminders-and-events" | "times-of-day" | "meal-times" | "holidays" | "account";
+export type AccountSettingsSectionDto = "date-and-time" | "reminders-and-events" | "times-of-day" | "meal-times" | "holidays" | "sounds" | "account";
 
 export type AccountSettingsStatusDto = "available" | "unavailable";
+
+export type AccountStorageDto = {
+	available: boolean,
+	usedBytes: number,
+	limitBytes: number,
+};
 
 export type AccountWeekdayDto = "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 
@@ -114,6 +120,8 @@ export type QueryAccountDevicesRequestDto = Record<string, never>;
 export type QueryAccountSettingsRequestDto = {
 	deviceTimeZone: string,
 };
+
+export type QueryAccountStorageRequestDto = Record<string, never>;
 
 export type RemoveAccountDeviceRequestDto = {
 	deviceId: string,

@@ -58,10 +58,11 @@ export const useSpaceProjectsRuntime = ({
   const mountedRef = useRef(true);
   const detailQuery = useSpaceDetailQuery(spaceId, spacesReadModelAdapter, spacesSnapshot);
   const createProjectMutation = useMutation({
-    mutationFn: (name: string) => spacesMutationAdapter.createProject({
+    mutationFn: ({ name, pinned }: { name: string; pinned: boolean }) => spacesMutationAdapter.createProject({
       spaceId,
       name,
       clientMutationId: createClientMutationId("spaces-create-project"),
+      presentation: { isPinned: pinned },
     }),
   });
   const refetchDetail = detailQuery.refetch;
@@ -78,9 +79,9 @@ export const useSpaceProjectsRuntime = ({
   }, [refetchDetail]);
 
   const createProject = useCallback(
-    async (name: string): Promise<SpaceProjectMutationViewResult> => {
+    async (name: string, pinned: boolean): Promise<SpaceProjectMutationViewResult> => {
       try {
-        const response = await createProjectMutate(name);
+        const response = await createProjectMutate({ name, pinned });
         if (response.status === "denied" || response.status === "unavailable") {
           const message = spaceProjectMutationFailureMessage("Project creation", response);
           if (mountedRef.current) {

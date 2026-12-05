@@ -2,7 +2,7 @@ use rusqlite::{params, OptionalExtension};
 
 use crate::{
     from_i64, to_i64, validate_account_subject, validate_new_local_account_bootstrap_record,
-    LocalAccountBootstrapStore, LocalBootstrapState, NewLocalAccountBootstrapRecord,
+    FirstRunStep, LocalAccountBootstrapStore, LocalBootstrapState, NewLocalAccountBootstrapRecord,
     SqlcipherLocalUpdateStore, StoreError, StoredLocalAccountBootstrapRecord,
 };
 
@@ -50,8 +50,9 @@ pub(crate) fn save_local_account_bootstrap_record_in_transaction(
             device_transfer_completed_at_unix_ms,
             created_at_unix_ms,
             updated_at_unix_ms,
-            device_link_completed_at_unix_ms
-        ) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?31
+            device_link_completed_at_unix_ms,
+            first_run_step
+        ) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?31, ?33
         WHERE ?23 = 0 OR EXISTS (SELECT 1 FROM local_account_bootstrap WHERE facets_account_id = ?1)
         ON CONFLICT(facets_account_id) DO UPDATE SET
             device_id = excluded.device_id,
@@ -74,6 +75,7 @@ pub(crate) fn save_local_account_bootstrap_record_in_transaction(
             account_recovery_completed_at_unix_ms = excluded.account_recovery_completed_at_unix_ms,
             device_transfer_completed_at_unix_ms = excluded.device_transfer_completed_at_unix_ms,
             device_link_completed_at_unix_ms = excluded.device_link_completed_at_unix_ms,
+            first_run_step = excluded.first_run_step,
             updated_at_unix_ms = excluded.updated_at_unix_ms
         WHERE ?23 = 1
           AND local_account_bootstrap.bootstrap_state IS ?24
@@ -83,7 +85,8 @@ pub(crate) fn save_local_account_bootstrap_record_in_transaction(
           AND local_account_bootstrap.onboarding_completed_at_unix_ms IS ?28
           AND local_account_bootstrap.account_recovery_completed_at_unix_ms IS ?29
           AND local_account_bootstrap.device_transfer_completed_at_unix_ms IS ?30
-          AND local_account_bootstrap.device_link_completed_at_unix_ms IS ?32",
+          AND local_account_bootstrap.device_link_completed_at_unix_ms IS ?32
+          AND local_account_bootstrap.first_run_step IS ?34",
         params![
             record.facets_account_id,
             record.device_id,
@@ -132,6 +135,8 @@ pub(crate) fn save_local_account_bootstrap_record_in_transaction(
                 .map(|value| to_i64(value, crate::StoreNumericField::SqliteStoresLocalAccountBootstrapStoreSaveLocalAccountBootstrapRecordInTransactionWriteDeviceLinkCompletedAtUnixMs))
                 .transpose()?,
             expected.and_then(|value| value.device_link_completed_at_unix_ms),
+            record.first_run_step.map(FirstRunStep::as_str),
+            expected.and_then(|value| value.first_run_step).map(FirstRunStep::as_str),
         ],
     )?;
     if changed != 1 {
@@ -207,7 +212,8 @@ fn load_local_account_bootstrap_record_from_connection(
                 device_transfer_completed_at_unix_ms,
                 created_at_unix_ms,
                 updated_at_unix_ms,
-                device_link_completed_at_unix_ms
+                device_link_completed_at_unix_ms,
+                first_run_step
             FROM local_account_bootstrap
             WHERE facets_account_id = ?1",
             params![facets_account_id],
@@ -236,6 +242,7 @@ fn load_local_account_bootstrap_record_from_connection(
                     row.get(20)?,
                     row.get("updated_at_unix_ms")?,
                     row.get("device_link_completed_at_unix_ms")?,
+                    row.get("first_run_step")?,
                 ))
             },
         )
@@ -270,7 +277,8 @@ fn load_any_local_account_bootstrap_record_from_connection(
             device_transfer_completed_at_unix_ms,
             created_at_unix_ms,
             updated_at_unix_ms,
-            device_link_completed_at_unix_ms
+            device_link_completed_at_unix_ms,
+            first_run_step
         FROM local_account_bootstrap
         ORDER BY created_at_unix_ms ASC
         LIMIT 2",
@@ -301,6 +309,7 @@ fn load_any_local_account_bootstrap_record_from_connection(
                 row.get(20)?,
                 row.get("updated_at_unix_ms")?,
                 row.get("device_link_completed_at_unix_ms")?,
+                row.get("first_run_step")?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -336,6 +345,7 @@ type RawLocalAccountBootstrap = (
     i64,
     i64,
     Option<i64>,
+    Option<String>,
 );
 
 fn stored_local_account_bootstrap_from_raw(
@@ -364,6 +374,7 @@ fn stored_local_account_bootstrap_from_raw(
         account_recovery_completed_at_unix_ms: raw.18.map(|value| from_i64(value, crate::StoreNumericField::SqliteStoresLocalAccountBootstrapStoreStoredLocalAccountBootstrapFromRawReadValue5)).transpose()?,
         device_transfer_completed_at_unix_ms: raw.19.map(|value| from_i64(value, crate::StoreNumericField::SqliteStoresLocalAccountBootstrapStoreStoredLocalAccountBootstrapFromRawReadValue6)).transpose()?,
         device_link_completed_at_unix_ms: raw.22.map(|value| from_i64(value, crate::StoreNumericField::SqliteStoresLocalAccountBootstrapStoreStoredLocalAccountBootstrapFromRawReadDeviceLinkCompletedAtUnixMs)).transpose()?,
+        first_run_step: raw.23.as_deref().map(FirstRunStep::from_str).transpose()?,
         created_at_unix_ms: from_i64(raw.20, crate::StoreNumericField::SqliteStoresLocalAccountBootstrapStoreStoredLocalAccountBootstrapFromRawReadRaw20)?,
         updated_at_unix_ms: from_i64(updated_at_unix_ms, crate::StoreNumericField::SqliteStoresLocalAccountBootstrapStoreStoredLocalAccountBootstrapFromRawReadUpdatedAtUnixMs)?,
     };
@@ -389,6 +400,7 @@ fn stored_local_account_bootstrap_from_raw(
         account_recovery_completed_at_unix_ms: stored.account_recovery_completed_at_unix_ms,
         device_transfer_completed_at_unix_ms: stored.device_transfer_completed_at_unix_ms,
         device_link_completed_at_unix_ms: stored.device_link_completed_at_unix_ms,
+        first_run_step: stored.first_run_step,
     })?;
     Ok(stored)
 }
@@ -416,6 +428,39 @@ impl LocalAccountBootstrapStore for SqlcipherLocalUpdateStore {
     ) -> Result<Option<StoredLocalAccountBootstrapRecord>, StoreError> {
         measure_store_call!();
         load_any_local_account_bootstrap_record_from_connection(&self.connection)
+    }
+
+    fn finish_first_run_step(
+        &mut self,
+        facets_account_id: &str,
+        step: FirstRunStep,
+    ) -> Result<(), StoreError> {
+        measure_store_call!();
+        let Some(stored) = load_local_account_bootstrap_record_from_connection(
+            &self.connection,
+            facets_account_id,
+        )?
+        else {
+            return Err(StoreError::InvalidLocalAccountState);
+        };
+        let next = (step == FirstRunStep::Notifications && !stored.joined_existing_account())
+            .then_some(FirstRunStep::FirstSpace);
+        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+            field: crate::StoreNumericField::FirstRunStepCheckClock,
+            prior_cause: None,
+        })?;
+        self.connection.execute(
+            "UPDATE local_account_bootstrap
+             SET first_run_step = ?1, updated_at_unix_ms = max(updated_at_unix_ms, ?2)
+             WHERE facets_account_id = ?3 AND first_run_step = ?4",
+            params![
+                next.map(FirstRunStep::as_str),
+                to_i64(now_unix_ms, crate::StoreNumericField::FirstRunStepWriteNow)?,
+                facets_account_id,
+                step.as_str(),
+            ],
+        )?;
+        Ok(())
     }
 
     fn load_account_deletion_request(

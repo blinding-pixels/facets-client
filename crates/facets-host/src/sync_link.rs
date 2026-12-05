@@ -521,6 +521,7 @@ fn sync_link_api_url(
 
 fn sync_link_http_client() -> reqwest::Client {
     reqwest::Client::builder()
+        .default_headers(facets_sync::relay_client_default_headers())
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .unwrap_or_else(|_| reqwest::Client::new())

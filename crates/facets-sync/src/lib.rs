@@ -77,13 +77,13 @@ pub use relay::space_request_signing::{
     space_request_headers, SharedSpaceRequestSigner, SignedSpaceRequest, SpaceRequestSigner,
 };
 pub use relay::transport::{
-    object_broker, space_membership_reconciliation_proof_sha256, AccountBillingStatusResponse,
-    EnsureRelayHistoryGenerationRequest, MlsArtifactKind, MlsWelcomeArtifactPayload,
-    PaidSpaceBillingStatusResponse, ProtectedSyncBody, PublishEnvelopeRequest,
-    PublishEnvelopeResponse, ReadMlsArtifactsForDeviceRequest, ReadMlsArtifactsForDeviceResponse,
-    RelayClientFrame, RelayControlPlaneHeaders, RelayDocumentPushEvent,
-    RelayHistoryRestoreAnnouncement, RelayLivePushMessage, RelayPushEvent, RelayPushEventKind,
-    RelayServerFrame, RelaySignedHeader, RelaySubscription, RemovalManifest,
+    object_broker, relay_client_default_headers, space_membership_reconciliation_proof_sha256,
+    AccountBillingStatusResponse, EnsureRelayHistoryGenerationRequest, MlsArtifactKind,
+    MlsWelcomeArtifactPayload, PaidSpaceBillingStatusResponse, ProtectedSyncBody,
+    PublishEnvelopeRequest, PublishEnvelopeResponse, ReadMlsArtifactsForDeviceRequest,
+    ReadMlsArtifactsForDeviceResponse, RelayClientFrame, RelayControlPlaneHeaders,
+    RelayDocumentPushEvent, RelayHistoryRestoreAnnouncement, RelayLivePushMessage, RelayPushEvent,
+    RelayPushEventKind, RelayServerFrame, RelaySignedHeader, RelaySubscription, RemovalManifest,
     RemovalManifestAuthorship, ReplayRequest, ReplayResponse, ScopeEpochReservationRequest,
     ScopeEpochReservationResponse, ScopeFrozenRelayHead, SpaceAdmissionDocumentPart,
     SpaceAdmissionDocumentPartDigest, SpaceAdmissionDocumentPartListing,
@@ -102,7 +102,8 @@ pub use relay::transport::{
     StoredMlsArtifact, StreamHeadRequest, StreamHeadResponse, SubmitMlsArtifact,
     SubmitMlsArtifactsBody, SyncEnvelope, SyncProtectionProfile, FREE_ACCOUNT_STORAGE_POOL_BYTES,
     MAX_PROTECTED_BODY_BYTES, RELAY_ACCOUNT_ID_HEADER, RELAY_ACCOUNT_PUBLIC_KEY_HEADER,
-    RELAY_DEVICE_ID_HEADER, SCOPE_EPOCH_RESERVATION_TTL_MS,
+    RELAY_CLIENT_PROTOCOL, RELAY_CLIENT_PROTOCOL_HEADER, RELAY_DEVICE_ID_HEADER,
+    SCOPE_EPOCH_RESERVATION_TTL_MS,
 };
 pub use relay::transport::{
     relay_document_publish_signed_body, valid_space_device_label,

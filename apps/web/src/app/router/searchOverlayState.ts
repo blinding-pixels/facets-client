@@ -1,7 +1,7 @@
-import { useEffect } from "react";
 import { focusNextFrame } from "../../ui/deferredFocus";
+import { useMenuShortcut } from "./useMenuShortcut";
 
-const isEditableEventTarget = (target: EventTarget | null): target is HTMLElement => {
+const isEditableElement = (target: Element | null): boolean => {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
@@ -14,9 +14,6 @@ const isEditableEventTarget = (target: EventTarget | null): target is HTMLElemen
   );
 };
 
-const isModalDialogOpen = (): boolean =>
-  document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
-
 export const restoreSearchTriggerFocus = () => {
   focusNextFrame(() => document.querySelector<HTMLElement>("[data-shell-search-trigger='true']"));
 };
@@ -26,22 +23,7 @@ export const closeSearchOverlay = (setSearchOpen: (open: boolean) => void) => {
   restoreSearchTriggerFocus();
 };
 
-export const useSearchOverlayHotkey = (onOpen: () => void) => {
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (isEditableEventTarget(event.target) || isModalDialogOpen()) {
-        return;
-      }
-
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        onOpen();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [onOpen]);
-};
+export const useSearchOverlayHotkey = (onOpen: () => void) =>
+  useMenuShortcut("search", () => {
+    if (!isEditableElement(document.activeElement)) onOpen();
+  });

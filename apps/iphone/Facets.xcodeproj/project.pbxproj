@@ -1,0 +1,417 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+		F0C1000000000000000000A1 /* SimulatorStandInUnlockKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C1000000000000000000A0 /* SimulatorStandInUnlockKey.swift */; };
+		F0C1000000000000000000C1 /* editor in Resources */ = {isa = PBXBuildFile; fileRef = F0C1000000000000000000C0 /* editor */; };
+		F0C1000000000000000000C3 /* capture-parser in Resources */ = {isa = PBXBuildFile; fileRef = F0C1000000000000000000C2 /* capture-parser */; };
+		F0C1000000000000000000D1 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = F0C1000000000000000000D0 /* THIRD_PARTY_NOTICES.md */; };
+		F0C100000000000000000F01 /* manrope-latin.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = F0C100000000000000000F00 /* manrope-latin.woff2 */; };
+		F0C100000000000000000F03 /* newsreader-normal-latin.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = F0C100000000000000000F02 /* newsreader-normal-latin.woff2 */; };
+		F0C100000000000000000F05 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0C100000000000000000F04 /* Assets.xcassets */; };
+		F0C1000000000000000000E3 /* FacetsNotifications.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F0C1000000000000000000E0 /* FacetsNotifications.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+
+		F0C1000000000000000000E8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F0C100000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F0C1000000000000000000E7;
+			remoteInfo = FacetsNotifications;
+		};
+		F0C1000000000000000000B1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F0C100000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F0C100000000000000000010;
+			remoteInfo = Facets;
+		};
+
+		F0C1000000000000000000A0 /* SimulatorStandInUnlockKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SimulatorStandInUnlockKey.swift; path = ../../tools/native-bridge/probe/SimulatorStandInUnlockKey.swift; sourceTree = SOURCE_ROOT; };
+		F0C1000000000000000000C0 /* editor */ = {isa = PBXFileReference; lastKnownFileType = folder; name = editor; path = Bridge/editor; sourceTree = "<group>"; };
+		F0C1000000000000000000C2 /* capture-parser */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "capture-parser"; path = "../desktop/src-tauri/resources/capture-parser"; sourceTree = SOURCE_ROOT; };
+		F0C1000000000000000000D0 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = THIRD_PARTY_NOTICES.md; path = ../../THIRD_PARTY_NOTICES.md; sourceTree = SOURCE_ROOT; };
+		F0C100000000000000000F00 /* manrope-latin.woff2 */ = {isa = PBXFileReference; lastKnownFileType = file; name = manrope-latin.woff2; path = ../../packages/ui/fonts/manrope-latin.woff2; sourceTree = SOURCE_ROOT; };
+		F0C100000000000000000F02 /* newsreader-normal-latin.woff2 */ = {isa = PBXFileReference; lastKnownFileType = file; name = newsreader-normal-latin.woff2; path = ../../packages/ui/fonts/newsreader-normal-latin.woff2; sourceTree = SOURCE_ROOT; };
+		F0C100000000000000000F04 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F0C100000000000000000011 /* Facets.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Facets.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0C1000000000000000000E0 /* FacetsNotifications.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FacetsNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0C100000000000000000021 /* FacetsJourney.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FacetsJourney.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+
+		F0C100000000000000000031 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
+		F0C100000000000000000032 /* Scenario */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Scenario; sourceTree = "<group>"; };
+		F0C100000000000000000033 /* Bridge */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Bridge/swift; sourceTree = "<group>"; };
+		F0C1000000000000000000E1 /* NotificationExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; path = NotificationExtension; sourceTree = "<group>"; };
+		F0C100000000000000000034 /* Journey */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Journey; sourceTree = "<group>"; };
+
+		F0C100000000000000000041 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		F0C1000000000000000000E5 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		F0C100000000000000000042 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		F0C1000000000000000000E6 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F0C1000000000000000000E3 /* FacetsNotifications.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		F0C100000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				F0C100000000000000000031 /* Sources */,
+				F0C100000000000000000033 /* Bridge */,
+				F0C1000000000000000000E1 /* NotificationExtension */,
+				F0C100000000000000000032 /* Scenario */,
+				F0C100000000000000000034 /* Journey */,
+				F0C1000000000000000000A0 /* SimulatorStandInUnlockKey.swift */,
+				F0C1000000000000000000C0 /* editor */,
+				F0C1000000000000000000C2 /* capture-parser */,
+				F0C1000000000000000000D0 /* THIRD_PARTY_NOTICES.md */,
+				F0C100000000000000000F00 /* manrope-latin.woff2 */,
+				F0C100000000000000000F02 /* newsreader-normal-latin.woff2 */,
+				F0C100000000000000000F04 /* Assets.xcassets */,
+				F0C100000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F0C100000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F0C100000000000000000011 /* Facets.app */,
+				F0C1000000000000000000E0 /* FacetsNotifications.appex */,
+				F0C100000000000000000021 /* FacetsJourney.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+
+		F0C100000000000000000010 /* Facets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0C100000000000000000060 /* Build configuration list for PBXNativeTarget "Facets" */;
+			buildPhases = (
+				F0C100000000000000000051 /* Sources */,
+				F0C100000000000000000041 /* Frameworks */,
+				F0C100000000000000000053 /* Resources */,
+				F0C1000000000000000000E6 /* Embed Foundation Extensions */,
+			);
+			buildRules = ();
+			dependencies = (
+				F0C1000000000000000000E9 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F0C100000000000000000031 /* Sources */,
+				F0C100000000000000000032 /* Scenario */,
+				F0C100000000000000000033 /* Bridge */,
+			);
+			name = Facets;
+			productName = Facets;
+			productReference = F0C100000000000000000011 /* Facets.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F0C1000000000000000000E7 /* FacetsNotifications */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0C1000000000000000000EC /* Build configuration list for PBXNativeTarget "FacetsNotifications" */;
+			buildPhases = (
+				F0C1000000000000000000E4 /* Sources */,
+				F0C1000000000000000000E5 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				F0C1000000000000000000E1 /* NotificationExtension */,
+			);
+			name = FacetsNotifications;
+			productName = FacetsNotifications;
+			productReference = F0C1000000000000000000E0 /* FacetsNotifications.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		F0C100000000000000000020 /* FacetsJourney */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0C100000000000000000070 /* Build configuration list for PBXNativeTarget "FacetsJourney" */;
+			buildPhases = (
+				F0C100000000000000000052 /* Sources */,
+				F0C100000000000000000042 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (
+				F0C1000000000000000000B2 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F0C100000000000000000034 /* Journey */,
+			);
+			name = FacetsJourney;
+			productName = FacetsJourney;
+			productReference = F0C100000000000000000021 /* FacetsJourney.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+
+		F0C100000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					F0C100000000000000000020 = {
+						TestTargetID = F0C100000000000000000010;
+					};
+				};
+			};
+			buildConfigurationList = F0C100000000000000000080 /* Build configuration list for PBXProject "Facets" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = F0C100000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F0C100000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F0C100000000000000000010 /* Facets */,
+				F0C1000000000000000000E7 /* FacetsNotifications */,
+				F0C100000000000000000020 /* FacetsJourney */,
+			);
+		};
+
+		F0C100000000000000000051 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0C1000000000000000000A1 /* SimulatorStandInUnlockKey.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C100000000000000000053 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0C1000000000000000000C1 /* editor in Resources */,
+				F0C1000000000000000000C3 /* capture-parser in Resources */,
+				F0C1000000000000000000D1 /* THIRD_PARTY_NOTICES.md in Resources */,
+				F0C100000000000000000F01 /* manrope-latin.woff2 in Resources */,
+				F0C100000000000000000F03 /* newsreader-normal-latin.woff2 in Resources */,
+				F0C100000000000000000F05 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C1000000000000000000E4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C100000000000000000052 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		F0C1000000000000000000E9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F0C1000000000000000000E7 /* FacetsNotifications */;
+			targetProxy = F0C1000000000000000000E8 /* PBXContainerItemProxy */;
+		};
+		F0C1000000000000000000B2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F0C100000000000000000010 /* Facets */;
+			targetProxy = F0C1000000000000000000B1 /* PBXContainerItemProxy */;
+		};
+
+		F0C100000000000000000081 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Automatic;
+				"CODE_SIGN_STYLE[sdk=iphonesimulator*]" = Manual;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = KJX4GZ438Z;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphonesimulator iphoneos";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F0C100000000000000000082 /* Scenario */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 3;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphonesimulator iphoneos";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = FACETS_SCENARIO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Scenario;
+		};
+		F0C100000000000000000061 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = iphone.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = simulator.entitlements;
+				"EXCLUDED_SOURCE_FILE_NAMES[sdk=iphoneos*]" = SimulatorStandInUnlockKey.swift;
+				INFOPLIST_FILE = Info.plist;
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/Bridge/lib/aarch64-apple-ios";
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/Bridge/lib/aarch64-apple-ios-sim";
+				OTHER_LDFLAGS = (
+					"-lfacets_native_bridge",
+					"-framework",
+					Security,
+					"-framework",
+					SystemConfiguration,
+					"-framework",
+					LocalAuthentication,
+					"-framework",
+					CryptoKit,
+					"-framework",
+					CoreML,
+					"-lc++",
+				);
+				OTHER_SWIFT_FLAGS = "-Xcc -fmodule-map-file=$(SRCROOT)/Bridge/headers/module.modulemap";
+				PRODUCT_BUNDLE_IDENTIFIER = app.facets.iphone;
+				PRODUCT_NAME = Facets;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Bridge/headers";
+			};
+			name = Release;
+		};
+		F0C100000000000000000062 /* Scenario */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = simulator.entitlements;
+				EXCLUDED_SOURCE_FILE_NAMES = PhoneAppMain.swift;
+				INFOPLIST_FILE = Info.plist;
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Bridge/lib/aarch64-apple-ios-sim";
+				OTHER_LDFLAGS = (
+					"-lfacets_native_bridge",
+					"-framework",
+					Security,
+					"-framework",
+					SystemConfiguration,
+					"-framework",
+					LocalAuthentication,
+					"-framework",
+					CryptoKit,
+					"-framework",
+					CoreML,
+					"-lc++",
+				);
+				OTHER_SWIFT_FLAGS = "-Xcc -fmodule-map-file=$(SRCROOT)/Bridge/headers/module.modulemap";
+				PRODUCT_BUNDLE_IDENTIFIER = app.facets.iphone;
+				PRODUCT_NAME = Facets;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Bridge/headers";
+			};
+			name = Scenario;
+		};
+		F0C1000000000000000000EA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "notification-extension-device.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "notification-extension.entitlements";
+				INFOPLIST_FILE = NotificationExtension.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = app.facets.iphone.notifications;
+				PRODUCT_NAME = FacetsNotifications;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		F0C1000000000000000000EB /* Scenario */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "notification-extension.entitlements";
+				INFOPLIST_FILE = NotificationExtension.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = app.facets.iphone.notifications;
+				PRODUCT_NAME = FacetsNotifications;
+				SKIP_INSTALL = YES;
+			};
+			name = Scenario;
+		};
+		F0C100000000000000000071 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.facets.iphone.journey;
+				PRODUCT_NAME = FacetsJourney;
+				TEST_TARGET_NAME = Facets;
+			};
+			name = Release;
+		};
+		F0C100000000000000000072 /* Scenario */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.facets.iphone.journey;
+				PRODUCT_NAME = FacetsJourney;
+				TEST_TARGET_NAME = Facets;
+			};
+			name = Scenario;
+		};
+
+		F0C1000000000000000000EC /* Build configuration list for PBXNativeTarget "FacetsNotifications" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0C1000000000000000000EA /* Release */,
+				F0C1000000000000000000EB /* Scenario */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0C100000000000000000060 /* Build configuration list for PBXNativeTarget "Facets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0C100000000000000000061 /* Release */,
+				F0C100000000000000000062 /* Scenario */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0C100000000000000000070 /* Build configuration list for PBXNativeTarget "FacetsJourney" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0C100000000000000000071 /* Release */,
+				F0C100000000000000000072 /* Scenario */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0C100000000000000000080 /* Build configuration list for PBXProject "Facets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0C100000000000000000081 /* Release */,
+				F0C100000000000000000082 /* Scenario */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = F0C100000000000000000001 /* Project object */;
+}

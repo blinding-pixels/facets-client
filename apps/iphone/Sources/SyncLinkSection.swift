@@ -20,9 +20,7 @@ struct SyncLinkSection: View {
 
     private var title: String {
         if linking { return "Opening your browser…" }
-        if accountLink { return "Link account" }
-        if syncOn { return "Sync on" }
-        return linkState == .linked ? "Link account again" : "Turn on sync"
+        return accountLink || linkState == .linked ? "Link account" : "Turn on sync"
     }
 
     private var hint: String {
@@ -30,13 +28,18 @@ struct SyncLinkSection: View {
             return accountLink ? "Finish setting up Facets before linking your account." : "Finish setting up Facets before turning on sync."
         }
         if challenge != nil { return "Approve the link in your browser." }
-        if syncOn { return "Sync is on." }
-        if linkState == .linked { return "Opens the Facets website so you can link this iPhone to your account again." }
-        return accountLink ? "Opens the Facets website so you can link this iPhone to your account."
-                           : "Opens the Facets website so you can turn on sync for this iPhone."
+        return accountLink || linkState == .linked ? "Opens the Facets website so you can link this iPhone to your account."
+                                                   : "Opens the Facets website so you can turn on sync for this iPhone."
     }
 
     var body: some View {
+        if !syncOn || challenge != nil { linkRows }
+        if let message {
+            Text(message).accessibilityAddTraits(.updatesFrequently)
+        }
+    }
+
+    @ViewBuilder private var linkRows: some View {
         Button(title) { Task { await link() } }
             .disabled(setupUnfinished || syncOn || linking || challenge != nil)
             .onDisappear { challenge = nil }
@@ -49,9 +52,6 @@ struct SyncLinkSection: View {
         Text(hint).font(Tokens.Typeface.status).foregroundStyle(Tokens.Tint.secondary)
         if let challenge {
             Text("Link code \(challenge.shortCode). Expires \(times.words(challenge.expiresAt, .clock)). Keep Facets open until linking finishes.")
-        }
-        if let message {
-            Text(message).accessibilityAddTraits(.updatesFrequently)
         }
     }
 

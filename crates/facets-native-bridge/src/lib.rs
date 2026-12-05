@@ -47,6 +47,14 @@ pub trait NativePlatform: Send + Sync {
     fn reminders_changed(&self);
 
     fn reminders_withdrawn(&self);
+
+    fn show_notification(
+        &self,
+        notification_id: String,
+        title: String,
+        body: String,
+        opens_pending_invites: bool,
+    );
 }
 
 #[uniffi::export(with_foreign)]
@@ -291,6 +299,7 @@ impl FacetsHost {
     #[uniffi::constructor]
     pub fn open(
         application_support_directory: String,
+        capture_parser_directory: String,
         platform: Arc<dyn NativePlatform>,
         platform_unlock_key: Arc<dyn NativePlatformUnlockKey>,
         recovery_phrase_screen: Arc<dyn NativeRecoveryPhraseScreen>,
@@ -302,6 +311,7 @@ impl FacetsHost {
             facets_runtime::device_vault_store_paths(&directory);
         Self::opened(
             &directory,
+            capture_parser_directory.into(),
             move || {
                 facets_runtime::PersistedRuntimeBootstrapConfig::on_device(
                     store_path.clone(),
@@ -529,6 +539,7 @@ impl FacetsHost {
 impl FacetsHost {
     fn opened(
         directory: &std::path::Path,
+        capture_parser_directory: std::path::PathBuf,
         config: impl Fn() -> facets_runtime::PersistedRuntimeBootstrapConfig + Send + Sync + 'static,
         platform: Arc<dyn NativePlatform>,
         platform_unlock_key: Arc<dyn NativePlatformUnlockKey>,
@@ -548,7 +559,14 @@ impl FacetsHost {
             path.to_str()
                 .is_some_and(|path| opener.open_file(path.to_owned()))
         });
-        let host = NativeHost::new(runtime, platform, unlock, screens, directory);
+        let host = NativeHost::new(
+            runtime,
+            platform,
+            unlock,
+            screens,
+            directory,
+            facets_ipc::CapturePreviewHost::new(capture_parser_directory),
+        );
         let _entered = WORKERS.enter();
         facets_host::open_host_services(&host);
         attach_sync(&host);

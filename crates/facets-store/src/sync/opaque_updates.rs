@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use std::sync::Arc;
 use yrs::encoding::read::{Cursor, Error as YrsReadError, Read};
 use yrs::updates::decoder::{Decode, Decoder};
-use yrs::{Any, ClientID, Doc, ReadTxn, StateVector, Transact, Update, ID};
+use yrs::{Any, ClientID, Doc, ReadTxn, StateVector, Transact, Update, WriteTxn, ID};
 
 use crate::{
     advance_local_ydoc_writer_clocks_in_transaction,
@@ -423,15 +423,30 @@ pub fn validate_ydoc_update(bytes: &[u8]) -> Result<(), StoreError> {
     )
 }
 
+pub(crate) fn apply_ydoc_row(doc: &Doc, row: Update) -> Result<(), yrs::error::UpdateError> {
+    let mut transaction = doc.transact_mut();
+    if let Some(waiting) = transaction.store_mut().pending_update_mut() {
+        for (writer, &clock) in row.state_vector_lower().iter() {
+            if clock < waiting.missing.get(writer) {
+                waiting.missing.set_min(*writer, clock);
+            }
+        }
+    }
+    transaction.apply_update(row)
+}
+
+pub(crate) fn compose_ydoc_row(doc: &Doc, bytes: &[u8]) -> Result<(), StoreError> {
+    apply_ydoc_row(doc, decode_ydoc_update(bytes)?).map_err(
+        |yrs::error::UpdateError::InvalidParent(..)| StoreError::InvalidEnvelope {
+            cause: crate::StoreEnvelopeCause::Direct,
+        },
+    )
+}
+
 fn reconstruct_ydoc<'a>(updates: impl IntoIterator<Item = &'a [u8]>) -> Result<Doc, StoreError> {
     let doc = Doc::new();
     for bytes in updates {
-        let update = decode_ydoc_update(bytes)?;
-        doc.transact_mut().apply_update(update).map_err(
-            |yrs::error::UpdateError::InvalidParent(..)| StoreError::InvalidEnvelope {
-                cause: crate::StoreEnvelopeCause::Direct,
-            },
-        )?;
+        compose_ydoc_row(&doc, bytes)?;
     }
     Ok(doc)
 }
@@ -444,9 +459,7 @@ fn first_uncomposable_ydoc_row(
         let Ok(update) = Update::decode_v1(&row.update_bytes) else {
             return Some((row, YDOC_ROW_UNDECODABLE_REASON));
         };
-        if let Err(yrs::error::UpdateError::InvalidParent(..)) =
-            doc.transact_mut().apply_update(update)
-        {
+        if let Err(yrs::error::UpdateError::InvalidParent(..)) = apply_ydoc_row(&doc, update) {
             return Some((row, YDOC_COMPOSITION_INVALID_PARENT_REASON));
         }
     }
@@ -601,13 +614,7 @@ pub fn verified_ydoc_history_cuts(
     let mut cut_state = StateVector::default();
     let mut held_cut: Option<(Vec<u8>, StateVector)> = None;
     for row in rows {
-        doc.transact_mut()
-            .apply_update(decode_ydoc_update(&row.update_bytes)?)
-            .map_err(
-                |yrs::error::UpdateError::InvalidParent(..)| StoreError::InvalidEnvelope {
-                    cause: crate::StoreEnvelopeCause::Direct,
-                },
-            )?;
+        compose_ydoc_row(&doc, &row.update_bytes)?;
         let transaction = doc.transact();
         let diff = transaction.encode_diff_v1(&cut_state);
         if diff.len() <= max_cut_bytes {

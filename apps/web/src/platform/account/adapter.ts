@@ -12,6 +12,7 @@ export const createFacetsAccountAdapter = (
   ipc: FacetsIpcTransport
 ): FacetsAccountAdapter => ({
   queryDevices: () => ipc.send(FACETS_ACCOUNT_COMMANDS.queryDevices, { request: {} }),
+  queryStorage: () => ipc.send(FACETS_ACCOUNT_COMMANDS.queryStorage, { request: {} }),
   addDevice: () => ipc.send(FACETS_ACCOUNT_COMMANDS.addDevice, undefined),
   openBilling: (request) => ipc.send(FACETS_ACCOUNT_COMMANDS.openBilling, { request }),
   removeDevice: (request) =>
@@ -42,6 +43,8 @@ export const createFacetsAccountAdapter = (
     }),
   confirmManualVerification: (request) =>
     ipc.send(FACETS_ACCOUNT_COMMANDS.confirmManualVerification, { request }),
+  finishFirstRunStep: (request) =>
+    ipc.send(FACETS_ACCOUNT_COMMANDS.finishFirstRunStep, { request }),
   saveProfileIntent: (request) =>
     ipc.send(FACETS_ACCOUNT_COMMANDS.saveProfileIntent, {
       request

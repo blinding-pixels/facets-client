@@ -8,7 +8,7 @@ const dataBackupWords = {
   "unlock-required": "The backup couldn't continue. Unlock Facets and try again.",
   opening: "Facets is still opening your data on this Mac.",
   "connection-required": "Couldn't reach your cloud backups. Check your connection and try again.",
-  "recovery-words-required": "The recovery words didn't match. Check your 12 words and try again.",
+  "recovery-words-required": "The recovery words didn't match. Check your 24 words and try again.",
   "choose-another-file": "This backup couldn't be read. Choose another backup file.",
   "choose-save-location": "The backup couldn't be saved there. Choose another place to save it.",
   "free-space-required": "There isn't enough room for the backup. Free some space and try again.",

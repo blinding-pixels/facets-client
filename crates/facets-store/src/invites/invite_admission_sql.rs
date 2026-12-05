@@ -708,50 +708,6 @@ pub(crate) fn load_expired_invite_authority_records_for_space_from_connection(
     Ok(rows)
 }
 
-pub(crate) fn revert_pre_admitted_invite_to_issued_in_connection(
-    connection: &mut Connection,
-    record: NewInviteAuthorityRecord,
-) -> Result<Option<StoredInviteAuthorityRecord>, InviteAdmissionError> {
-    if record.invite_state != InviteState::Pending {
-        return Err(InviteAdmissionError::InviteInvalid {
-            cause: crate::InviteInvalidCause::RevertPreAdmittedInviteToIssuedInConnectionRefusal1,
-        });
-    }
-    let transaction = connection
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(StoreError::from)?;
-    let existing = load_invite_authority_record_from_connection(&transaction, &record.invite_id)?;
-    let Some(existing) = existing else {
-        return Err(InviteAdmissionError::InviteRequired);
-    };
-    if existing.invite_state != InviteState::PreAdmitted {
-        transaction.commit().map_err(StoreError::from)?;
-        return Ok(None);
-    }
-    if !invite_binding_matches(&existing, &record) {
-        return Err(InviteAdmissionError::InviteInvalid {
-            cause: crate::InviteInvalidCause::RevertPreAdmittedInviteToIssuedInConnectionRefusal2,
-        });
-    }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
-        field:
-            crate::StoreNumericField::InvitesInviteAdmissionSqlRevertPreAdmittedInviteToIssuedInConnectionCheckClock, prior_cause: None })?;
-    let reverted = write_invite_authority_row_in_connection(
-        &transaction,
-        record,
-        existing.created_at_unix_ms,
-        now,
-    )?;
-    super::invite_state_transition_sql::align_invite_admission_attention_in_connection(
-        &transaction,
-        &reverted.invite_id,
-        reverted.invite_state,
-        Some(existing.invite_state),
-    )?;
-    transaction.commit().map_err(StoreError::from)?;
-    Ok(Some(reverted))
-}
-
 pub(crate) fn settle_pre_admitted_invite_as_claimed_for_participant_in_connection(
     connection: &mut Connection,
     space_id: &facets_sync::SpaceId,

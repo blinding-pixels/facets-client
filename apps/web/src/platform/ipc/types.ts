@@ -1,9 +1,11 @@
 import type {
+  BackgroundNotificationRouteEventDto,
   BackgroundStatusDto,
   AppRuntimeUpdatedEventDto,
   AppStatusToastEventDto,
   CaptureApplyRequestEventDto,
   FilesDroppedEventDto,
+  MenuShortcut,
 } from "@facets/contracts";
 import type { FeedbackKindDto } from "@facets/contracts/generated/command-registry";
 import type { FacetsIpcCommandMap } from "@facets/contracts/generated/command-registry";
@@ -26,7 +28,9 @@ export interface FacetsIpcEventMap {
   "facets://files-dropped": FilesDroppedEventDto;
   "facets://flush-pending-saves": number;
   "facets://open-legal-notices": null;
+  "facets://menu-shortcut": MenuShortcut;
   "facets://background-status": BackgroundStatusDto;
+  "facets://background-notification-route": BackgroundNotificationRouteEventDto;
   "facets://runtime-status": RuntimeStatusEventDto;
 }
 

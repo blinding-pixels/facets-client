@@ -229,7 +229,8 @@ fn relay_error_space_authority_refusal(class: RelayErrorClass) -> SpaceAuthority
         | RelayErrorClass::ObjectUnavailable
         | RelayErrorClass::EntitlementUnavailable
         | RelayErrorClass::EntitlementPending
-        | RelayErrorClass::LimitRejected => {
+        | RelayErrorClass::LimitRejected
+        | RelayErrorClass::UpdateRequired => {
             SpaceAuthorityRefusal::Unavailable(SpaceRefusalReasonDto::Unavailable)
         }
         RelayErrorClass::AccountVerificationRequired => {

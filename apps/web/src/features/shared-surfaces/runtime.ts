@@ -35,19 +35,19 @@ import type {
 import type { SpaceOperationalMutationOutcome } from "./runtime/useSpaceOperationalSurfaces";
 
 const taskHeadingByContext = {
-  home: "Home Tasks",
+  home: "Tasks across your Spaces",
   space: "Space Tasks",
   project: "Project Tasks"
 } as const;
 
 const reminderHeadingByContext = {
-  home: "Home Reminders",
+  home: "Reminders across your Spaces",
   space: "Space Reminders",
   project: "Project Reminders"
 } as const;
 
 const calendarContextLabelByContext = {
-  home: "Home",
+  home: "Your Spaces",
   space: "Space",
   project: "Project"
 } as const;
@@ -158,9 +158,7 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     () => [...new Set(calendarRecords.flatMap((event) => (event.spaceId ? [event.spaceId] : [])))].sort(),
     [calendarRecords]
   );
-  const [changesAt, setChangesAt] = useState("");
-  const changeInstants = useMemo(() => () => (changesAt ? [Date.parse(changesAt)] : []), [changesAt]);
-  const now = useWallClock(changeInstants).getTime();
+  const now = useWallClock().getTime();
   const week = useQuery({
     enabled: calendarShown && !surfaces.isLoading,
     placeholderData: keepPreviousData,
@@ -168,10 +166,6 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     queryFn: () =>
       sharedSurfacesAdapter.loadDay({ spaceIds, deviceTimeZone: deviceTimeZone(), range: { kind: "week", of: shown.weekOf } })
   });
-  const nextChangesAt = week.data?.changesAt ?? "";
-  if (nextChangesAt !== changesAt) {
-    setChangesAt(nextChangesAt);
-  }
   const calendarProjection = useMemo(
     () => (week.data ? projectCalendarWeek(week.data, calendarRecords, shown.day) : null),
     [calendarRecords, shown.day, week.data]
@@ -578,7 +572,7 @@ const buildTaskSurfaceState = (
   return {
     kind: "available",
     heading: surfaceLabel,
-    listLabel: `${context.heading} tasks`,
+    listLabel: context.kind === "home" ? surfaceLabel : `${context.heading} tasks`,
     summaryLabel: `${projection.openTasks} open tasks`,
     emptyStateLabel: context.emptyStateLabel,
     records: source.records,
@@ -627,7 +621,7 @@ const buildReminderSurfaceState = (
   return {
     kind: "available",
     heading: surfaceLabel,
-    listLabel: `${context.heading} reminders`,
+    listLabel: context.kind === "home" ? surfaceLabel : `${context.heading} reminders`,
     summaryLabel: `${projection.activeReminders} active reminders`,
     emptyStateLabel: context.emptyStateLabel,
     records: source.records,

@@ -99,7 +99,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
     fn save_recovery_phrase_public_key(
         &self,
         snapshot: &StoredLocalAccountBootstrapRecord,
-        public_key: &[u8; 32],
+        public_key: &[u8],
     ) -> Result<(), crate::RuntimeDiagnosticErrorClass> {
         self.store
             .main_store_handle_lock_or_record_unavailable(self.diagnostics)
@@ -732,7 +732,7 @@ where
         })
         .collect::<Vec<_>>();
     ordered.sort_by_key(|(position, _)| *position);
-    if ordered.len() != RECOVERY_PHRASE_RESTORE_WORD_COUNT
+    if ordered.len() != facets_crypto::RECOVERY_PHRASE_WORD_COUNT
         || ordered
             .iter()
             .enumerate()
@@ -781,8 +781,7 @@ fn retained_recovery_phrase_words(
 fn recovery_phrase_challenge_slots(
     words: &facets_crypto::RecoveryPhraseWords,
 ) -> Result<Vec<crate::RuntimeRecoveryPhraseChallengeSlot>, RuntimeCommandReport> {
-    RECOVERY_PHRASE_CHALLENGE_POSITIONS
-        .iter()
+    (1..=facets_crypto::RECOVERY_PHRASE_WORD_COUNT)
         .map(|position| {
             let Some(word) = words.word_at(position.saturating_sub(1)) else {
                 return Err(RuntimeCommandReport::unavailable(
@@ -797,7 +796,7 @@ fn recovery_phrase_challenge_slots(
                 ));
             }
             Ok(crate::RuntimeRecoveryPhraseChallengeSlot {
-                position: *position,
+                position,
                 expected_word_length: word.chars().count(),
             })
         })
@@ -855,8 +854,6 @@ use facets_store::{
 };
 use std::collections::BTreeSet;
 
-const RECOVERY_PHRASE_CHALLENGE_POSITIONS: [usize; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const RECOVERY_PHRASE_RESTORE_WORD_COUNT: usize = 12;
 const ONBOARDING_RECOVERY_ROOT_GENERATION: u64 = 1;
 
 fn onboarding_recovery_wrap(

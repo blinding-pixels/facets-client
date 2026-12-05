@@ -2,6 +2,7 @@ import type {
   AccountBootstrapStatusDto,
   AccountDeviceMutationResultDto,
   AccountDevicesDto,
+  AccountStorageDto,
   OpenAccountBillingRequestDto,
   OpenSpaceBillingResponseDto,
   RemoveAccountDeviceRequestDto,
@@ -23,6 +24,7 @@ import type {
   PollSyncLinkOutcomeResultDto,
   ProfileAvatarEditResultDto,
   RecoveryPhraseFlowResultDto,
+  FinishFirstRunStepRequestDto,
   SaveProfileRegistrationIntentRequestDto,
   SyncLinkChallengeResultDto
 } from "@facets/contracts";
@@ -30,6 +32,7 @@ import type { BackendCommandDto } from "../runtime";
 
 export interface FacetsAccountAdapter {
   queryDevices: () => Promise<AccountDevicesDto>;
+  queryStorage: () => Promise<AccountStorageDto>;
   addDevice: () => Promise<AccountDeviceMutationResultDto>;
   openBilling: (request: OpenAccountBillingRequestDto) => Promise<OpenSpaceBillingResponseDto>;
   removeDevice: (request: RemoveAccountDeviceRequestDto) => Promise<AccountDeviceMutationResultDto>;
@@ -42,6 +45,7 @@ export interface FacetsAccountAdapter {
     request: SaveProfileRegistrationIntentRequestDto
   ) => Promise<BackendCommandDto>;
   createUnlockKey: () => Promise<BackendCommandDto>;
+  finishFirstRunStep: (request: FinishFirstRunStepRequestDto) => Promise<BackendCommandDto>;
   revealRecoveryPhrase: () => Promise<RecoveryPhraseFlowResultDto>;
   beginManualVerificationForMember: (
     request: BeginManualVerificationForMemberRequestDto

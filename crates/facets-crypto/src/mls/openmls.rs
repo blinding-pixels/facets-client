@@ -3,14 +3,13 @@ use openmls::{
     prelude::{
         BasicCredential, Capabilities, Ciphersuite, Credential, CredentialType, CredentialWithKey,
         ExtensionType, GroupId, KeyPackage, KeyPackageBundle, KeyPackageIn, LeafNodeParameters,
-        MlsGroup, MlsGroupCreateConfig, MlsGroupJoinConfig, MlsMessageBodyIn, MlsMessageIn,
-        OpenMlsProvider, ProcessMessageError, ProcessedMessageContent, Proposal, ProtocolVersion,
-        Sender, SenderRatchetConfiguration, StagedCommit, StagedWelcome, ValidationError,
-        WelcomeError, PURE_CIPHERTEXT_WIRE_FORMAT_POLICY,
+        Lifetime, MlsGroup, MlsGroupCreateConfig, MlsGroupJoinConfig, MlsMessageBodyIn,
+        MlsMessageIn, OpenMlsProvider, ProcessMessageError, ProcessedMessageContent, Proposal,
+        ProtocolVersion, Sender, SenderRatchetConfiguration, StagedCommit, StagedWelcome,
+        ValidationError, WelcomeError, PURE_CIPHERTEXT_WIRE_FORMAT_POLICY,
     },
 };
 use openmls_basic_credential::SignatureKeyPair;
-use openmls_rust_crypto::OpenMlsRustCrypto;
 use subtle::ConstantTimeEq;
 use tls_codec::{Deserialize as TlsDeserialize, Serialize as TlsSerialize};
 use zeroize::{Zeroize, Zeroizing};
@@ -30,7 +29,7 @@ use super::{
     openmls_epoch_advance::{verified_openmls_epoch_advance, OpenMlsVerifiedEpochAdvance},
     openmls_group_state::{
         load_openmls_provider_from_serialized_storage, persist_openmls_group_state,
-        serialize_openmls_provider_storage,
+        serialize_openmls_provider_storage, FacetsOpenMlsProvider,
     },
 };
 use crate::OpenMlsDeviceSigningKeyPair;
@@ -572,8 +571,8 @@ impl Drop for OpenMlsKeyPackageMaterial {
     }
 }
 
-const DEFAULT_OPENMLS_CIPHERSUITE: Ciphersuite =
-    Ciphersuite::MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
+pub(crate) const FACETS_OPENMLS_CIPHERSUITE: Ciphersuite =
+    Ciphersuite::MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519;
 
 pub(crate) const OPENMLS_APPLICATION_MESSAGE_MAX_FRAMING_BYTES: usize = 2
     + 2
@@ -614,9 +613,9 @@ pub fn create_openmls_initial_epoch_for_certified_device(
         mls_leaf_certificate_bytes,
     })
     .map_err(|error| EnvelopeCryptoError::MlsInitialCredentialChainEncoding(Box::new(error)))?;
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let signer = SignatureKeyPair::from_raw(
-        DEFAULT_OPENMLS_CIPHERSUITE.signature_algorithm(),
+        FACETS_OPENMLS_CIPHERSUITE.signature_algorithm(),
         leaf_signer.private_key().to_vec(),
         leaf_signer.public_key().to_vec(),
     );
@@ -1581,7 +1580,7 @@ pub fn openmls_welcome_references_key_package(
     if welcome_bytes.is_empty() || key_package_bytes.is_empty() {
         return Err(EnvelopeCryptoError::OpenMlsLifecycleFailed);
     }
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let key_package = deserialize_openmls_key_package(key_package_bytes, &provider)?;
     let key_package_ref = key_package.hash_ref(provider.crypto()).map_err(|error| {
         EnvelopeCryptoError::MlsLifecycleFailure(
@@ -2217,14 +2216,14 @@ pub fn generate_openmls_key_package_material(
         return Err(EnvelopeCryptoError::EmptyParticipantId);
     }
 
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let (credential, signer) = generate_openmls_credential(
         participant_id.as_bytes().to_vec(),
-        DEFAULT_OPENMLS_CIPHERSUITE,
+        FACETS_OPENMLS_CIPHERSUITE,
         &provider,
     )?;
     let key_package = generate_openmls_key_package(
-        DEFAULT_OPENMLS_CIPHERSUITE,
+        FACETS_OPENMLS_CIPHERSUITE,
         &provider,
         &signer,
         credential,
@@ -2266,9 +2265,9 @@ pub fn generate_openmls_key_package_material_for_device_signer(
         return Err(EnvelopeCryptoError::EmptyKeyMaterial);
     }
 
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let signer = SignatureKeyPair::from_raw(
-        DEFAULT_OPENMLS_CIPHERSUITE.signature_algorithm(),
+        FACETS_OPENMLS_CIPHERSUITE.signature_algorithm(),
         signer.private_key().to_vec(),
         signer.public_key().to_vec(),
     );
@@ -2279,7 +2278,7 @@ pub fn generate_openmls_key_package_material_for_device_signer(
         )
     })?;
     let key_package = generate_openmls_key_package(
-        DEFAULT_OPENMLS_CIPHERSUITE,
+        FACETS_OPENMLS_CIPHERSUITE,
         &provider,
         &signer,
         CredentialWithKey {
@@ -2343,9 +2342,9 @@ pub fn generate_openmls_key_package_material_for_certified_device(
     .map_err(|error| {
         EnvelopeCryptoError::MlsCertifiedKeyPackageCredentialChainEncoding(Box::new(error))
     })?;
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let signer = SignatureKeyPair::from_raw(
-        DEFAULT_OPENMLS_CIPHERSUITE.signature_algorithm(),
+        FACETS_OPENMLS_CIPHERSUITE.signature_algorithm(),
         leaf_signer.private_key().to_vec(),
         leaf_signer.public_key().to_vec(),
     );
@@ -2356,7 +2355,7 @@ pub fn generate_openmls_key_package_material_for_certified_device(
         )
     })?;
     let key_package = generate_openmls_key_package(
-        DEFAULT_OPENMLS_CIPHERSUITE,
+        FACETS_OPENMLS_CIPHERSUITE,
         &provider,
         &signer,
         CredentialWithKey {
@@ -2391,7 +2390,7 @@ pub fn validate_openmls_key_package_signing_public_key(
         return Err(EnvelopeCryptoError::EmptyKeyMaterial);
     }
 
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let key_package = deserialize_openmls_key_package(key_package_bytes, &provider)?;
     if key_package.leaf_node().signature_key().as_slice() != expected_signing_public_key {
         return Err(EnvelopeCryptoError::InvalidKeyPackageBinding);
@@ -2404,7 +2403,7 @@ pub fn validate_openmls_key_package_facets_credential_chain(
     key_package_bytes: &[u8],
     context: &FacetsMlsCredentialChainValidationContext,
 ) -> Result<OpenMlsKeyPackageCredentialVerification, EnvelopeCryptoError> {
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let key_package = deserialize_openmls_key_package(key_package_bytes, &provider)?;
     let leaf = key_package.leaf_node();
     let leaf_signing_public_key = leaf.signature_key().as_slice().to_vec();
@@ -2434,7 +2433,7 @@ pub struct OpenMlsKeyPackageTerms {
 pub fn openmls_key_package_terms(
     key_package_bytes: &[u8],
 ) -> Result<OpenMlsKeyPackageTerms, EnvelopeCryptoError> {
-    deserialize_openmls_key_package(key_package_bytes, &OpenMlsRustCrypto::default()).map(
+    deserialize_openmls_key_package(key_package_bytes, &FacetsOpenMlsProvider::new()?).map(
         |key_package| OpenMlsKeyPackageTerms {
             last_resort: key_package.last_resort(),
             not_before_unix_seconds: key_package.life_time().not_before(),
@@ -2446,7 +2445,7 @@ pub fn openmls_key_package_terms(
 pub fn unverified_identity_from_openmls_key_package(
     key_package_bytes: &[u8],
 ) -> Result<UnverifiedFacetsMlsCredentialIdentity, EnvelopeCryptoError> {
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let key_package = deserialize_openmls_key_package(key_package_bytes, &provider)?;
     let leaf = key_package.leaf_node();
     let credential = leaf.credential();
@@ -2467,7 +2466,7 @@ pub fn unverified_identity_from_openmls_key_package(
 pub fn openmls_key_package_leaf_hpke_public_key(
     key_package_bytes: &[u8],
 ) -> Result<Vec<u8>, EnvelopeCryptoError> {
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let key_package = deserialize_openmls_key_package(key_package_bytes, &provider)?;
     key_package
         .leaf_node()
@@ -2483,7 +2482,7 @@ pub fn openmls_key_package_leaf_hpke_public_key(
 fn generate_openmls_credential(
     identity: Vec<u8>,
     ciphersuite: Ciphersuite,
-    provider: &impl OpenMlsProvider<StorageProvider = openmls_rust_crypto::MemoryStorage>,
+    provider: &impl OpenMlsProvider<StorageProvider = openmls_memory_storage::MemoryStorage>,
 ) -> Result<(CredentialWithKey, SignatureKeyPair), EnvelopeCryptoError> {
     let credential = BasicCredential::new(identity);
     let signer = SignatureKeyPair::new(ciphersuite.signature_algorithm()).map_err(|error| {
@@ -2512,6 +2511,8 @@ pub enum KeyPackageReuse {
     LastResort,
 }
 
+const KEY_PACKAGE_EXTRA_SKEW_SECONDS: u64 = 23 * 60 * 60;
+
 fn generate_openmls_key_package(
     ciphersuite: Ciphersuite,
     provider: &impl OpenMlsProvider,
@@ -2519,7 +2520,17 @@ fn generate_openmls_key_package(
     credential_with_key: CredentialWithKey,
     reuse: KeyPackageReuse,
 ) -> Result<KeyPackageBundle, EnvelopeCryptoError> {
-    let builder = KeyPackage::builder().leaf_node_capabilities(facets_openmls_capabilities());
+    let default = Lifetime::default();
+    let builder = KeyPackage::builder()
+        .leaf_node_capabilities(facets_openmls_capabilities())
+        .key_package_lifetime(Lifetime::init(
+            default
+                .not_before()
+                .saturating_sub(KEY_PACKAGE_EXTRA_SKEW_SECONDS),
+            default
+                .not_after()
+                .saturating_sub(KEY_PACKAGE_EXTRA_SKEW_SECONDS),
+        ));
     match reuse {
         KeyPackageReuse::SingleUse => builder,
         KeyPackageReuse::LastResort => builder.mark_as_last_resort(),
@@ -2535,7 +2546,7 @@ fn generate_openmls_key_package(
 fn facets_openmls_capabilities() -> Capabilities {
     Capabilities::new(
         None,
-        None,
+        Some(&[FACETS_OPENMLS_CIPHERSUITE]),
         Some(&[ExtensionType::LastResort]),
         None,
         Some(&[CredentialType::Basic, facets_mls_credential_type()]),
@@ -2548,6 +2559,7 @@ pub(crate) fn openmls_group_id_for_scope(scope_id: &str) -> GroupId {
 
 fn facets_openmls_group_create_config() -> MlsGroupCreateConfig {
     MlsGroupCreateConfig::builder()
+        .ciphersuite(FACETS_OPENMLS_CIPHERSUITE)
         .capabilities(facets_openmls_capabilities())
         .wire_format_policy(PURE_CIPHERTEXT_WIRE_FORMAT_POLICY)
         .padding_size(FACETS_OPENMLS_PADDING_SIZE)
@@ -2587,7 +2599,7 @@ fn map_certificate_error_to_key_package_error(
 fn persisted_epoch_from_group(
     scope_id: &str,
     stream_id: &str,
-    provider: &impl OpenMlsProvider<StorageProvider = openmls_rust_crypto::MemoryStorage>,
+    provider: &impl OpenMlsProvider<StorageProvider = openmls_memory_storage::MemoryStorage>,
     group: &MlsGroup,
     exporter_secret: Vec<u8>,
 ) -> Result<OpenMlsPersistedEpoch, EnvelopeCryptoError> {
@@ -2611,13 +2623,17 @@ fn deserialize_openmls_key_package(
                 crate::TlsCodecFailureSite::CryptoKeyPackageDecode.rejection(error),
             )
         })?;
-    key_package_in
+    let key_package = key_package_in
         .validate(provider.crypto(), ProtocolVersion::Mls10)
         .map_err(|error| {
             EnvelopeCryptoError::MlsLifecycleFailure(
                 crate::OpenMlsApplicationRejectionCode::crypto_key_package_verify(error),
             )
-        })
+        })?;
+    if key_package.ciphersuite() != FACETS_OPENMLS_CIPHERSUITE {
+        return Err(EnvelopeCryptoError::InvalidKeyPackageBinding);
+    }
+    Ok(key_package)
 }
 
 #[cfg(test)]

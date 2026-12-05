@@ -16,30 +16,27 @@ struct TodayView: View {
                     Text(session.today.dayStartsAt.map { times.words($0, .longDay) } ?? "")
                         .font(Tokens.Typeface.screenTitle)
                         .accessibilityAddTraits(.isHeader)
-                    Label(SyncWords.line(session.today.sync), systemImage: "arrow.triangle.2.circlepath")
-                        .accessibilityLabel("Sync: \(SyncWords.line(session.today.sync))")
-                    RetiredNotice(reason: session.retirement)
-                    if session.remindersWontAlert { RemindersOffNotice() }
+                    NavigationLink { SyncActivityView(session: session) } label: {
+                        Text(SyncWords.line(session.today.sync)).font(Tokens.Typeface.status).foregroundStyle(Tokens.Tint.secondary)
+                    }
+                    .accessibilityLabel("Sync: \(SyncWords.line(session.today.sync))")
+                    RetiredNotice(session: session)
+                    if session.remindersWontAlert { RemindersOffNotice(session: session) }
                 }
-                Section("Today") {
+                Section {
                     if session.today.items.isEmpty && session.today.unreadSpaces == 0 {
                         Text("Nothing on today.").foregroundStyle(Tokens.Tint.secondary)
                     }
-                    if session.today.unreadSpaces > 0 {
-                        Text(session.today.unreadSpaces == 1 ? "1 Space couldn't be read yet." : "\(session.today.unreadSpaces) Spaces couldn't be read yet.")
-                            .foregroundStyle(Tokens.Tint.secondary)
-                    }
-                    ForEach(session.today.items) { item in
-                        LabeledContent {
-                            Text(item.timeLabel(times)).font(Tokens.Typeface.status)
-                        } label: {
-                            Label(item.title, systemImage: Self.symbol(for: item.kind))
-                            Text(item.spaceName).font(Tokens.Typeface.rowDetail)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .modifier(OverdueReminderActions(item: item, act: act, reschedule: { rescheduling = item }))
-                    }
+                    UnreadSpacesLine(count: session.today.unreadSpaces)
+                    ForEach(session.today.items, content: row)
                     if let reminderError { Text(reminderError).foregroundStyle(Tokens.Tint.secondary) }
+                }
+                if !session.today.backlog.isEmpty {
+                    Section("Backlog") { ForEach(session.today.backlog, content: row) }
+                }
+                Section("Across your Spaces") {
+                    NavigationLink("Tasks") { OperationalScreen(session: session, scope: .everySpace, kind: .tasks) }
+                    NavigationLink("Timeline") { SpaceTimelineScreen(session: session, scope: .everySpace) }
                 }
                 SpacesSection(session: session)
                 if !session.today.thoughts.isEmpty {
@@ -50,16 +47,10 @@ struct TodayView: View {
             }
             .navigationTitle("Today")
             .refreshable { await session.loadToday() }
-            .rereads(at: session.today.changesAt) { await session.loadToday() }
             .toolbar {
-                ToolbarItemGroup(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button { showingAccount = true } label: {
                         Label("Account", systemImage: "person.crop.circle")
-                    }
-                    NavigationLink {
-                        NotificationSettingsView(session: session)
-                    } label: {
-                        Label("Notification settings", systemImage: "bell")
                     }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -77,10 +68,17 @@ struct TodayView: View {
                 .padding(.horizontal, Tokens.Spacing.regular)
                 .padding(.bottom, Tokens.Spacing.tight)
             }
-            .sheet(isPresented: Binding(get: { session.addSheetOpen }, set: { _ in })) {
+            .sheet(isPresented: Binding(get: { session.addSheetOpen && session.addInto == nil }, set: { _ in })) {
                 AddSheet(session: session).modifier(MorphsFrom(id: addMorphID, in: addMorph)).platformPrompts(session)
             }
             .sheet(isPresented: $showingAccount) { AccountSheet(session: session).platformPrompts(session) }
+            .sheet(isPresented: $session.showingPendingInvites) {
+                NavigationStack {
+                    ReceivedInvitesScreen(session: session)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { session.showingPendingInvites = false } } }
+                }
+                .platformPrompts(session)
+            }
             .sheet(item: $rescheduling) { item in
                 if let at = session.today.nextHour.flatMap(Instant.date) {
                     RescheduleSheet(item: item, at: at, close: { rescheduling = nil }, save: { act(item, .at(at: $0)) })
@@ -89,6 +87,17 @@ struct TodayView: View {
             }
             .navigationDestination(for: Destination.self) { DestinationView(session: session, destination: $0) }
         }
+    }
+
+    private func row(_ item: TodayItem) -> some View {
+        LabeledContent {
+            Text(item.timeLabel(times)).font(Tokens.Typeface.status)
+        } label: {
+            Label(item.title, systemImage: Self.symbol(for: item.kind))
+            Text(item.spaceName).font(Tokens.Typeface.rowDetail)
+        }
+        .accessibilityElement(children: .combine)
+        .modifier(OverdueReminderActions(item: item, act: act, reschedule: { rescheduling = item }))
     }
 
     private func act(_ item: TodayItem, _ until: ReminderSnoozeDto?) {
@@ -111,12 +120,15 @@ struct TodayView: View {
 }
 
 struct RemindersOffNotice: View {
+    @ObservedObject var session: PhoneSession
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.tight) {
             Label("Notifications are off for Facets, so your reminders won't alert.", systemImage: "bell.slash")
-            if let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
+            if session.notificationsUndecided {
+                Button("Turn on notifications") { Task { await session.turnOnNotifications() } }
+            } else if let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
                 Button("Turn on notifications in Settings") { openURL(settings) }
             }
         }

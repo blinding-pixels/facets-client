@@ -1,3 +1,4 @@
+import { taskDueSortInstant } from "./taskDue";
 import type { HomeTaskView, TaskPriority, TaskProjection, TaskRecord, TaskScope, TaskStatus } from "./types";
 
 const statusLabels: Record<TaskStatus, string> = {
@@ -31,7 +32,7 @@ const priorityRank: Record<Exclude<TaskPriority, null>, number> = {
 export const isTaskOpen = (status: TaskStatus): boolean => status !== "done" && status !== "cancelled";
 
 export const projectTask = (task: TaskRecord): HomeTaskView => {
-  const contextLabel = task.projectName ?? task.spaceName ?? "Home";
+  const contextLabel = task.projectName ?? task.spaceName ?? null;
 
   return {
     id: task.id,
@@ -48,27 +49,22 @@ export const projectTask = (task: TaskRecord): HomeTaskView => {
   };
 };
 
-export const sortHomeTasks = (tasks: HomeTaskView[]): HomeTaskView[] =>
-  [...tasks].sort((left, right) => {
-    const statusDelta = statusRank[left.status] - statusRank[right.status];
-    if (statusDelta !== 0) {
-      return statusDelta;
-    }
+const dueMs = (task: TaskRecord): number => (task.due ? taskDueSortInstant(task.due)?.getTime() : undefined) ?? Infinity;
+const priorityOf = (task: TaskRecord): number => (task.priority ? priorityRank[task.priority] : 4);
 
-    const leftPriority = left.priority ? priorityRank[left.priority] : 4;
-    const rightPriority = right.priority ? priorityRank[right.priority] : 4;
-    if (leftPriority !== rightPriority) {
-      return leftPriority - rightPriority;
-    }
-
-    return left.title.localeCompare(right.title) || left.id.localeCompare(right.id);
-  });
+const compareTasks = (left: TaskRecord, right: TaskRecord): number =>
+  Number(!isTaskOpen(left.status)) - Number(!isTaskOpen(right.status))
+  || dueMs(left) - dueMs(right)
+  || statusRank[left.status] - statusRank[right.status]
+  || priorityOf(left) - priorityOf(right)
+  || left.title.localeCompare(right.title)
+  || left.id.localeCompare(right.id);
 
 export const projectTasks = (tasks: TaskRecord[], options: { scope: TaskScope }): TaskProjection => {
-  const projectedTasks = tasks
+  const sortedTasks = tasks
     .filter((task) => options.scope === "all" || task.relevance === "relevant")
+    .sort(compareTasks)
     .map(projectTask);
-  const sortedTasks = sortHomeTasks(projectedTasks);
 
   return {
     scope: options.scope,

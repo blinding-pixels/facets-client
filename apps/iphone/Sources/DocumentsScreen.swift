@@ -33,7 +33,7 @@ struct DocumentsScreen: View {
                 StatusLine(words: status)
             }
         }
-        .navigationTitle("\(project.name) Documents")
+        .navigationTitle("Documents")
         .navigationDestination(item: $opened) { document in
             DocumentEditorScreen(session: session, space: space, project: project,
                                  document: listing?.documents.first { $0.documentId == document.documentId } ?? document,

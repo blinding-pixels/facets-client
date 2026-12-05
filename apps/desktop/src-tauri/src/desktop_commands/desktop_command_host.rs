@@ -194,6 +194,15 @@ impl facets_host::CommandHost for DesktopCommandHost {
         );
     }
 
+    fn ask_notification_permission(&self) {
+        if let Some(host) = self
+            .app
+            .try_state::<crate::hosts::BackgroundNotificationHost>()
+        {
+            host.ask_permission(&self.app);
+        }
+    }
+
     async fn enter_recovery_phrase(
         &self,
         purpose: facets_host::RecoveryPhraseEntryPurpose,

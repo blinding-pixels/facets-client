@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type RefObject } from "rea
 import { formatDaySpan, formatDisplayTime } from "../../../../domains/date-time";
 import type { HomeDailyBriefTimelineItem } from "../../../../domains/home-dashboard";
 import type { HomeDailyBriefDay } from "../../types";
-import { DailyBriefMovableRow } from "./DailyBriefMovableRow";
+import { DailyBriefItemTitle, DailyBriefMovableRow } from "./DailyBriefMovableRow";
 import { DAILY_BRIEF_DRAG_TYPE, atShare, dayShare, isMovable, type DailyBriefDrag, type DailyBriefMovable, type DailyBriefMove } from "./dailyBriefMove";
 
 interface DailyBriefTimelineListProps {
@@ -131,14 +131,14 @@ export const DailyBriefTimelineList = ({
                 <time className="text-label-sm text-text-secondary" dateTime={item.timeIso}>
                   {when}
                 </time>
-                <span className="truncate font-bold">{item.title}</span>
+                <DailyBriefItemTitle title={item.title} spaceName={item.spaceName} />
                 <span className="justify-self-end text-label-sm text-text-secondary">{itemLabel(item.type)}</span>
               </>
             );
             return (
               <li key={item.id} className="rounded-control border border-border-muted bg-surface">
                 {day && isMovable(item) ? (
-                  <DailyBriefMovableRow item={item} label={`${item.title}, ${when}, ${itemLabel(item.type)}`} className={ROW} drag={drag} onPickUp={onPickUp}>
+                  <DailyBriefMovableRow item={item} label={[item.title, item.spaceName, when, itemLabel(item.type)].filter(Boolean).join(", ")} className={ROW} drag={drag} onPickUp={onPickUp}>
                     {row}
                   </DailyBriefMovableRow>
                 ) : (

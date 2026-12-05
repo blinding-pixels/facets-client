@@ -140,6 +140,12 @@ impl crate::FacetsRuntime {
     }
 
     #[cfg(any(test, feature = "test-support"))]
+    pub fn detached_sync_work_running(&self) -> bool {
+        self.sync.space_reconciles_in_flight().any_running()
+            || self.sync.account_sync_work_in_flight().any_running()
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
     pub async fn run_lane_exchange_async<T>(
         &self,
         transport: &mut T,
@@ -807,13 +813,12 @@ impl CourierServiceRuntimeHost for crate::FacetsRuntime {
                 .admit_claimed_space_invites_for_sync_progress(space_id, now_unix_ms)
         })
     }
-    fn resume_approved_member_returns(
+    fn member_return_awaits_admission(
         &self,
         space_id: &facets_sync::SpaceId,
-    ) -> Option<crate::sync::product_sync_progress::SpaceSyncStep> {
+    ) -> Result<bool, crate::sync::product_sync_progress::SpaceSyncStep> {
         facets_sync::run_blocking_in_place(|| {
-            self.invites()
-                .resume_approved_member_returns_for_sync_progress(space_id)
+            self.invites().member_return_awaits_admission(space_id)
         })
     }
     fn refresh_device_key_when_due(

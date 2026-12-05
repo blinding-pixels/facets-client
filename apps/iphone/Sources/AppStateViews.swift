@@ -15,7 +15,7 @@ enum GateState: Equatable {
 }
 
 enum VaultAction {
-    case moveHere, setAside, recover
+    case moveHere, setAside, startOver, recover
 }
 
 struct GateView: View {
@@ -73,8 +73,10 @@ struct StateScreen<Actions: View>: View {
     @ObservedObject var session: PhoneSession
     let title: String
     let message: String?
+    var onDesk = false
     @ViewBuilder let actions: Actions
     @State private var reporting = false
+    @State private var deskTop = 0.0
 
     var body: some View {
         ScrollView {
@@ -90,8 +92,14 @@ struct StateScreen<Actions: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
+            .padding(.top, onDesk ? deskTop : 0)
         }
-        .facetsGround()
+        .onGeometryChange(for: Double.self) { proxy in
+            let inset = proxy.safeAreaInsets
+            return BlossomDesign.restingBottom(width: proxy.size.width + inset.leading + inset.trailing,
+                                               height: proxy.size.height + inset.top + inset.bottom) - inset.top
+        } action: { deskTop = $0 }
+        .facetsGround(onDesk ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Tokens.Tint.ground))
         .sheet(isPresented: $reporting) {
             NavigationStack {
                 FeedbackView(session: session, kind: .problem)
@@ -122,13 +130,28 @@ struct ActionButton: View {
 }
 
 struct RetiredNotice: View {
-    let reason: DeviceRetirementReasonDto?
+    @ObservedObject var session: PhoneSession
+    @State private var confirming = false
 
     var body: some View {
-        if let words = AccountWords.retired(reason) {
-            Label(words, systemImage: "info.circle")
-                .font(Tokens.Typeface.status)
-                .accessibilityAddTraits(.updatesFrequently)
+        if let words = AccountWords.retired(session.retirement) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(words, systemImage: "info.circle")
+                    .font(Tokens.Typeface.status)
+                    .accessibilityAddTraits(.updatesFrequently)
+                if session.phase == .locked {
+                    Text("Unlock Facets to start over.").font(Tokens.Typeface.status)
+                } else {
+                    Button(session.runningVault == .startOver ? "Starting over…" : "Start over on this iPhone") { confirming = true }
+                        .disabled(session.runningVault != nil)
+                }
+            }
+            .confirmationDialog("Start over on this iPhone?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Start over", role: .destructive) { Task { await session.startOver() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(AccountWords.startOver)
+            }
         }
     }
 }

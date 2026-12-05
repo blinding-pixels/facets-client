@@ -23,6 +23,47 @@ pub struct AccountBootstrapStatusDto {
     pub profile: Option<ProfileMetadataDto>,
     pub avatar: ProfileAvatarStatusDto,
     pub retirement_reason: Option<crate::DeviceRetirementReasonDto>,
+    pub first_run_step: Option<FirstRunStepDto>,
+}
+
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum FirstRunStepDto {
+    Notifications,
+    FirstSpace,
+}
+
+impl From<facets_store::FirstRunStep> for FirstRunStepDto {
+    fn from(step: facets_store::FirstRunStep) -> Self {
+        match step {
+            facets_store::FirstRunStep::Notifications => Self::Notifications,
+            facets_store::FirstRunStep::FirstSpace => Self::FirstSpace,
+        }
+    }
+}
+
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct FinishFirstRunStepRequestDto {
+    pub step: FirstRunStepDto,
+}
+
+pub fn finish_first_run_step(
+    runtime: &FacetsRuntime,
+    request: FinishFirstRunStepRequestDto,
+) -> BackendCommandDto {
+    command_from_report(
+        "account-finish-first-run-step",
+        runtime,
+        runtime.account().finish_first_run_step(match request.step {
+            FirstRunStepDto::Notifications => facets_store::FirstRunStep::Notifications,
+            FirstRunStepDto::FirstSpace => facets_store::FirstRunStep::FirstSpace,
+        }),
+    )
 }
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
@@ -410,6 +451,10 @@ fn account_status_from_record(
         };
     AccountBootstrapStatusDto {
         retirement_reason,
+        first_run_step: record
+            .as_ref()
+            .and_then(|record| record.first_run_step)
+            .map(FirstRunStepDto::from),
         local_bootstrap_state,
         onboarding_complete: locked_onboarded
             || record

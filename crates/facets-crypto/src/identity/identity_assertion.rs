@@ -243,6 +243,12 @@ pub enum IdentityAssertionVerificationError {
     StaleGeneration,
 }
 
+impl From<crate::InviteInboxCryptoError> for IdentityAssertionVerificationError {
+    fn from(_: crate::InviteInboxCryptoError) -> Self {
+        Self::IssueRequestInvalid
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IdentityAssertionIssueRequest {
     pub facets_account_id: String,
@@ -477,6 +483,7 @@ pub fn issue_self_signed_identity_assertion(
     {
         return Err(IdentityAssertionVerificationError::IssueRequestInvalid);
     }
+    let invite_inbox_public_key = crate::invite_inbox_public_key_bytes(local_root)?;
     let payload = IdentityAssertionPayloadV2 {
         schema_version: FACETS_IDENTITY_ASSERTION_SCHEMA_VERSION,
         canonicalization_id: FACETS_IDENTITY_ASSERTION_CANONICALIZATION_ID
@@ -486,7 +493,7 @@ pub fn issue_self_signed_identity_assertion(
         facets_account_id: request.facets_account_id.into_bytes().into(),
         clerk_subject_id: request.clerk_subject_id.into_bytes().into(),
         account_binding_public_key: account_binding_public_key_bytes(local_root).into(),
-        invite_inbox_public_key: crate::invite_inbox_public_key_bytes(local_root).into(),
+        invite_inbox_public_key: invite_inbox_public_key.into(),
         authority_generation: request.authority_generation,
         issued_at_unix_ms: request.issued_at_unix_ms,
         countersignature: empty_countersignature_field(),
@@ -889,7 +896,8 @@ fn validate_schema_and_canonicalization(
     if payload.facets_account_id.as_slice().is_empty()
         || payload.clerk_subject_id.as_slice().is_empty()
         || payload.account_binding_public_key.as_slice().is_empty()
-        || payload.invite_inbox_public_key.as_slice().len() != 32
+        || payload.invite_inbox_public_key.as_slice().len()
+            != crate::mls::openmls_group_state::FACETS_HPKE_PUBLIC_KEY_BYTES
         || payload.authority_generation == 0
         || payload.issued_at_unix_ms == 0
     {

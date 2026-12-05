@@ -533,6 +533,17 @@ impl crate::runtime_capabilities::RuntimeRelayAccess for crate::FacetsRuntime {
             ),
         );
     }
+    fn configured_relay_http_client(
+        &self,
+        config: facets_sync::RelayClientConfig,
+    ) -> Result<facets_sync::HttpRelayClient, facets_sync::RelayClientError> {
+        self.sync.configured_relay_http_client(config)
+    }
+    fn relay_blocking_http_client(
+        &self,
+    ) -> Result<std::sync::Arc<reqwest::blocking::Client>, facets_sync::RelayClientError> {
+        self.sync.relay_blocking_http_client()
+    }
 }
 
 impl crate::runtime_capabilities::RuntimeRemoteAccountAuthority for crate::FacetsRuntime {

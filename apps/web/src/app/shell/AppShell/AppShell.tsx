@@ -29,6 +29,7 @@ export const AppShell = ({
   profileMenuLabel,
   quickThoughts,
   retirementReason,
+  onStartOver,
   quickThoughtsOpen,
   onQuickThoughtsOpenChange,
   searchOverlay,
@@ -65,7 +66,7 @@ export const AppShell = ({
         spacesSnapshot={spacesSnapshot}
       />
       <main id="main-content" className="flex h-screen min-h-0 flex-col gap-lg overflow-y-auto p-lg">
-        <DeviceRetiredNotice reason={retirementReason ?? null} />
+        <DeviceRetiredNotice reason={retirementReason ?? null} onStartOver={onStartOver} />
         <ShellTopBar
           captureResultLabel={captureResultLabel}
           captureScope={captureScope}

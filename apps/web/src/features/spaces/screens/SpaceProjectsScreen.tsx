@@ -33,6 +33,7 @@ export const SpaceProjectsScreen = ({
           ) : null}
           {!runtime.isReadOnly && runtime.canPublish ? <div className="grid justify-items-end gap-xs">
             <ProjectCreationForm
+              firstProject={runtime.projects.length === 0}
               onCreateProject={runtime.createProject}
               onOpenRequestConsumed={onCreateProjectRequestConsumed}
               openRequested={createProjectRequested}

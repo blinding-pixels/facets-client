@@ -17,8 +17,10 @@ struct SetupView: View {
         case .welcome: "Welcome to Facets"
         case .profile: "What's your name?"
         case .unlockKey: "Use Face ID"
-        case .recoveryPhrase: "Save your recovery phrase"
+        case .recoveryPhrase: "Recovery phrase"
         case .finish: "You're set up"
+        case .firstRun(.notifications): "Notifications"
+        case .firstRun(.firstSpace): "Name your first Space"
         }
     }
 
@@ -29,11 +31,11 @@ struct SetupView: View {
                 Button(session.busy ? "Linking this iPhone…" : "Link to a phone or Mac you already use") {
                     Task { await session.linkThisDevice() }
                 }
-                .facetsButton(prominent: true)
+                .facetsRowButton()
                 .disabled(session.busy || session.runningVault != nil)
                 .accessibilityHint("Signs in, then scans the code your Mac shows.")
                 ActionButton(session: session, title: "Use my recovery phrase", busyTitle: "Opening your account…", action: .recover)
-                    .accessibilityHint("For when you no longer have your other device. Signs in, then asks for your twelve words.")
+                    .accessibilityHint("For when you no longer have your other device. Signs in, then asks for your 24 words.")
                 Button("Start fresh on this iPhone") { session.startFresh() }
                     .disabled(session.busy || session.runningVault != nil)
             }
@@ -41,8 +43,10 @@ struct SetupView: View {
             Section {
                 TextField("First name", text: session.typed("setup-first-name")).textContentType(.givenName)
                 TextField("Last name", text: session.typed("setup-last-name")).textContentType(.familyName)
-                TextField("Email (optional)", text: session.typed("setup-email"))
+                TextField("Email", text: session.typed("setup-email"))
                     .textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+            } footer: {
+                Text("Email is optional.")
             }
             Section {
                 let first = session.typed("setup-first-name").wrappedValue
@@ -69,6 +73,29 @@ struct SetupView: View {
                 Text("Your data stays on this iPhone. You can turn on sync later.")
                 Button("Continue") { Task { await session.finishSetup() } }
             }
+        case .firstRun(.notifications):
+            Section {
+                Text("Keep track of your events, reminders and deadlines in Facets.")
+                Button("Turn on notifications") { Task { await session.turnOnNotifications() } }
+                    .facetsRowButton()
+            } footer: {
+                Text("No marketing or 'please open this app' notifications. Pinky promise.")
+            }
+            Section {
+                Button("Not now") { Task { await session.finishFirstRun(.notifications) } }
+            }
+        case .firstRun(.firstSpace):
+            Section {
+                TextField("Space name", text: session.typed("first-space-name"))
+            } footer: {
+                Text("You can keep this Space personal or choose to add more people to this Space.")
+            }
+            Section {
+                let name = session.typed("first-space-name").wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                Button("Create Space") { Task { await session.createFirstSpace(named: name) } }
+                    .facetsRowButton()
+                Button("Skip") { Task { await session.finishFirstRun(.firstSpace) } }
+            }
         }
     }
 }
@@ -84,14 +111,14 @@ struct LockedView: View {
         StateScreen(
             session: session,
             title: "Facets is locked",
-            message: recoveryAvailable
-                ? "Unlock Facets to continue. If you can't, use your recovery phrase."
-                : "Unlock Facets with Face ID to continue."
+            message: nil,
+            onDesk: true
         ) {
             Button { Task { await session.unlock() } } label: {
                 Text(session.busy ? "Unlocking Facets…" : "Unlock Facets").frame(maxWidth: .infinity)
             }
             .facetsButton(prominent: true)
+            .accessibilityHint("Uses Face ID.")
             .disabled(session.busy || session.runningVault != nil)
             if recoveryAvailable {
                 ActionButton(session: session, title: "Use recovery phrase", busyTitle: "Restoring…", action: .recover)
@@ -100,7 +127,7 @@ struct LockedView: View {
                let line = AccountWords.stillSyncing(work) {
                 Text(line).font(Tokens.Typeface.status).foregroundStyle(Tokens.Tint.secondary)
             }
-            RetiredNotice(reason: session.retirement)
+            RetiredNotice(session: session)
         }
     }
 }

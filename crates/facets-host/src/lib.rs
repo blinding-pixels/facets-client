@@ -15,6 +15,7 @@ mod files;
 mod manual_verification;
 mod recovery_phrase;
 mod shell;
+mod sounds;
 mod spaces;
 mod status;
 mod sync_link;
@@ -58,6 +59,7 @@ pub use recovery_phrase::{
     RecoveryPhraseEntryPurpose, RecoveryPhraseScreen,
 };
 pub use shell::*;
+pub use sounds::{facets_notification_sound_save, notification_sound};
 pub use spaces::*;
 pub use status::*;
 pub use sync_link::{

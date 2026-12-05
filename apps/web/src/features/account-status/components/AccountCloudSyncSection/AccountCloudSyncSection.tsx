@@ -99,7 +99,7 @@ function syncButtonLabel(
     return "Sync on";
   }
   if ((status === "sync-unavailable" || status === "sync-reconnecting") && canRetryUnavailable) {
-    return "Link account again";
+    return "Link account";
   }
   return "Turn on sync";
 }
@@ -127,7 +127,7 @@ function syncHint(
     return "Sync is on.";
   }
   if ((status === "sync-unavailable" || status === "sync-reconnecting") && canRetryUnavailable) {
-    return "Opens the Facets website so you can link this Mac to your account again.";
+    return "Opens the Facets website so you can link this Mac to your account.";
   }
   return "Opens the Facets website so you can turn on sync for this Mac.";
 }

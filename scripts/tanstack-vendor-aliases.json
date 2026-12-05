@@ -1,0 +1,14 @@
+{
+  "tsconfigPaths": {
+    "@tanstack/react-query": ["./vendor/tanstack-query/react-query"],
+    "@tanstack/query-core": ["./vendor/tanstack-query/query-core"]
+  },
+  "viteAliases": {
+    "@tanstack/react-query": "./vendor/tanstack-query/react-query",
+    "@tanstack/query-core": "./vendor/tanstack-query/query-core"
+  },
+  "vitestAliases": {
+    "@tanstack/react-query": "./vendor/tanstack-query/react-query/build/modern/index.js",
+    "@tanstack/query-core": "./vendor/tanstack-query/query-core/build/modern/index.js"
+  }
+}

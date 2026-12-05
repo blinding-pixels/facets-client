@@ -1,0 +1,628 @@
+{
+  "proverif": {
+    "version": "2.05",
+    "install": "brew install opam && opam init -y --bare -n && opam switch create proverif-2.05 ocaml-base-compiler.4.14.2 -y && opam install -y --switch proverif-2.05 ocamlfind && d=$(mktemp -d) && curl -fsSL -o \"$d/pv.tgz\" https://proverif.inria.fr/proverif2.05.tar.gz && echo \"4871f53c32ab4a04669a060c4886ba5d9080496963fb980a9a62d2c429ceabc4  $d/pv.tgz\" | shasum -a 256 -c && tar -xzf \"$d/pv.tgz\" -C \"$d\" && (cd \"$d/proverif2.05\" && opam exec --switch proverif-2.05 -- ./build -nointeract) && cp \"$d/proverif2.05/proverif\" \"$(opam var --switch proverif-2.05 bin)/\""
+  },
+  "models": [
+    {
+      "id": "proverif/space-identity/invite_admission",
+      "model": "proverif/space-identity/invite_admission.pv",
+      "lib": "proverif/space-identity/header.pvl",
+      "note": "The relay cannot get a key of its choosing admitted, and the invite capsule and Welcome stay secret, on the pre-admission path (one KeyPackage per device of the invitee) and on the claim path. Every role runs unbounded.",
+      "expect": [
+        "true",
+        "true",
+        "true",
+        "true",
+        "true",
+        "false",
+        "false",
+        "false"
+      ],
+      "controls": [
+        {
+          "name": "no-clerk",
+          "removes": "Clerk countersignature not verified (identity_assertion.rs#verify_counter_jwt)",
+          "edits": [
+            [
+              "if verify(cs, pk(clerk_sk)) = (acct, h, hash(bpk), hash(ipk), g, w) then",
+              "if true then"
+            ]
+          ],
+          "expect": [
+            "false",
+            "false",
+            "false",
+            "false",
+            "false",
+            "false",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-bind-recipient",
+          "removes": "assertion not bound to the invite's account and handle (runtime_invite_relay_uploads.rs#verified_identity_binds_envelope_recipient)",
+          "edits": [
+            [
+              "if acct = acct_b && h = hb then (bpk, ipk, g).",
+              "(bpk, ipk, g)."
+            ]
+          ],
+          "expect": [
+            "false",
+            "false",
+            "false",
+            "false",
+            "false",
+            "false",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-chain",
+          "removes": "pre-admission credential chain to the assertion binding key not verified (openmls.rs#validate_openmls_key_package_facets_credential_chain)",
+          "edits": [
+            [
+              "  if kgen = g && verify(certsig, bpk) = (kacct, kdev, kbid, kleaf, kgen) then              (*@chain*)\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "false",
+            "true",
+            "true",
+            "true",
+            "true",
+            "false",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-leafsig",
+          "removes": "pre-admission KeyPackage leaf signature not verified (openmls.rs#deserialize_openmls_key_package)",
+          "edits": [
+            [
+              "if kleaf = leafpk && verify(kpsig, leafpk) = (initpk, leafpk, ((kacct, kdev, kbid, kleaf, kgen), certsig)) then",
+              "if kleaf = leafpk then"
+            ]
+          ],
+          "expect": [
+            "false",
+            "true",
+            "true",
+            "true",
+            "true",
+            "false",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-chain2",
+          "removes": "claim-path credential chain under the pin not verified (security_invite_admission_ceremony.rs#process_delivered_claim_package_validated)",
+          "edits": [
+            [
+              "  if verify(certsig, cbpk) = (kacct, kdev, kbid, kleaf, kgen) then                         (*@chain2*)\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "true",
+            "false",
+            "false",
+            "true",
+            "true",
+            "false",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-claimsig",
+          "removes": "claim signature not verified (cross_account_claim.rs#verify_cross_account_claim_package_signature)",
+          "edits": [
+            [
+              "  if verify(clsig, leafpk) = (v2, env2, pre, casr, ckp, cg, disp) then                    (*@claimsig*)\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "true",
+            "false",
+            "true",
+            "true",
+            "true",
+            "false",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-leafsig2-no-claimsig",
+          "removes": "claim-path KeyPackage leaf signature and claim signature both not verified",
+          "edits": [
+            [
+              "  if verify(kpsig, leafpk) = (initpk, leafpk, ((kacct, kdev, kbid, kleaf, kgen), certsig)) then  (*@leafsig2*)\n",
+              ""
+            ],
+            [
+              "  if verify(clsig, leafpk) = (v2, env2, pre, casr, ckp, cg, disp) then                    (*@claimsig*)\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "true",
+            "false",
+            "false",
+            "true",
+            "true",
+            "false",
+            "false",
+            "false"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proverif/space-identity/joiner_control_gate",
+      "model": "proverif/space-identity/joiner_control_gate.pv",
+      "lib": "proverif/space-identity/header.pvl",
+      "note": "A joining member installs Space authority only from a control authored by a device the inviter's pinned account key certified, in the inviter's group, even when the relay builds a valid Welcome for its own group. The inviter has two devices and every role runs unbounded. sibling-device-key-leaked records the limit: with one inviter device compromised the relay can fork the joiner.",
+      "expect": [
+        "true",
+        "true",
+        "false",
+        "false"
+      ],
+      "controls": [
+        {
+          "name": "no-pin-chain",
+          "removes": "control credential chain not verified under the joiner's pin of the inviter (control_admission.rs#joiner_control_author_matches_invite_and_pin)",
+          "edits": [
+            [
+              "  if cacct = acct_a && verify(csig, pk(bind_a)) = (cacct, cdev, cbid, cleaf) then                (*@pin_chain*)\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "false",
+            "false",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-mls-sender",
+          "removes": "MLS sender signature and credential leaf binding not checked (openmls.rs#process_openmls_application_message_with_persisted_state)",
+          "edits": [
+            [
+              "  if verify(msig, sender_leaf) = (ctl_dom, sp, ep1, body) && cleaf = sender_leaf then            (*@mls_sender*)\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "false",
+            "false",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "sibling-device-key-leaked",
+          "removes": "secrecy of the leaf key of another device the inviter's account key certified (a compromised device, out of scope in threat-model.md): the gate trusts every such device (control_admission.rs#joiner_control_author_matches_invite_and_pin)",
+          "edits": [
+            [
+              "free leaf_a2: bitstring [private].\n",
+              "free leaf_a2: bitstring.\n"
+            ]
+          ],
+          "expect": [
+            "false",
+            "false",
+            "false",
+            "false"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proverif/space-identity/member_return",
+      "model": "proverif/space-identity/member_return.pv",
+      "lib": "proverif/space-identity/header.pvl",
+      "note": "A re-admitted device is the returning person's restored Mac, and the return request stays secret from a removed member colluding with the relay.",
+      "expect": [
+        "true",
+        "true",
+        "false"
+      ],
+      "controls": [
+        {
+          "name": "stale-directory-epoch",
+          "removes": "directory entry names the pre-removal epoch instead of the latest keying epoch at publication (space_directory_publication.rs#RuntimeSpaces::publish_space_directory_async); also reached honestly when no device of the account synced after the removal (threat model, removed-member window)",
+          "edits": [
+            [
+              "let ret_e = e2 in let ret_es = es2() in",
+              "let ret_e = e1 in let ret_es = es1 in"
+            ]
+          ],
+          "expect": [
+            "true",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-chain-no-words",
+          "removes": "approver checks neither the credential chain under the pin (member_return_admission.rs#verify_member_return_gauntlet_for_membership_admission) nor the verification words (member_return_approval.rs)",
+          "edits": [
+            [
+              "  if (kg = g2 || kg = g3) && verify(csig, pk(bind_b)) = (kacct, kdev, kbid, kl, kg) then         (*@chain*)\n",
+              ""
+            ],
+            [
+              "  if w = (wordsdom, acct, pk(bind_b), dev, bid, leafpk) then                        (*@words*)\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "false",
+            "true",
+            "false"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proverif/space-identity/rm_epoch_keys_collude",
+      "model": "proverif/space-identity/rm_epoch_keys_collude.pv",
+      "lib": "proverif/space-identity/header.pvl",
+      "note": "After a removal, a relay colluding with the removed member reads no later document edit, file revision or join bundle, and cannot apply a document edit as another member. An honest author's row is applied only at the epoch and sequence it was sealed for. Every role runs unbounded.",
+      "expect": [
+        "true",
+        "true",
+        "true",
+        "true",
+        "false",
+        "false"
+      ],
+      "controls": [
+        {
+          "name": "seal-doc-old-epoch",
+          "removes": "sender seals a post-removal document edit under the pre-removal epoch (project_document_lane_authorship.rs#seal_document_lane_envelope, sync_authority_conversion.rs#validate_persisted_sync_keying_epoch_alignment)",
+          "edits": [
+            [
+              "let seal_es = es2 in let seal_e = e2 in let seal_fr = frontier2 in",
+              "let seal_es = es1 in let seal_e = e1 in let seal_fr = frontier1 in"
+            ]
+          ],
+          "expect": [
+            "false",
+            "true",
+            "true",
+            "true",
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "tree-old-epoch",
+          "removes": "file-tree operation carrying the new revision key sent at the pre-removal epoch (tree_sync_transport.rs#prepare_file_tree_operation_publish)",
+          "edits": [
+            [
+              "let tree_es = es2 in let tree_e = e2 in",
+              "let tree_es = es1 in let tree_e = e1 in"
+            ]
+          ],
+          "expect": [
+            "true",
+            "false",
+            "true",
+            "true",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "bundle-old-epoch",
+          "removes": "join bundle sealed at the pre-removal epoch (join_bundle_send.rs#join_bundle_seal_epoch_for, #send_join_bundle_group)",
+          "edits": [
+            [
+              "let bundle_es = es2 in let bundle_e = e2 in",
+              "let bundle_es = es1 in let bundle_e = e1 in"
+            ]
+          ],
+          "expect": [
+            "true",
+            "true",
+            "false",
+            "true",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "path-to-removed",
+          "removes": "removal commit still encrypts the new path secret to the removed leaf (openmls.rs#remove_members_from_openmls_group)",
+          "edits": [
+            [
+              "(*@path_to_removed*)",
+              "out(c, hpke(pk(mal_leaf), path_info, (sc, e1), cs, r2));"
+            ]
+          ],
+          "expect": [
+            "false",
+            "false",
+            "false",
+            "true",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-sigcheck",
+          "removes": "receiver skips the author device signature check (project_document_lane_replay_apply.rs#verified_document_lane_author_device)",
+          "edits": [
+            [
+              "  if verify(sg, dk) = sigmsg(e, seq, p, d, fr, (bodydom, v4, upd, doc1, m)) then   (*@sigcheck*)\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "true",
+            "true",
+            "true",
+            "false",
+            "false",
+            "false"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proverif/space-identity/rm_writes_honest_relay",
+      "model": "proverif/space-identity/rm_writes_honest_relay.pv",
+      "lib": "proverif/space-identity/header.pvl",
+      "note": "With an honest relay, a removed member's write sent after the removal is recorded is never applied, and the removed member is never served a later row.",
+      "expect": [
+        "true",
+        "true",
+        "false",
+        "false",
+        "false"
+      ],
+      "controls": [
+        {
+          "name": "no-relay-gates-no-cutoff",
+          "removes": "relay roster-active gate, relay StaleEpoch guard and receiver removed-device row line all removed",
+          "edits": [
+            [
+              "if mk <> revoked_key then",
+              "if true then"
+            ],
+            [
+              "if e = acc then",
+              "if true then"
+            ],
+            [
+              "if acc = e2 && p = mal_p && e = e1 && pos <> pos_pre then 0 else",
+              ""
+            ]
+          ],
+          "expect": [
+            "false",
+            "true",
+            "false",
+            "false",
+            "false"
+          ]
+        },
+        {
+          "name": "no-read-window",
+          "removes": "replay for a removed member not limited to [granted, revoked) (removed_device_read_window.rs#ControlPlaneRepository::removed_device_read_window)",
+          "edits": [
+            [
+              "  if e = win_lo then                                                        (*@read_window*)\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "true",
+            "false",
+            "false",
+            "false",
+            "false"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proverif/space-identity/p6_account_deletion",
+      "model": "proverif/space-identity/p6_account_deletion.pv",
+      "lib": "proverif/space-identity/header.pvl",
+      "note": "Promise 6 after account deletion: the remaining rows do not reveal which deleted account owned which Space or invited whom.",
+      "expect": [
+        "true"
+      ],
+      "controls": [
+        {
+          "name": "uploader-stored",
+          "removes": "envelope row stores the inviter's account, which deletion does not erase (invite_package_repository.rs#InvitePackageRelayRepository::upload_envelope_package, #erase_invite_packages_of_deleted_account_tx)",
+          "edits": [
+            [
+              "letfun owner_column(uploader: bitstring, osec: bitstring) = hash((ocommit_info, osec)).",
+              "letfun owner_column(uploader: bitstring, osec: bitstring) = uploader."
+            ]
+          ],
+          "expect": [
+            "attack",
+            "attack"
+          ]
+        },
+        {
+          "name": "owner-secret-from-account",
+          "removes": "envelope owner secret derived from the public account id instead of the local root (invite_envelope_owner.rs#InviteEnvelopeOwnerKey::owner_secret)",
+          "edits": [
+            [
+              "let osec = hmac(hkdf(inviter_root, owner_info), envid) in",
+              "let osec = hmac(hkdf(uploader, owner_info), envid) in"
+            ]
+          ],
+          "expect": [
+            "attack",
+            "attack"
+          ]
+        },
+        {
+          "name": "scope-owner-kept",
+          "removes": "deletion leaves the deleted account as the Space's owner (owner_facets_account_id ON DELETE SET NULL, migration 20261104070116_account_deletion)",
+          "edits": [
+            [
+              "letfun scope_owner_after_deletion(acct: bitstring) = vnull.",
+              "letfun scope_owner_after_deletion(acct: bitstring) = acct."
+            ]
+          ],
+          "expect": [
+            "attack",
+            "attack"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proverif/backup/BackupRecovery",
+      "model": "proverif/backup/BackupRecovery.pv",
+      "note": "Base is the relay-malicious attacker (threat model: the relay is in scope); the honest-relay two-factor results (clerk-only, phrase-only) were dropped as defence in depth. RestoredStale is reachable by design (finding B1).",
+      "expect": [
+        "true",
+        "true",
+        "true",
+        "false",
+        "false"
+      ],
+      "controls": [
+        {
+          "name": "phrase-leaked",
+          "removes": "grants the attacker the 24-word recovery phrase: against the in-scope relay, the phrase-derived wrap key (derive_wrap_key, wrap_local_root) is the only secret between the served recovery wrap and localRoot",
+          "edits": [
+            [
+              "letfun leakPhrase() = false.",
+              "letfun leakPhrase() = true."
+            ]
+          ],
+          "expect": [
+            "false",
+            "false",
+            "false",
+            "false",
+            "false"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proverif/files/FileContentKeyCarriage",
+      "model": "proverif/files/FileContentKeyCarriage.pv",
+      "note": "Secrecy is not queried: epoch-2 keys travel on a private channel, so a secrecy query would restate that assumption; rm_epoch_keys_collude proves post-removal file secrecy from the key schedule.",
+      "expect": [
+        "true",
+        "true",
+        "false"
+      ],
+      "controls": [
+        {
+          "name": "aad-without-frame-index",
+          "removes": "the frame AAD omits the frame index (encryption_frame_aad, used by FilesRuntime::encrypt_file_frames and decrypt_file_frames_to_writer)",
+          "edits": [
+            [
+              "free frame1: bitstring.",
+              "free frame1: bitstring.\nfree noindex: bitstring."
+            ],
+            [
+              "seal(p0, k, aad(r, space, frame0))",
+              "seal(p0, k, aad(r, space, noindex))"
+            ],
+            [
+              "seal(p1, k, aad(r, space, frame1))",
+              "seal(p1, k, aad(r, space, noindex))"
+            ],
+            [
+              "open(c, k, aad(r, space, i))",
+              "open(c, k, aad(r, space, noindex))"
+            ]
+          ],
+          "expect": [
+            "false",
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "joiner-no-commitment-check",
+          "removes": "a joiner adopts a baseline content key without checking it against the entry's commitment (content_key_matches_commitment, FileContentKey::commitment)",
+          "edits": [
+            [
+              "  in(net, (=r, k: key));\n  if commitment(space, r, k) = cm then\n",
+              "  in(net, (=r, k: key));\n"
+            ]
+          ],
+          "expect": [
+            "true",
+            "false",
+            "false"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proverif/identity/SyncLinkClerkBinding",
+      "model": "proverif/identity/SyncLinkClerkBinding.pv",
+      "note": "The relay is the attacker; the website side is blinding-pixels/facets-link-site 626da7e (merged 05cc224), code-read. The attacker-subject query is reachable only in the callback-mac-unchecked control.",
+      "expect": [
+        "true",
+        "true",
+        "true",
+        "false",
+        "true"
+      ],
+      "controls": [
+        {
+          "name": "website-no-key-check",
+          "removes": "the account website (blinding-pixels/facets-link-site, outside this repository) mints whatever countersignature request it is served without comparing its account-key hash to the link URL's",
+          "edits": [
+            [
+              "  if kh2 = kh then\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "false",
+            "true",
+            "true",
+            "false",
+            "true"
+          ]
+        },
+        {
+          "name": "callback-mac-unchecked",
+          "removes": "the desktop takes the Clerk subject from a link callback without verifying its MAC under the attempt's fragment secret (verify, verify_sync_link_callback_mac); reproduces pre-#766 finding L1",
+          "edits": [
+            [
+              "  if m = mac(s, (c, subj)) then\n",
+              ""
+            ]
+          ],
+          "expect": [
+            "true",
+            "true",
+            "false",
+            "false",
+            "true"
+          ]
+        }
+      ]
+    }
+  ]
+}

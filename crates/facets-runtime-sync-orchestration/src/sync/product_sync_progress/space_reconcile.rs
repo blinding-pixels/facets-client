@@ -251,6 +251,11 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
             }
             MembershipSyncProgressGrantFact::Active => {}
         }
+        let epoch_at_start = self
+            .runtime
+            .host
+            .load_sync_authority(&membership.scope_id, &membership.stream_id, None)
+            .map(|authority| authority.accepted_epoch);
         if facts.authority_transition_pending {
             let step = match provider.product_transport() {
                 Ok(mut provided) => {
@@ -315,6 +320,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
             };
             report.record_step(SpaceSyncStepKind::MembershipChange, step);
         }
+        let mut invite_delivered = false;
         if facts.invite_upload_due(now_unix_ms) && (space_stopped || facts.work.control.is_some()) {
             report.wait_for_wake(
                 SpaceSyncStepKind::InviteUpload,
@@ -325,6 +331,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                 .runtime
                 .host
                 .deliver_unsent_space_invites(&space.membership.space_id, now_unix_ms);
+            invite_delivered = matches!(delivered, SpaceSyncStep::Progressed { follow_up: true });
             report.record_step(SpaceSyncStepKind::InviteUpload, delivered);
             let step = self
                 .runtime
@@ -338,33 +345,12 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                 SpaceSyncStepKind::InviteAdmission,
                 facets_sync::Wake::LocalChange,
             );
-        } else if facts.invite_admission_due(now_unix_ms) {
+        } else if facts.invite_admission_due(now_unix_ms) || invite_delivered {
             let step = self
                 .runtime
                 .host
                 .admit_claimed_space_invites(&space.membership.space_id, now_unix_ms);
             report.record_step(SpaceSyncStepKind::InviteAdmission, step);
-        }
-        if !space_stopped
-            && self.space_step_backing_off(
-                SpaceSyncStepKind::MemberReturnAdmission,
-                &space.membership.scope_id,
-                now_unix_ms,
-            )
-        {
-            report.wait_for_wake(
-                SpaceSyncStepKind::MemberReturnAdmission,
-                facets_sync::Wake::Retry,
-            );
-        } else if let Some(step) = (!space_stopped)
-            .then(|| {
-                self.runtime
-                    .host
-                    .resume_approved_member_returns(&space.membership.space_id)
-            })
-            .flatten()
-        {
-            report.record_step(SpaceSyncStepKind::MemberReturnAdmission, step);
         }
         if facts.pre_admitted_invite_expiry_pending {
             let step = self.expire_one_pre_admitted_invite(
@@ -648,6 +634,31 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                 }
             }
         }
+        let epoch_advanced = epoch_at_start.is_ok_and(|before| {
+            self.runtime
+                .host
+                .load_sync_authority(&membership.scope_id, &membership.stream_id, None)
+                .is_ok_and(|authority| authority.accepted_epoch > before)
+        });
+        let member_return_step = match (!space_stopped && epoch_advanced).then(|| {
+            self.runtime
+                .host
+                .member_return_awaits_admission(&space.membership.space_id)
+        }) {
+            Some(Ok(true)) => Some(
+                match self.runtime.with_lane_exchange_attempts(|store| {
+                    store.mark_account_checks_owed(&[facets_store::AccountCheck::MemberReturn])
+                }) {
+                    Some(()) => SpaceSyncStep::Progressed { follow_up: true },
+                    None => SpaceSyncStep::Waiting(facets_sync::Wake::Retry),
+                },
+            ),
+            Some(Err(step)) => Some(step),
+            Some(Ok(false)) | None => None,
+        };
+        if let Some(step) = member_return_step {
+            report.record_step(SpaceSyncStepKind::MemberReturnAdmission, step);
+        }
         if let Some(step) = self
             .observe_paid_space_billing(provider, &space.membership, now_unix_ms, pass_deadline)
             .await
@@ -837,6 +848,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
             .await;
         let mut caught_up_an_epoch = false;
         let mut catch_up_waiting = false;
+        let mut unfinished = None;
         if let LaneExchangeOutcome::AuthorityCatchupRequired(cycle) = &mut outcome {
             let catch_up = tokio::time::timeout(
                 RecoveryWallBudget::wall_budget(),
@@ -848,17 +860,18 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                 ),
             )
             .await;
-            match catch_up {
+            unfinished = match catch_up {
                 Ok(Ok(RequiredAuthorityCatchupOutcome::Advanced { follow_up_required })) => {
                     caught_up_an_epoch = true;
                     report.progressed = true;
                     report.follow_up |= follow_up_required;
-                    outcome = match self
+                    match self
                         .runtime
                         .configured_sync_progress_refreshed_context_for_stream(scope_id, stream_id)
                     {
                         Ok(context) => {
-                            self.runtime
+                            outcome = self
+                                .runtime
                                 .exchange_lane_with_relay_async(
                                     &mut provided.transport,
                                     context.config,
@@ -866,20 +879,17 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                                     plan,
                                     fence.as_ref(),
                                 )
-                                .await
+                                .await;
+                            None
                         }
-                        Err(handoff) => {
-                            report.hand_off(step, handoff);
-                            LaneExchangeOutcome::Skipped
-                        }
-                    };
+                        Err(handoff) => Some(handoff),
+                    }
                 }
                 Ok(Ok(RequiredAuthorityCatchupOutcome::Waiting)) => {
                     catch_up_waiting = true;
+                    None
                 }
-                Ok(Err(handoff)) => {
-                    report.hand_off(step, handoff);
-                }
+                Ok(Err(handoff)) => Some(handoff),
                 Err(tokio::time::error::Elapsed { .. }) => {
                     super::record_sync_progress_fixed_cause(
                         &self.runtime,
@@ -887,21 +897,33 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                         crate::RuntimeDiagnosticErrorClass::SYNC_PROGRESS_TIMEOUT,
                         true,
                     );
-                    report.wait_for_wake(step, facets_sync::Wake::Retry);
+                    Some(SyncProgressExecutorHandoff::ScopeRetry)
                 }
-            }
+            };
         }
         match outcome {
             LaneExchangeOutcome::Skipped => false,
             LaneExchangeOutcome::Exchanged(cycle)
             | LaneExchangeOutcome::AuthorityCatchupRequired(cycle) => {
-                self.clear_lane_exchange_attempts((scope_id, stream_id));
-                let pulled = fence.as_ref().is_none_or(|fence| {
-                    self.runtime
-                        .host
-                        .ensure_cloud_session_request_fence_current(fence)
-                        .is_ok()
-                });
+                let pulled = if let Some(handoff) = unfinished {
+                    self.set_periodic_pull_deadline(&context.config, now_unix_ms);
+                    self.fail_lane_exchange(
+                        report,
+                        step,
+                        (scope_id, stream_id),
+                        handoff,
+                        now_unix_ms,
+                    );
+                    false
+                } else {
+                    self.clear_lane_exchange_attempts((scope_id, stream_id));
+                    fence.as_ref().is_none_or(|fence| {
+                        self.runtime
+                            .host
+                            .ensure_cloud_session_request_fence_current(fence)
+                            .is_ok()
+                    })
+                };
                 if pulled {
                     let follow_up = self.settle_lane_pull(&context.config, &cycle, now_unix_ms);
                     if catch_up_waiting {

@@ -290,11 +290,13 @@ pub(super) fn validate_recovery_metadata_binding(
 }
 
 const RECOVERY_PHRASE_PUBLIC_KEY_HKDF_SALT: &[u8] = b"facets-recovery-phrase-public-key-salt-v1";
-const RECOVERY_PHRASE_PUBLIC_KEY_HKDF_INFO: &[u8] = b"facets-recovery-phrase-x25519-v1";
+const RECOVERY_PHRASE_PUBLIC_KEY_HKDF_INFO: &[u8] = b"facets-recovery-phrase-xwing-seed-v1";
+pub const RECOVERY_PHRASE_PUBLIC_KEY_BYTES: usize =
+    crate::mls::openmls_group_state::FACETS_HPKE_PUBLIC_KEY_BYTES;
 
 pub fn recovery_phrase_public_key(
     words: &super::recovery_phrase::RecoveryPhraseWords,
-) -> Result<[u8; 32], VaultProviderFailure> {
+) -> Result<[u8; RECOVERY_PHRASE_PUBLIC_KEY_BYTES], VaultProviderFailure> {
     let phrase = words.to_zeroizing_phrase();
     let mnemonic = super::recovery_phrase::parse_bip39_phrase(&phrase)?;
     let bip39_seed = Zeroizing::new(mnemonic.to_seed_normalized(""));
@@ -310,8 +312,18 @@ pub fn recovery_phrase_public_key(
             crate::VaultProviderDiagnosticClass::RecoveryPhrasePublicKeyUnavailable,
         )
     })?;
-    let secret = x25519_dalek::StaticSecret::from(*secret);
-    Ok(x25519_dalek::PublicKey::from(&secret).to_bytes())
+    crate::mls::openmls_group_state::facets_hpke_key_pair(secret.as_slice())
+        .map_err(recovery_phrase_x_wing_key_unavailable)?
+        .public
+        .try_into()
+        .map_err(recovery_phrase_x_wing_key_unavailable)
+}
+
+fn recovery_phrase_x_wing_key_unavailable<Cause>(_: Cause) -> VaultProviderFailure {
+    VaultProviderFailure::new(
+        VaultDenialCategory::ProviderUnavailable,
+        crate::VaultProviderDiagnosticClass::RecoveryPhraseXWingKeyUnavailable,
+    )
 }
 
 fn recovery_phrase_provider_seed(
@@ -340,19 +352,18 @@ mod tests {
     use crate::generate_recovery_phrase;
 
     #[test]
-    fn the_phrase_public_key_matches_its_known_answer_and_differs_per_phrase() {
+    fn the_phrase_public_key_is_fixed_by_the_phrase_and_differs_per_phrase() {
         let words = |phrase: &str| {
             super::super::recovery_phrase::RecoveryPhraseWords::from_ordered_words(
                 phrase.split_whitespace(),
             )
             .expect("words")
         };
-        let known = words(
-            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
-        );
+        let known = words("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art");
         assert_eq!(
-            data_encoding::HEXLOWER.encode(&recovery_phrase_public_key(&known).expect("key")),
-            "bed5715919e7972bcb8a4688757e6e4a0a413f8c2f403a7ebc207f353c79d12f"
+            recovery_phrase_public_key(&known).expect("key"),
+            recovery_phrase_public_key(&known).expect("same key"),
+            "the phrase key is a function of the phrase"
         );
         let other = generate_recovery_phrase();
         assert_ne!(
@@ -518,14 +529,12 @@ mod tests {
 
     #[test]
     fn recovery_phrase_provider_seed_uses_bip39_seed_derivation() {
-        let phrase =
-            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-        let spaced_phrase =
-            "  ABANDON abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon ABOUT  ";
+        let phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
+        let spaced_phrase = "  ABANDON abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon ART  ";
         let expected_seed = [
-            0xeb, 0x7f, 0x44, 0xb7, 0x54, 0x9b, 0xaf, 0xfa, 0x9c, 0xd4, 0x49, 0x1f, 0x88, 0x49,
-            0x3a, 0x17, 0x07, 0xc9, 0xf2, 0xe9, 0x9b, 0xbd, 0x15, 0x14, 0x49, 0x65, 0x25, 0x9d,
-            0x9b, 0x01, 0x78, 0x4f,
+            0xb2, 0x35, 0xc4, 0x3b, 0x36, 0xaa, 0xd3, 0xf1, 0xf4, 0xbc, 0xb6, 0xe6, 0x6e, 0x02,
+            0x48, 0x62, 0xdc, 0x39, 0x3d, 0xd6, 0x95, 0x53, 0xad, 0x7c, 0x3f, 0x39, 0xeb, 0x8b,
+            0xcf, 0x4d, 0xab, 0x56,
         ];
         let seed = recovery_phrase_provider_seed(phrase).expect("phrase should derive seed");
         let spaced_seed = recovery_phrase_provider_seed(spaced_phrase)

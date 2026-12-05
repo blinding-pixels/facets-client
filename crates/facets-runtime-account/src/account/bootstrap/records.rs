@@ -21,6 +21,27 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         })
     }
 
+    pub fn finish_first_run_step(&self, step: facets_store::FirstRunStep) -> RuntimeCommandReport {
+        let state = self.authority.state();
+        let Ok(binding) = self.authority.required_account_binding() else {
+            return RuntimeCommandReport::unavailable(
+                state,
+                crate::RuntimeDiagnosticErrorClass::ACCOUNT_BINDING,
+            );
+        };
+        match self
+            .store
+            .main_store_handle_lock_or_record_unavailable(self.diagnostics)
+            .and_then(|mut store| store.finish_first_run_step(&binding.account_id, step))
+        {
+            Ok(()) => RuntimeCommandReport::applied(state),
+            Err(error) => RuntimeCommandReport::unavailable(
+                state,
+                crate::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&error),
+            ),
+        }
+    }
+
     pub(super) fn record_native_account_store_failure(
         &self,
         stage: crate::RuntimeDiagnosticStage,
@@ -173,6 +194,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             account_recovery_completed_at_unix_ms: None,
             device_transfer_completed_at_unix_ms: None,
             device_link_completed_at_unix_ms: None,
+            first_run_step: None,
             created_at_unix_ms: now,
             updated_at_unix_ms: now,
         };
@@ -536,6 +558,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             .clone()
             .or_else(|| optional_profile_reference(&request.profile_picture_ref));
         account_record.onboarding_completed_at_unix_ms = Some(completed_at_unix_ms);
+        account_record.first_run_step = Some(facets_store::FirstRunStep::Notifications);
         Ok(account_record)
     }
 
@@ -616,6 +639,7 @@ pub fn bootstrap_record_from_snapshot(
         account_recovery_completed_at_unix_ms: snapshot.account_recovery_completed_at_unix_ms,
         device_transfer_completed_at_unix_ms: snapshot.device_transfer_completed_at_unix_ms,
         device_link_completed_at_unix_ms: snapshot.device_link_completed_at_unix_ms,
+        first_run_step: snapshot.first_run_step,
     }
 }
 

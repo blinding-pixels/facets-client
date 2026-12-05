@@ -4,7 +4,7 @@ This document defines the security model and trust boundaries for the Facets cli
 
 ## What Facets promises
 
-1. **Infrastructure sees ciphertext only.** Anyone who controls the relay, the storage provider, or the network (including us) gets no plaintext and no keys. Facets uses industry-standard encryption and best practices, not whatever is convenient for us to implement.
+1. **Infrastructure sees ciphertext only.** Anyone who controls the relay, the storage provider, or the network (including us) gets no plaintext and no keys. Facets uses industry-standard encryption and best practices, not whatever is convenient for us to implement. That includes recordings: someone who records what Facets sends today and later owns a quantum computer still gets no plaintext and no keys. Every key Facets agrees over the network uses hybrid X25519 and ML-KEM-768 (X-Wing: MLS suite 0x004F, and HPKE for invites, the admission mailbox and member return), and the recovery phrase is 24 words (256 bits), as Signal protects messages with PQXDH and its post-quantum ratchet. Connections to the relay prefer hybrid X25519MLKEM768 TLS.
 2. **Facets is never the way into a device.** Nothing the relay, the storage provider, the network or another member sends can take over the client. Every byte from outside is untrusted input.
 3. **People own their data.** It lives on their devices, syncs with exactly the people they share it with, and is never abandoned.
 4. **We can never sell anyone's data.** This is a property of the design, not a policy: we cannot read it.
@@ -26,12 +26,12 @@ This document defines the security model and trust boundaries for the Facets cli
 ## Out of scope (accepted)
 
 - A compromised device: malware on the user's computer, or a stolen unlocked device. Facets cannot protect a user whose operating system is owned, and must not make it worse.
-- Breaking modern cryptography.
+- Breaking modern cryptography, except a future quantum computer used against traffic recorded today, which is in scope for confidentiality (promise 1).
 - Changing the primitives Facets builds on: Yjs writer IDs and clocks (random 53-bit writer IDs are the accepted collision defence; canonical hashed writer IDs break Yjs), OpenMLS internals. A finding whose only fix alters these is not a Facets defect.
 - A hostile current member. Facets assumes every member a user invited is honest; it does not vet who people invite. The protection is that once someone finds out, they can revoke that member instantly. A finding that needs a current member to misuse access their role already grants is out of scope.
 - Future direction, not a promise: make what each member does more visible, so people can spot misuse sooner.
 - The relay keeps each account's verified email readable, because it sends that account's mail; encrypting it under a key the relay holds would protect nothing against the relay.
-- An invite to someone without an account is emailed through Facets' email provider, which sees the recipient's address with the inviter's display name and keeps them under its own retention.
+- An invite to someone without an account is emailed through Facets' email provider, which sees the recipient's address and keeps it under its own retention. The email names no inviter and no Space, and the relay is told neither. Someone who already has an account gets no email; their own device tells them. (owner, 2026-11-05 and 2026-12-03)
 - On iPhone, Facets keeps a second wrap of its local root under a random key held in a this-device-only keychain item that is readable after the phone's first unlock since it started, so it can open its data behind Lock to sync and keep reminders current. Someone who can pull after-first-unlock keychain items and the app's files from a locked phone gets the data. Signal accepts the same. Data opened this way always starts behind Lock, and leaving Lock still needs Face ID or the passcode.
 - A locked iPhone keeps renewing its login so it keeps syncing. Signing it out from another device, or deleting the account, ends that at its next sync.
 - To wake iPhones, the relay keeps each phone's Apple push token under an anonymous wake address that names no account, device or Space, with the last day the phone registered. Wake requests are not kept or logged. Apple sees when Facets wakes each phone, and phones woken by one edit are woken around the same time, as with Signal.
@@ -41,6 +41,10 @@ This document defines the security model and trust boundaries for the Facets cli
 - When a person removes one of their devices, the device that removes it replaces the account's wake secret and retires the old wake address on the relay, so a copy of the old secret taken from the removed device registers nothing while members may still send to the old address (the relay refuses it there for 30 days), and after that no member sends to it, so the copy is never woken. The relay sees the same Apple push tokens move from the old address to the new one, so it learns that the two addresses belong to the same unnamed person. It learns no account, device or Space, and nothing that links accounts to each other.
 - The relay keeps only the day a device session expires, so it accepts that session until the end of that day, up to a day longer than the device uses it.
 - Each person has one profile key, made from their master key and never rotated, so someone removed from a Space keeps seeing that person's later name and picture changes, as in Signal.
+
+- Signatures stay Ed25519 (MLS credentials, device and account keys, identity assertions, signed invites), as in Signal. A quantum computer could forge them on the day it exists; that is an attack made then, and it reads nothing that was recorded.
+- Device linking agrees its key with X25519 in HPKE PSK mode, keyed by the 256-bit secret in the code shown on screen, which never crosses the relay; a recording of the relay alone opens nothing.
+- Facets moved to post-quantum keys by starting fresh: nothing encrypted classically is still in use, and the relay refuses every request from a build older than the move; builds from the move on show "Update Facets" when the relay refuses them. The closed Space's classically encrypted rows from before the move stay on the relay under keys no device keeps.
 
 ## Posture against the relay
 

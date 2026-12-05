@@ -22,7 +22,7 @@ export interface ProjectFileItem {
   extensionHint: string | null;
   plaintextSizeLabel: string;
   materializationState: FilesManifestMaterializationStateDto;
-  materializationLabel: string;
+  materializationLabel: string | null;
   uploadState: FilesUploadStateDto;
   uploadProgressPercent: number | null;
   uploadLabel: string;

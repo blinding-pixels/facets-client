@@ -98,7 +98,10 @@ export const SpaceCreationForm = ({ createRequestId = 0, onCreateSpace }: SpaceC
         className="min-h-[var(--control-height)] rounded-control border border-border-muted bg-surface px-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         readOnly={isSubmitting}
         value={draftName}
-        onChange={(event) => setDraftName(event.target.value)}
+        onChange={(event) => {
+          setDraftName(event.target.value);
+          setStatusMessage(null);
+        }}
       />
       <div className="flex flex-wrap justify-end gap-xs">
         <button type="button" className={actionClassName} disabled={isSubmitting} onClick={closeForm}>
@@ -109,7 +112,7 @@ export const SpaceCreationForm = ({ createRequestId = 0, onCreateSpace }: SpaceC
         </BusyButton>
       </div>
       <p id="space-creation-status" className="m-0 text-label-sm text-text-secondary" role="status" aria-live="polite">
-        {statusMessage ?? "Enter a Space name before creating it."}
+        {statusMessage ?? (draftName.trim() ? null : "Enter a Space name before creating it.")}
       </p>
     </form>
   );

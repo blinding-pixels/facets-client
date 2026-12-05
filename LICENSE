@@ -11,3 +11,5 @@ research (including responsible disclosure under SECURITY.md). All other rights
 are reserved: you may not copy, modify, redistribute, sublicense, sell, host,
 compile for redistribution, or create derivative works from any portion of this
 code without prior written permission from the copyright owner.
+
+Good-faith security research is welcome: you may build the published client source on your own devices and test it, and inspect the apps you install, to find and report security problems to us, provided you don’t access other people’s data, disrupt the Services, or publish a problem before we’ve had a reasonable chance to fix it.

@@ -64,31 +64,54 @@ func nativeResponse(_ data: Data) -> UInt64 {
 }
 
 struct RecoveryPhraseView: View {
+    let session: PhoneSession
     let prompt: RecoveryPrompt
     let answer: (RecoveryPrompt.Answer) -> Void
     @State private var confirming = false
     @State private var typed: [Usize: String] = [:]
     @State private var mismatch: Usize?
+    @State private var unsaved: String?
+    @FocusState private var focused: Usize?
 
     var body: some View {
         NavigationStack {
             FacetsForm {
                 if confirming { confirmSection } else { wordsSection }
             }
+            .id(confirming)
             .navigationTitle(confirming ? "Confirm your phrase" : "Your recovery phrase")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { answer(nil) } }
             }
         }
         .interactiveDismissDisabled()
+        .platformPrompts(session)
+    }
+
+    private func savePDF() async {
+        let chosen = await Task.detached { FileHandoff.chooseSaveDestination(suggestedName: "Facets Recovery Phrase.pdf") }.value
+        guard let file = chosen.map(URL.init(fileURLWithPath:)) else { return saved(Self.notSaved) }
+        let size = await session.read(or: Self.notSaved, onScreen: true) {
+            try RecoveryPhrasePDF(words: prompt.words).render().write(to: file)
+            return try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        }
+        saved((size.value ?? 0) > 0 ? nil : size.words ?? Self.notSaved)
+    }
+
+    private static let notSaved = "The recovery phrase PDF wasn't saved. Try again."
+
+    private func saved(_ problem: String?) {
+        announce(problem ?? "Recovery phrase PDF saved.")
+        unsaved = problem
+        if problem == nil { answer(Dictionary(uniqueKeysWithValues: prompt.slots.map { ($0.position, prompt.words[Int($0.position) - 1]) })) }
     }
 
     private var wordsSection: some View {
         Group {
             Section {
                 Text(prompt.replacesEarlierPhrase
-                     ? "This new phrase replaces your earlier one, which no longer works. Write these twelve words down in order and keep them somewhere safe."
-                     : "Write these twelve words down in order and keep them somewhere safe. If you lose this phrase, we cannot help you recover your data.")
+                     ? "This new phrase replaces your earlier one, which no longer works. Write these 24 words down in order and keep them somewhere safe."
+                     : "Write these 24 words down in order and keep them somewhere safe. If you lose this phrase, we cannot help you recover your data.")
             }
             Section("Words") {
                 ForEach(Array(prompt.words.enumerated()), id: \.offset) { index, word in
@@ -98,11 +121,10 @@ struct RecoveryPhraseView: View {
                 }
             }
             Section {
-                ShareLink(item: RecoveryPhrasePDF(words: prompt.words),
-                          preview: SharePreview("Facets Recovery Phrase.pdf")) {
-                    Label("Save as PDF", systemImage: "square.and.arrow.up")
-                }
-                Button("I'm ready. Let's do it!") { confirming = true }
+                Button("Save the PDF and continue — Keep it digital") { Task { await savePDF() } }
+                    .accessibilityHint("Opens a save dialog to save your 24 recovery phrase words as a PDF and finish this step.")
+                Button("I'm analog, I'll write these words down and enter them on the next screen") { confirming = true }
+                if let unsaved { Text(unsaved).foregroundStyle(Tokens.Tint.refusal) }
             }
         }
     }
@@ -113,10 +135,14 @@ struct RecoveryPhraseView: View {
                 Text("Type the words you wrote down to confirm you have them.")
             }
             Section {
-                ForEach(prompt.slots, id: \.self) { slot in
+                ForEach(Array(prompt.slots.enumerated()), id: \.element) { index, slot in
+                    let next = prompt.slots.dropFirst(index + 1).first?.position
                     TextField("Word \(slot.position)", text: binding(for: slot.position))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .focused($focused, equals: slot.position)
+                        .submitLabel(next == nil ? .done : .next)
+                        .onSubmit { focused = next }
                         .accessibilityLabel("Word \(slot.position) of \(prompt.words.count)")
                 }
                 if let mismatch {
@@ -145,13 +171,8 @@ struct RecoveryPhraseView: View {
     }
 }
 
-struct RecoveryPhrasePDF: Transferable {
+struct RecoveryPhrasePDF {
     let words: [String]
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: FileHandoff.pdf) { $0.render() }
-            .suggestedFileName("Facets Recovery Phrase.pdf")
-    }
 
     func render() -> Data {
         let page = CGRect(x: 0, y: 0, width: 612, height: 792)
@@ -166,7 +187,11 @@ struct RecoveryPhrasePDF: Transferable {
             }
             draw("Facets recovery phrase", .boldSystemFont(ofSize: 24))
             draw("Anyone with this document can access your vault. Store it securely.", .systemFont(ofSize: 13))
-            for (index, word) in words.enumerated() { draw("\(index + 1). \(word)", .systemFont(ofSize: 16)) }
+            let columnWidth = (page.width - 144) / 3
+            for (index, word) in words.enumerated() {
+                NSAttributedString(string: "\(index + 1). \(word)", attributes: [.font: UIFont.systemFont(ofSize: 16)])
+                    .draw(at: CGPoint(x: 72 + CGFloat(index % 3) * columnWidth, y: y + CGFloat(index / 3) * 32))
+            }
         }
     }
 }

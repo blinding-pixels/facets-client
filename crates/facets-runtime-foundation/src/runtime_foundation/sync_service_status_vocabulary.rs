@@ -14,6 +14,7 @@ pub enum RuntimeSyncServicePhase {
     Backoff,
     Error,
     Stopped,
+    UpdateRequired,
 }
 
 impl RuntimeSyncServicePhase {
@@ -31,6 +32,7 @@ impl RuntimeSyncServicePhase {
             Self::Backoff => "sync-backoff",
             Self::Error => "sync-service-error",
             Self::Stopped => "sync-service-stopped",
+            Self::UpdateRequired => "app-update-required",
             Self::Connecting | Self::Online => return None,
         })
     }

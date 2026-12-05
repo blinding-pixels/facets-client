@@ -23,7 +23,8 @@ import type {
   ShellProfile,
   ShellSpaceItem,
 } from "@facets/contracts";
-import { AccountDateTimeDisplaySync } from "../../features/account-settings";
+import { AccountDateTimeDisplaySync, SoundsSettingSync } from "../../features/account-settings";
+import { facetsSounds } from "../../ui/sounds/facetsSounds";
 import { usePlatform } from "../../platform/context";
 import type { ShellNotification } from "../shell/notifications";
 import type { QuickThought } from "../shell/quick-thoughts";
@@ -91,6 +92,7 @@ interface ShellRuntimeContextValue {
     draft: CaptureEditableDraftDto,
     scope: CaptureSurfaceScopeDto,
   ) => Promise<CaptureSubmitResponseDto>;
+  warmCaptureParser: () => void;
   notifications: ShellNotification[];
 }
 
@@ -277,6 +279,10 @@ export const ShellProvider = ({ children }: { children: ReactNode }) => {
     [captureRequestContext, shellAdapter],
   );
 
+  const warmCaptureParser = useCallback(() => {
+    void shellAdapter.warmCaptureParser?.().catch(() => undefined);
+  }, [shellAdapter]);
+
   const forgetCapturePreview = useCallback((sourceText: string) => {
     if (lastCapturePreviewRef.current?.sourceText === sourceText) {
       lastCapturePreviewRef.current = null;
@@ -318,6 +324,7 @@ export const ShellProvider = ({ children }: { children: ReactNode }) => {
         return response;
       }
 
+      facetsSounds.play("done");
       forgetCapturePreview(sourceText);
 
       const shellStateApplied = applyAuthoritativeShellState(response.shellState);
@@ -478,6 +485,7 @@ export const ShellProvider = ({ children }: { children: ReactNode }) => {
       spaces,
       spacesSnapshot,
       submitCapture,
+      warmCaptureParser,
       notifications,
     }),
     [
@@ -495,6 +503,7 @@ export const ShellProvider = ({ children }: { children: ReactNode }) => {
       spaces,
       spacesSnapshot,
       submitCapture,
+      warmCaptureParser,
       notifications,
     ],
   );
@@ -502,6 +511,7 @@ export const ShellProvider = ({ children }: { children: ReactNode }) => {
   return (
     <ShellRuntimeContext.Provider value={value}>
       <AccountDateTimeDisplaySync />
+      <SoundsSettingSync />
       {children}
     </ShellRuntimeContext.Provider>
   );

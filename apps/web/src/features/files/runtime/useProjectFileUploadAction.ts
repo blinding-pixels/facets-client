@@ -52,7 +52,7 @@ export const useProjectFileUploadAction = ({
     ? { "buy-storage": { label: "Get more storage", run: getMoreStorage } }
     : {};
   const uploadMutation = useMutation({
-    mutationFn: (operation: () => Promise<RequestProjectFileUploadResponseDto>) => operation(),
+    mutationFn: (operation: () => ReturnType<typeof requestFileUpload>) => operation(),
   });
   const [isUploading, setIsUploading] = useState(false);
   const report = useFailureReport();
@@ -69,29 +69,13 @@ export const useProjectFileUploadAction = ({
       );
 
       try {
-        const isProjectUpload =
-          (target.scope ?? "project") === "project" &&
-          Boolean(target.sourceProjectId);
-        const clientMutationId = createClientMutationId(
-          isProjectUpload
-            ? "files-project-upload"
-            : "files-space-upload",
+        const response = await uploadMutation.mutateAsync(() =>
+          requestFileUpload(
+            filesAdapter,
+            target.spaceId,
+            (target.scope ?? "project") === "project" ? target.sourceProjectId : null,
+          ),
         );
-        const response =
-          isProjectUpload
-            ? await uploadMutation.mutateAsync(() =>
-                filesAdapter.requestProjectFileUpload({
-                  spaceId: target.spaceId,
-                  sourceProjectId: target.sourceProjectId!,
-                  clientMutationId,
-                }),
-              )
-            : await uploadMutation.mutateAsync(() =>
-                filesAdapter.requestSpaceFileUpload({
-                  spaceId: target.spaceId,
-                  clientMutationId,
-                }),
-              );
 
         if (!isCurrentTarget(mountedRef, targetKeyRef, target)) return;
 
@@ -109,7 +93,7 @@ export const useProjectFileUploadAction = ({
           setActionStatus(null);
           setUploadAnnouncement({
             operation: "upload",
-            operationId: response.clientMutationId ?? clientMutationId,
+            operationId: response.clientMutationId,
             targetKey: getTargetKey(target)!,
             fileId: response.file.fileId,
             revisionId: response.file.revisionId,
@@ -143,6 +127,18 @@ export const useProjectFileUploadAction = ({
     isUploading,
     requestUpload,
   };
+};
+
+export const requestFileUpload = async (
+  filesAdapter: FacetsFilesAdapter,
+  spaceId: string,
+  sourceProjectId: string | null,
+): Promise<RequestProjectFileUploadResponseDto & { clientMutationId: string }> => {
+  const clientMutationId = createClientMutationId(sourceProjectId ? "files-project-upload" : "files-space-upload");
+  const response = sourceProjectId
+    ? await filesAdapter.requestProjectFileUpload({ spaceId, sourceProjectId, clientMutationId })
+    : await filesAdapter.requestSpaceFileUpload({ spaceId, clientMutationId });
+  return { ...response, clientMutationId: response.clientMutationId ?? clientMutationId };
 };
 
 const isCurrentTarget = (

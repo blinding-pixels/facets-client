@@ -12,6 +12,7 @@ import {
 import { ProjectScreen, useProjectRouteRuntime } from "../../features/spaces";
 import type { SharedSurfaceSelectedItem } from "../../features/shared-surfaces";
 import { useRouteReadyFocus } from "./routeReadyFocus";
+import { useProjectTimelineSources } from "./projectTimelineSources";
 import { useAppRuntime } from "../providers/AppRuntimeProvider";
 
 interface ProjectRouteViewProps {
@@ -41,6 +42,12 @@ export const ProjectRouteView = ({
     reportStatus,
     submitCapture
   } = useShellRuntime();
+  const timelineSources = useProjectTimelineSources(
+    spaceId,
+    requestedProjectId,
+    spacesSnapshot?.projects.find((project) => project.spaceId === spaceId && project.sourceProjectId === requestedProjectId)?.name ?? "Project",
+    routeState.activeSurface === "project-hub"
+  );
   const runtime = useProjectRouteRuntime({
     spacesSnapshot,
     activeSurface: routeState.activeSurface,
@@ -54,7 +61,8 @@ export const ProjectRouteView = ({
     selectedItem: selectedSharedItemForProjectRoute(routeState.activeSurface, routeState.activeItemId),
     setActiveSurface: routeState.setActiveSurface,
     submitCapture,
-    spaceId
+    spaceId,
+    timelineSources
   });
   useRouteReadyFocus(
     runtime.status === "ready",

@@ -61,6 +61,7 @@ const buildTimelineItems = (data: HomeDashboardDailyData): HomeDailyBriefTimelin
       endsAt: event.endsAt,
       allDay: event.at === null && event.endsAt === null,
       spaceId: event.spaceId,
+      spaceName: event.spaceName,
       sourceProjectId: event.sourceProjectId,
       occurrence: event.occurrence
     })),
@@ -73,6 +74,7 @@ const buildTimelineItems = (data: HomeDashboardDailyData): HomeDailyBriefTimelin
       at: task.dueAtIso,
       endsAt: null,
       spaceId: task.spaceId,
+      spaceName: task.spaceName,
       sourceProjectId: task.sourceProjectId,
       occurrence: task.occurrence
     })),
@@ -85,6 +87,7 @@ const buildTimelineItems = (data: HomeDashboardDailyData): HomeDailyBriefTimelin
       at: reminder.remindAtIso,
       endsAt: null,
       spaceId: reminder.spaceId,
+      spaceName: reminder.spaceName,
       sourceProjectId: reminder.sourceProjectId,
       occurrence: reminder.occurrence
     }))
@@ -100,6 +103,7 @@ const buildBacklogItems = (data: HomeDashboardDailyData): HomeDailyBriefBacklogI
       timeIso: task.dueAtIso,
       reason: "overdue" as const,
       spaceId: task.spaceId,
+      spaceName: task.spaceName,
       sourceProjectId: task.sourceProjectId,
       occurrence: task.occurrence
     })),
@@ -111,6 +115,7 @@ const buildBacklogItems = (data: HomeDashboardDailyData): HomeDailyBriefBacklogI
       timeIso: task.dueAtIso,
       reason: "untimed-today" as const,
       spaceId: task.spaceId,
+      spaceName: task.spaceName,
       sourceProjectId: task.sourceProjectId,
       occurrence: task.occurrence
     })),
@@ -122,6 +127,7 @@ const buildBacklogItems = (data: HomeDashboardDailyData): HomeDailyBriefBacklogI
       timeIso: reminder.remindAtIso,
       reason: "overdue" as const,
       spaceId: reminder.spaceId,
+      spaceName: reminder.spaceName,
       sourceProjectId: reminder.sourceProjectId,
       occurrence: reminder.occurrence,
       reminder: { recordId: reminder.recordId, spaceId: reminder.spaceId, occurrence: reminder.occurrence ?? null }

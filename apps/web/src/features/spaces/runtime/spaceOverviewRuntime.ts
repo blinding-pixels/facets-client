@@ -6,10 +6,11 @@ import type {
   SpaceInviteRoleDto,
   SpaceMembershipMutationResultDto,
 } from "@facets/contracts";
-import { buildSpaceRollupProjection, spaceRollupChangeInstants } from "../../../domains/space-rollup";
+import { buildSpaceRollupProjection } from "../../../domains/space-rollup";
 import { usePlatform } from "../../../platform/context";
 import { useWallClock, type WallClockChangeInstants } from "../../../platform/runtime";
 import {
+  useOperationalDay,
   useSpaceOperationalTodayItems,
   type SharedSurfaceCapturePreview,
   type SharedSurfaceSelectedItem,
@@ -263,30 +264,32 @@ export const useSpaceOverviewRuntime = ({
   const manualVerificationExpiresAt =
     manualVerification?.flow.expiresAtUnixMs ?? null;
   const overviewChangeInstants = useCallback<WallClockChangeInstants>(
-    (current) => [
-      ...spaceRollupChangeInstants(projectedSurfaces.events),
-      ...(manualVerificationExpiresAt === null
+    (current) =>
+      manualVerificationExpiresAt === null
         ? []
         : manualVerificationExpiryChangeInstants(
             manualVerificationExpiresAt,
             current,
-          )),
-    ],
-    [manualVerificationExpiresAt, projectedSurfaces.events],
+          ),
+    [manualVerificationExpiresAt],
   );
   const now = useWallClock(overviewChangeInstants);
+  const recordsRead = useOperationalDay({ kind: "records" }, spaceId);
+  const records = recordsRead.data?.spaceIds.has(spaceId) ? recordsRead.data.day : null;
+  const rollupReadState =
+    operationalReadState !== "ready" || records ? operationalReadState : recordsRead.isError ? "failed" : "loading";
   const rollup = useMemo(
     () =>
       buildSpaceRollupProjection({
-        now,
         projects,
         tasks: projectedSurfaces.tasks,
         events: projectedSurfaces.events,
+        records,
         reminders: projectedSurfaces.reminders,
         unreadReason:
-          operationalReadState === "ready" ? null : SPACE_OPERATIONAL_UNREAD_COPY[operationalReadState],
+          rollupReadState === "ready" ? null : SPACE_OPERATIONAL_UNREAD_COPY[rollupReadState],
       }),
-    [now, operationalReadState, projectedSurfaces, projects],
+    [projectedSurfaces, projects, records, rollupReadState],
   );
   const timelineItems = useMemo(
     () => buildSpaceOperationalTimelineItems(projectedSurfaces, today),

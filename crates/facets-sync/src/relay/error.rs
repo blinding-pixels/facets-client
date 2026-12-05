@@ -175,6 +175,7 @@ pub enum RelayErrorCode {
     ObjectUnavailable,
     ObjectNotDeleted,
     TemporarilyUnavailable,
+    UpdateRequired,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -305,6 +306,7 @@ impl RelayErrorResponse {
             RelayErrorCode::LinkExpired => 410,
             RelayErrorCode::NotFound | RelayErrorCode::ObjectUnavailable => 404,
             RelayErrorCode::TemporarilyUnavailable => 503,
+            RelayErrorCode::UpdateRequired => 426,
         }
     }
 }

@@ -34,6 +34,8 @@ pub trait CommandHost: facets_ipc::MembershipMutationHost + Clone {
 
     fn reschedule_notifications(&self);
 
+    fn ask_notification_permission(&self) {}
+
     fn record_runtime_operation_error(
         &self,
         event: facets_runtime::RuntimeOperationErrorDiagnostic,
@@ -341,6 +343,7 @@ pub const COMMANDS_ALLOWED_WHILE_LOCKED: &[&str] = &[
     "facets_vault_lock",
     "facets_vault_unlock",
     "facets_window_pending_saves_flushed",
+    "facets_window_set_menu_shortcuts",
     "register_for_pushes",
     "reminder_alert_action",
 ];

@@ -187,18 +187,28 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                     crate::RuntimeDiagnosticErrorClass::IDENTITY_ASSERTION_INVALID,
                 )
             })?;
-        let (account_binding_public_key_sha256_base64url, invite_inbox_public_key_sha256_base64url) =
-            self.with_host_local_root(|local_root| {
+        let (account_binding_public_key_sha256_base64url, invite_inbox_public_key) = self
+            .with_host_local_root(|local_root| {
                 (
                     facets_crypto::identity_assertion_account_binding_public_key_sha256_base64url(
                         &facets_crypto::account_binding_public_key_bytes(local_root),
                     ),
-                    facets_crypto::identity_assertion_invite_inbox_public_key_sha256_base64url(
-                        &facets_crypto::invite_inbox_public_key_bytes(local_root),
-                    ),
+                    facets_crypto::invite_inbox_public_key_bytes(local_root),
                 )
             })
             .map_err(RuntimeCommandReport::from)?;
+        let invite_inbox_public_key_sha256_base64url =
+            facets_crypto::identity_assertion_invite_inbox_public_key_sha256_base64url(
+                &invite_inbox_public_key
+                    .map_err(facets_crypto::IdentityAssertionVerificationError::from)
+                    .map_err(|error| {
+                        self.diagnostics.record_runtime_local_failure("native-account-ceremony", crate::RuntimeDiagnosticStage::COUNTERSIGNATURE, facets_runtime_foundation::runtime_foundation::identity_verification_contracts::runtime_identity_assertion_verification_error_class(&error), false);
+                        RuntimeCommandReport::unavailable(
+                            state,
+                            crate::RuntimeDiagnosticErrorClass::IDENTITY_ASSERTION_INVALID,
+                        )
+                    })?,
+            );
         Ok(crate::RuntimeLinkCountersignatureRequest {
             schema_version:
                 facets_sync::relay::transport::link::LINK_COUNTERSIGNATURE_REQUEST_SCHEMA_VERSION,

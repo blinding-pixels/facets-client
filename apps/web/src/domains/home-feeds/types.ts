@@ -9,16 +9,6 @@ export interface HomeOperationalFeedSource {
   reminders: ReminderRecord[];
 }
 
-export interface UserNotificationFeedRow {
-  id: string;
-  title: string;
-  summary: string;
-  createdAt: string;
-  timestampText: string;
-  read: boolean;
-  spaceId: string | null;
-}
-
 export interface HomeStreamRecordsOptions {
   operationalSource: HomeOperationalFeedSource;
   notifications: HomeReadModelNotificationDto[];

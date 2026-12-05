@@ -14,6 +14,7 @@ pub const FACETS_BACKEND_STATUS: &str = "facets_backend_status";
 pub const FACETS_ACCOUNT_QUERY_STATUS: &str = "facets_account_query_status";
 pub const FACETS_ACCOUNT_QUERY_SETTINGS: &str = "facets_account_query_settings";
 pub const FACETS_ACCOUNT_QUERY_DEVICES: &str = "facets_account_query_devices";
+pub const FACETS_ACCOUNT_QUERY_STORAGE: &str = "facets_account_query_storage";
 pub const FACETS_BACKUP_QUERY_CLOUD_STATUS: &str = "facets_backup_query_cloud_status";
 pub const FACETS_ACCOUNT_REMOVE_DEVICE: &str = "facets_account_remove_device";
 pub const FACETS_ACCOUNT_SET_SETTING: &str = "facets_account_set_setting";
@@ -77,6 +78,7 @@ pub fn command_registry() -> DispatchCommandRegistry {
         account_query_status_entry(),
         account_query_settings_entry(),
         account_query_devices_entry(),
+        account_query_storage_entry(),
         account_remove_device_entry(),
         account_set_setting_entry(),
         account_delete_entry(),
@@ -250,6 +252,7 @@ pub fn command_cli_grant_capabilities(command: &str) -> Vec<CliGrantCapability> 
         FACETS_SHELL_QUERY_PROFILE
         | FACETS_ACCOUNT_QUERY_SETTINGS
         | FACETS_ACCOUNT_QUERY_DEVICES
+        | FACETS_ACCOUNT_QUERY_STORAGE
         | FACETS_RESOLVE_CAPTURE
         | FACETS_HOME_READ_MODEL_QUERY
         | FACETS_SPACES_READ_MODEL_QUERY
@@ -352,6 +355,15 @@ pub(crate) fn account_query_devices_entry() -> CommandEntry {
     let mut entry = read_entry(
         FACETS_ACCOUNT_QUERY_DEVICES,
         Arc::new(AccountQueryDevicesHandler),
+    );
+    entry.requirements.space_grant = SpaceGrantRequirement::None;
+    entry
+}
+
+pub(crate) fn account_query_storage_entry() -> CommandEntry {
+    let mut entry = read_entry(
+        FACETS_ACCOUNT_QUERY_STORAGE,
+        Arc::new(AccountQueryStorageHandler),
     );
     entry.requirements.space_grant = SpaceGrantRequirement::None;
     entry
@@ -771,6 +783,7 @@ struct SpaceDetailQueryHandler;
 struct AccountQueryStatusHandler;
 struct AccountQuerySettingsHandler;
 struct AccountQueryDevicesHandler;
+struct AccountQueryStorageHandler;
 struct AccountRemoveDeviceHandler;
 struct AccountSetSettingHandler;
 struct AccountDeleteHandler;
@@ -1027,6 +1040,13 @@ impl_request_handler!(
     facets_ipc::ipc_query_account_devices,
     "account-devices-request-invalid",
     "account-devices-serialization-failed"
+);
+impl_request_handler!(
+    AccountQueryStorageHandler,
+    facets_ipc::QueryAccountStorageRequestDto,
+    facets_ipc::ipc_query_account_storage,
+    "account-storage-request-invalid",
+    "account-storage-serialization-failed"
 );
 impl_request_handler!(
     CaptureResolveHandler,

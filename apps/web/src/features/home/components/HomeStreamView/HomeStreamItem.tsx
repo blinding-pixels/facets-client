@@ -14,20 +14,22 @@ export const HomeStreamItem = ({ item, onOpenItem }: HomeStreamItemProps) => {
     item.kindLabel,
     item.sourceLabel,
     item.timestampLabel,
+    item.isDone ? "Done" : null,
     item.isUnseen ? "New" : null
   ].filter(Boolean).join(", ");
 
   const content = (
     <>
-      <span className="mt-3xs h-md w-md flex-none rounded-full border-2 border-border-muted" aria-hidden="true" />
+      <span className={`mt-3xs h-md w-md flex-none rounded-full border-2 ${item.isDone ? "border-primary bg-primary" : "border-border-muted"}`} aria-hidden="true" />
       <span className="grid min-w-0 gap-2xs">
         <span className="flex flex-wrap gap-xs text-label-sm text-text-secondary">
           <span>{item.kindLabel}</span>
-          <span>{item.sourceLabel}</span>
+          {item.sourceLabel ? <span>{item.sourceLabel}</span> : null}
           <span>{item.timestampLabel}</span>
+          {item.isDone ? <strong>Done</strong> : null}
           {item.isUnseen ? <strong>New</strong> : null}
         </span>
-        <strong>{item.title}</strong>
+        <strong className={item.isDone ? "text-text-secondary" : undefined}>{item.title}</strong>
         {item.body ? <span className="flex flex-wrap gap-xs text-label-sm text-text-secondary">{item.body}</span> : null}
       </span>
     </>

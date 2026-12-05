@@ -1,7 +1,7 @@
 use std::{
     future::Future,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc,
     },
     time::Duration,
@@ -9,7 +9,9 @@ use std::{
 
 use tokio::sync::Notify;
 
-use self::timing::{host_tick_timeout_for_scope_count, next_host_wake, HostWake};
+use self::timing::{
+    host_tick_timeout_for_scope_count, next_host_wake, HostWake, HOST_TICK_OVERHEAD_TIMEOUT,
+};
 use crate::{
     FacetsRuntime, RuntimeLiveSyncDrain, SyncDemand, SyncTickRequest, SCOPED_SYNC_TIMEOUT,
 };
@@ -119,6 +121,8 @@ struct SyncServiceHostInner {
     exit_cleanup_completed: AtomicBool,
     push_wakes: Arc<crate::bootstrap::push_wakes::PushWakeFlush>,
     drains_held_over_device_limit: AtomicBool,
+    read_change_at: AtomicU64,
+    read_change_armed: Notify,
 }
 
 struct SyncServiceRun {
@@ -202,14 +206,22 @@ fn due_work_request() -> SyncTickRequest {
 enum HostTimer {
     RowDue,
     Reconnect,
+    StoreRetry,
+    ReadChange,
 }
 
-const HOST_TIMERS: [HostTimer; 2] = [HostTimer::RowDue, HostTimer::Reconnect];
+const HOST_TIMERS: [HostTimer; 4] = [
+    HostTimer::RowDue,
+    HostTimer::Reconnect,
+    HostTimer::StoreRetry,
+    HostTimer::ReadChange,
+];
 
 #[derive(Default)]
 struct HostTimers {
-    armed: [Option<u64>; 2],
-    last_fired: [Option<u64>; 2],
+    armed: [Option<u64>; 4],
+    last_fired: [Option<u64>; 4],
+    read_change_due: bool,
 }
 
 impl HostTimers {
@@ -239,8 +251,9 @@ impl HostTimers {
         earliest_host_wake_unix_ms(self.armed)
     }
 
-    fn take_fired_host_timers(&mut self, deadline_unix_ms: u64) -> SyncTickRequest {
+    fn take_fired_host_timers(&mut self, deadline_unix_ms: u64) -> (SyncTickRequest, bool) {
         let mut request = SyncTickRequest::default();
+        let mut sync_fired = false;
         for timer in HOST_TIMERS {
             let Some(at_unix_ms) = self
                 .host_timer_at(timer)
@@ -250,6 +263,7 @@ impl HostTimers {
             };
             self.armed[timer as usize] = None;
             self.last_fired[timer as usize] = Some(at_unix_ms);
+            sync_fired |= !matches!(timer, HostTimer::ReadChange);
             match timer {
                 HostTimer::RowDue => {
                     request.coordinator_due = true;
@@ -257,10 +271,11 @@ impl HostTimers {
                     request.file_deletes_due = true;
                     request.join_bundle_sends_due = true;
                 }
-                HostTimer::Reconnect => request.coordinator_due = true,
+                HostTimer::Reconnect | HostTimer::StoreRetry => request.coordinator_due = true,
+                HostTimer::ReadChange => self.read_change_due = true,
             }
         }
-        request
+        (request, sync_fired)
     }
 }
 
@@ -304,6 +319,8 @@ impl Default for SyncServiceHost {
                 exit_cleanup_completed: AtomicBool::new(false),
                 push_wakes: Arc::default(),
                 drains_held_over_device_limit: AtomicBool::new(false),
+                read_change_at: AtomicU64::new(u64::MAX),
+                read_change_armed: Notify::new(),
             }),
         }
     }
@@ -417,6 +434,17 @@ impl SyncServiceHost {
 
     pub fn request_sync(&self) {
         self.inner.demand.request();
+    }
+
+    pub fn note_read_change_at(&self, at_unix_ms: u64) {
+        if at_unix_ms
+            < self
+                .inner
+                .read_change_at
+                .fetch_min(at_unix_ms, Ordering::AcqRel)
+        {
+            self.inner.read_change_armed.notify_one();
+        }
     }
 
     pub async fn sync_one_round_within(
@@ -543,6 +571,8 @@ impl SyncServiceHost {
             .cloud_session_change_generation();
         let mut timers = HostTimers::default();
         let mut reconnect_attempts = 0_u64;
+        let mut store_io_failures_seen = facets_store::local_store_io_failure_count();
+        let mut store_retry_attempts = 0_u64;
 
         loop {
             let observed_unix_ms = sync_service_host_now_unix_ms(&hooks);
@@ -556,6 +586,10 @@ impl SyncServiceHost {
                 let stopped = run.stop.wait();
                 tokio::pin!(demand, cloud_session, stopped);
 
+                let read_change_at = self.inner.read_change_at.swap(u64::MAX, Ordering::AcqRel);
+                if read_change_at != u64::MAX {
+                    timers.set_host_timer_earliest(HostTimer::ReadChange, Some(read_change_at));
+                }
                 let next_wake_unix_ms = timers.next_host_timer_unix_ms();
                 match next_host_wake(
                     next_wake_unix_ms,
@@ -576,8 +610,33 @@ impl SyncServiceHost {
                                 .reopen_refused_account_recovery_relay_work();
                             request.full_sweep = true;
                         },
+                        () = self.inner.read_change_armed.notified() => continue,
                         () = hooks.wait_until_unix_ms(next_wake_unix_ms) => {
-                            request = timers.take_fired_host_timers(next_wake_unix_ms);
+                            let sync_fired;
+                            (request, sync_fired) = timers.take_fired_host_timers(next_wake_unix_ms);
+                            if std::mem::take(&mut timers.read_change_due) {
+                                let read_change_hooks = hooks.clone();
+                                let presented = run_bounded_task(
+                                    async move {
+                                        let mut changes = SyncRoundChanges::none();
+                                        changes.invalidate(SyncRoundChangedArea::Spaces);
+                                        present_sync_round_logged(&read_change_hooks, changes).await;
+                                    },
+                                    &run.stop,
+                                    HOST_TICK_OVERHEAD_TIMEOUT,
+                                )
+                                .await;
+                                presented.record_runtime_local_cause(
+                                    &hooks.runtime().diagnostics,
+                                    crate::RuntimeDiagnosticErrorClass::SECURITY_SYNC_HOST_READ_CHANGE_PRESENTATION,
+                                );
+                                if matches!(presented, BoundedTaskResult::Stopped) {
+                                    break;
+                                }
+                                if !sync_fired {
+                                    continue;
+                                }
+                            }
                         },
                     },
                     HostWake::ClockRecovery(retry_at) => tokio::select! {
@@ -799,6 +858,19 @@ impl SyncServiceHost {
             } else {
                 timers.set_host_timer(HostTimer::RowDue, row_due_unix_ms);
             }
+            let store_io_failures = facets_store::local_store_io_failure_count();
+            if store_io_failures != store_io_failures_seen {
+                store_io_failures_seen = store_io_failures;
+                store_retry_attempts = store_retry_attempts.saturating_add(1);
+                timers.set_host_timer(
+                    HostTimer::StoreRetry,
+                    sync_service_host_now_unix_ms(&hooks).and_then(|now_unix_ms| {
+                        facets_sync::delivery_next_retry_unix_ms(now_unix_ms, store_retry_attempts)
+                    }),
+                );
+            } else if run_product_sync_work {
+                store_retry_attempts = 0;
+            }
             if !pass_failed && runtime.configured_live_sync_session_connected() {
                 reconnect_attempts = 0;
                 timers.set_host_timer(HostTimer::Reconnect, None);
@@ -994,6 +1066,13 @@ async fn run_sync_tick<H: SyncServiceHostHooks>(
             request.scopes.extend(drain.newly_subscribed);
         }
         Err(error) => {
+            if let crate::RuntimeLiveSyncError::Transport(refusal) = &error {
+                if refusal.relay_error().is_some_and(|refusal| {
+                    refusal.code == facets_sync::RelayErrorCode::TemporarilyUnavailable
+                }) {
+                    runtime.request_every_lane_pull(pass_started_unix_ms);
+                }
+            }
             hooks.record_runtime_live_sync_error(
                 if live_session_was_connected {
                     crate::RuntimeDiagnosticStage::LIVE_WAKE_DRAIN
@@ -1279,6 +1358,10 @@ async fn finish_sync_tick_presentation<H: SyncServiceHostHooks>(
             crate::RuntimeDiagnosticErrorClass::SYNC_UNSENT_WORK_REDUCTION_TASK_FAILED,
         );
     }
+    present_sync_round_logged(hooks, refresh).await;
+}
+
+async fn present_sync_round_logged<H: SyncServiceHostHooks>(hooks: &H, refresh: SyncRoundChanges) {
     if let Err(reason) = hooks.present_sync_round(refresh).await {
         hooks.log_sync_service_failure(match reason {
             "desktop-runtime-refresh-unavailable" => {

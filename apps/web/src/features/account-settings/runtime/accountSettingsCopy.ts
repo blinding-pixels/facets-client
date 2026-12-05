@@ -35,6 +35,10 @@ export const accountSettingsSectionCopy: Record<AccountSettingsSectionDto, Setti
     label: "Holidays",
     description: "Used when you capture something like “the next working day”.",
   },
+  sounds: {
+    label: "Sounds",
+    description: null,
+  },
   account: {
     label: "Account",
     description: "Your Facets account and the backups kept with it.",
@@ -85,10 +89,14 @@ export const accountSettingCopy: Record<AccountSettingKeyDto, SettingCopy> = {
     label: "Holiday calendar",
     description: "Holidays from this calendar count as days off.",
   },
+  sounds: {
+    label: "Sounds",
+    description: "Facets’ own quiet sounds when it unlocks, locks, saves a capture or can’t do what you asked, and for its notifications. Off uses the system sound for notifications.",
+  },
   "delete-account": {
     label: "Delete account",
     description:
-      "Deletes your Facets account and backups, and signs out all your devices. What’s on this Mac stays readable here.",
+      "Deletes your Facets account and backups, and signs out all your devices. What’s on this Mac stays readable here until you start over.",
   },
 };
 
@@ -100,6 +108,16 @@ export const deviceRetiredNoticeCopy: Partial<Record<DeviceRetirementReasonDto, 
   "signed-out-of-account":
     "This device was removed from your account. What’s on it stays readable here, but it no longer syncs.",
 };
+
+export const startOverCopy = {
+  action: "Start over on this Mac",
+  title: "Start over on this Mac?",
+  body: "Facets moves what’s on this Mac aside and opens the welcome screen. There you can create a new account, link to a phone or Mac you already use, or use a recovery phrase. Facets can’t open the moved data again. Nothing changes for anyone else.",
+  confirm: "Start over",
+  cancel: "Cancel",
+  starting: "Starting over…",
+  failed: "Facets couldn't start over. Try again.",
+} as const;
 
 export const accountDeletionStatusCopy: Record<AccountDeletionStatusDto, string | null> = {
   "not-linked": "This Mac isn’t linked to an account.",
@@ -130,7 +148,7 @@ export const accountDeletionDialogCopy = {
   lines: [
     "Your account and backups are removed from Facets’ servers.",
     "All your devices are signed out. Changes that haven’t synced yet won’t sync.",
-    "Everything on this Mac stays, read-only.",
+    "Everything on this Mac stays, read-only, until you start over.",
     "This can’t be undone.",
   ],
   touchId: "Delete with Touch ID",

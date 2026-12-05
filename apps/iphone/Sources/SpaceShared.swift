@@ -4,6 +4,19 @@ struct SpaceScope: Hashable {
     var spaceId: String
     var projectId: String?
     var name: String
+
+    static let everySpace = SpaceScope(spaceId: "", name: "your Spaces")
+    var isEverySpace: Bool { spaceId.isEmpty }
+}
+
+struct UnreadSpacesLine: View {
+    let count: Int
+
+    var body: some View {
+        if count > 0 {
+            Text(count == 1 ? "1 Space couldn't be read yet." : "\(count) Spaces couldn't be read yet.").foregroundStyle(Tokens.Tint.secondary)
+        }
+    }
 }
 
 func roleWord(_ role: SpaceMembershipRoleDto) -> String {

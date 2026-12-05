@@ -14,6 +14,7 @@ struct TodayItem: Identifiable, Equatable {
     let at: String?
     let endsAt: String?
     let overdue: Bool
+    let backlog: Bool
 
     init(_ item: SpaceOperationalDayItemDto, spaceName: String) {
         id = item.id
@@ -27,9 +28,10 @@ struct TodayItem: Identifiable, Equatable {
         at = item.at
         endsAt = item.endsAt
         overdue = item.overdue
+        backlog = item.backlog
     }
 
     func timeLabel(_ times: Times) -> String {
-        overdue ? "Overdue" : times.span(at, endsAt) ?? "All day"
+        overdue ? "Overdue" : backlog ? "Anytime today" : times.span(at, endsAt) ?? "All day"
     }
 }

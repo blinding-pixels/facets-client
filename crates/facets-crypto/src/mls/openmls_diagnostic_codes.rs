@@ -530,14 +530,18 @@ pub enum OpenMlsMemoryStorageFailure {
     SerializationError,
 }
 
-impl From<openmls_rust_crypto::MemoryStorageError> for OpenMlsMemoryStorageFailure {
-    fn from(error: openmls_rust_crypto::MemoryStorageError) -> Self {
+impl From<openmls_memory_storage::MemoryStorageError> for OpenMlsMemoryStorageFailure {
+    fn from(error: openmls_memory_storage::MemoryStorageError) -> Self {
         match error {
-            openmls_rust_crypto::MemoryStorageError::UnsupportedValueTypeBytes => {
+            openmls_memory_storage::MemoryStorageError::UnsupportedValueTypeBytes => {
                 Self::UnsupportedValueTypeBytes
             }
-            openmls_rust_crypto::MemoryStorageError::UnsupportedMethod => Self::UnsupportedMethod,
-            openmls_rust_crypto::MemoryStorageError::SerializationError => Self::SerializationError,
+            openmls_memory_storage::MemoryStorageError::UnsupportedMethod => {
+                Self::UnsupportedMethod
+            }
+            openmls_memory_storage::MemoryStorageError::SerializationError => {
+                Self::SerializationError
+            }
         }
     }
 }
@@ -732,6 +736,7 @@ failure_sites!(OpenMlsCryptoFailureSite, OpenMlsCryptoFailure, {
     CryptoWelcomeGroupCreateKeyScheduleCryptoError => "mls-crypto-welcome-group-create-key-schedule-crypto-error" => OpenmlsLibrary,
     CryptoReceivedCommitProcessValidationErrorUnableToDecryptSecretTreeErrorCryptoError => "mls-crypto-received-commit-process-validation-error-unable-to-decrypt-secret-tree-error-crypto-error" => OpenmlsLibrary,
     CryptoCredentialSignerGenerate => "mls-crypto-credential-signer-generate" => OpenmlsLibrary,
+    CryptoProviderSeed => "mls-crypto-provider-seed" => OpenmlsLibrary,
     CryptoDeviceSigningGenerate => "mls-crypto-device-signing-generate" => OpenmlsLibrary,
     CryptoDeviceSigningSign => "mls-crypto-device-signing-sign" => OpenmlsLibrary,
     CryptoDeviceSigningVerify => "mls-crypto-device-signing-verify" => AuthenticatedCredentialInvalid,

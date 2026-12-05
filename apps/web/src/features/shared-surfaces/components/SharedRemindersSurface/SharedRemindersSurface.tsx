@@ -9,6 +9,7 @@ import { RepeatDeleteDialog } from "../RepeatDeleteDialog/RepeatDeleteDialog";
 import { SharedReminderRow } from "./SharedReminderRow";
 import { SharedRemindersEmptyState } from "./SharedRemindersEmptyState";
 import { BusyButton } from "../../../../ui/BusyButton";
+import { PutItInField } from "../PutItInField/PutItInField";
 
 interface SharedRemindersSurfaceProps {
   readOnly?: boolean;
@@ -144,27 +145,14 @@ export const SharedRemindersSurface = ({ readOnly = false, state }: SharedRemind
               onChange={(event) => setRemindAt(event.target.value)}
             />
           </label>
-          <label className="grid gap-2xs text-label-sm font-semibold text-text">
-            Scope
-            <select
-              className="rounded-control border border-border-muted bg-surface px-sm py-xs text-body-sm text-text"
-              value={targetId}
-              onChange={(event) => preview.pickTarget(event.target.value)}
-            >
-              {targets.map((target) => (
-                <option key={target.id} value={target.id}>
-                  {target.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <PutItInField targets={targets} value={targetId} onChange={preview.pickTarget} />
           <label className="grid gap-2xs text-label-sm font-semibold text-text col-span-2">
             Location
             <input
               className="rounded-control border border-border-muted bg-surface px-sm py-xs text-body-sm text-text"
               value={location}
               onChange={(event) => setLocation(event.target.value)}
-              placeholder="Facets desktop"
+              placeholder="Pharmacy"
             />
           </label>
         </div>

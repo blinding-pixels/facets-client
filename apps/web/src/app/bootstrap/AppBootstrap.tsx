@@ -16,6 +16,7 @@ import { ShellProvider } from "../providers/ShellProvider";
 import { SpaceDocumentInstallAnnouncer } from "../providers/SpaceDocumentInstallAnnouncer";
 import { AppSpaceOperationalSurfaces } from "../providers/AppSpaceOperationalSurfaces";
 import { LegalNoticeProvider } from "../legal/LegalNoticeProvider";
+import { BlossomLayer } from "../shell/blossom/BlossomCover";
 import { FacetsQueryProvider } from "../providers/query";
 
 interface AppBootstrapProps {
@@ -30,28 +31,30 @@ export const AppBootstrap = ({ platform, queryClient }: AppBootstrapProps) => (
         <ObservabilityProvider>
           <RootErrorBoundary>
             <RuntimeStatusProvider>
-              <CaptureDraftProvider>
-                <RuntimeGatedAccountStatusProvider>
-                  <LiveAnnouncerProvider>
-                    <ErrorSlipProvider>
-                      <AppRouterRuntimeGate feedbackDialogs={<FeedbackDialogs />}>
-                        <AppRouterProvider>
-                          <AppRuntimeProvider>
-                            <AppSpaceOperationalSurfaces>
-                              <ShellProvider>
-                                <RouteFocusProvider>
-                                  <AppRouter />
-                                  <SpaceDocumentInstallAnnouncer />
-                                </RouteFocusProvider>
-                              </ShellProvider>
-                            </AppSpaceOperationalSurfaces>
-                          </AppRuntimeProvider>
-                        </AppRouterProvider>
-                      </AppRouterRuntimeGate>
-                    </ErrorSlipProvider>
-                  </LiveAnnouncerProvider>
-                </RuntimeGatedAccountStatusProvider>
-              </CaptureDraftProvider>
+              <BlossomLayer>
+                <CaptureDraftProvider>
+                  <RuntimeGatedAccountStatusProvider>
+                    <LiveAnnouncerProvider>
+                      <ErrorSlipProvider>
+                        <AppRouterRuntimeGate feedbackDialogs={<FeedbackDialogs />}>
+                          <AppRouterProvider>
+                            <AppRuntimeProvider>
+                              <AppSpaceOperationalSurfaces>
+                                <ShellProvider>
+                                  <RouteFocusProvider>
+                                    <AppRouter />
+                                    <SpaceDocumentInstallAnnouncer />
+                                  </RouteFocusProvider>
+                                </ShellProvider>
+                              </AppSpaceOperationalSurfaces>
+                            </AppRuntimeProvider>
+                          </AppRouterProvider>
+                        </AppRouterRuntimeGate>
+                      </ErrorSlipProvider>
+                    </LiveAnnouncerProvider>
+                  </RuntimeGatedAccountStatusProvider>
+                </CaptureDraftProvider>
+              </BlossomLayer>
             </RuntimeStatusProvider>
           </RootErrorBoundary>
         </ObservabilityProvider>

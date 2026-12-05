@@ -81,6 +81,7 @@ const SECTION_ORDER: readonly AccountSettingsSectionDto[] = [
   "times-of-day",
   "meal-times",
   "holidays",
+  "sounds",
   "account",
 ];
 
@@ -96,11 +97,15 @@ const AccountSettingsSections = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ setting: AccountSettingKeyDto; attempt: number } | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [pending, setPending] = useState<{ change: AccountSettingChange; over: AccountSettingsDto } | null>(null);
+  const shown = pending?.over === snapshot ? pending.change : null;
 
   const change = (next: AccountSettingChange) => {
+    setPending({ change: next, over: snapshot });
     setFailure(null);
     setStatusMessage(null);
     const failed = (response?: SetAccountSettingResponseDto) => {
+      setPending(null);
       setFailure((current) => ({ setting: next.setting, attempt: (current?.attempt ?? 0) + 1 }));
       setStatusMessage(report(accountSettingFailure(response)));
     };
@@ -120,13 +125,10 @@ const AccountSettingsSections = ({
     });
   };
 
-  const pendingValue = (setting: AccountSettingDto): AccountSettingDto => {
-    const pending = mutation.isPending ? mutation.variables : undefined;
-    if (!pending || pending.setting !== setting.setting) {
-      return setting;
-    }
-    return { ...setting, value: pending.value ?? setting.defaultValue, isDefault: pending.value === null };
-  };
+  const pendingValue = (setting: AccountSettingDto): AccountSettingDto =>
+    shown?.setting === setting.setting
+      ? { ...setting, value: shown.value ?? setting.defaultValue, isDefault: shown.value === null }
+      : setting;
 
   return (
     <div className="grid max-h-[calc(100vh-var(--space-2xl)-var(--space-2xl)-var(--space-xl))] gap-lg overflow-y-auto pr-2xs">

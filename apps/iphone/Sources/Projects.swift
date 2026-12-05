@@ -15,7 +15,11 @@ struct ProjectsSection: View {
                 NavigationLink {
                     ProjectScreen(session: session, spaceId: space.spaceId, projectId: project.sourceProjectId)
                 } label: {
-                    LabeledContent(project.name, value: project.isPinned ? "Pinned" : "")
+                    HStack {
+                        Text(project.name)
+                        Spacer()
+                        if project.isPinned { Text("Pinned").foregroundStyle(Tokens.Tint.secondary) }
+                    }
                 }
                 .accessibilityActions {
                     if canPublish {
@@ -33,7 +37,7 @@ struct ProjectsSection: View {
             if canPublish {
                 Button("New Project") { naming = true }
                     .accessibilityLabel("New Project in \(space.name)")
-                    .sheet(isPresented: $naming) { NewProjectForm(session: session, spaceId: space.spaceId).platformPrompts(session) }
+                    .sheet(isPresented: $naming) { NewProjectForm(session: session, spaceId: space.spaceId, first: projects.isEmpty).platformPrompts(session) }
             }
             StatusLine(words: status)
         }
@@ -60,14 +64,15 @@ struct NewProjectForm: View {
     let spaceId: String
     @Environment(\.dismiss) private var dismiss
     @Binding private var name: String
-    @State private var pinned = false
-    @State private var status: String? = "Enter a Project name before creating it."
+    @State private var pinned: Bool
+    @State private var status: String?
     @State private var creating = false
     @FocusState private var focused: Bool
 
-    init(session: PhoneSession, spaceId: String) {
+    init(session: PhoneSession, spaceId: String, first: Bool) {
         self.session = session
         self.spaceId = spaceId
+        _pinned = State(initialValue: first)
         _name = session.typed("new-project/\(spaceId)")
     }
 
@@ -79,8 +84,9 @@ struct NewProjectForm: View {
                     .disabled(creating)
                     .onSubmit { Task { await create() } }
                 Toggle("Pin this Project", isOn: $pinned)
-                StatusLine(words: status)
+                StatusLine(words: status ?? (name.trimmingCharacters(in: .whitespaces).isEmpty ? "Enter a Project name before creating it." : nil))
             }
+            .onChange(of: name) { status = nil }
             .navigationTitle("New Project")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
@@ -90,7 +96,7 @@ struct NewProjectForm: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(creating) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(creating ? "Creating…" : "Create Project") { Task { await create() } }.disabled(creating)
+                    Button(creating ? "Creating…" : "Create") { Task { await create() } }.accessibilityLabel(creating ? "Creating…" : "Create Project").disabled(creating)
                 }
             }
         }
@@ -231,16 +237,17 @@ struct ScratchPad: View {
                         .disabled(saving)
                         .accessibilityLabel("\(project.name) Scratch Pad capture")
                 } footer: {
-                    Text("Notes for this Project.")
+                    Text("Notes for \(project.name).")
                 }
                 StatusLine(words: status)
             }
-            .navigationTitle("\(project.name) Scratch Pad")
+            .navigationTitle("Scratch Pad")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(saving ? "Saving" : "Save to Scratch Pad") { Task { await save() } }
+                    Button(saving ? "Saving" : "Save") { Task { await save() } }
+                        .accessibilityLabel(saving ? "Saving" : "Save to Scratch Pad")
                         .disabled(saving || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

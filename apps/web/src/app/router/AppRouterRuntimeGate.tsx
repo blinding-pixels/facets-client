@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AccountDeviceRefusalDto } from "@facets/contracts";
-import { OnboardingScreen } from "../../features/onboarding";
+import { FirstSpaceStep, OnboardingScreen } from "../../features/onboarding";
+import { useCreateSpace } from "../../features/spaces";
 import { unreasonedFailure } from "../../platform/failures";
 import { useFailureReport } from "../../ui/error-slip/useFailureReport";
 import { AppStatusToast } from "../bootstrap/AppStatusToast";
@@ -9,6 +10,7 @@ import { useAccountStatus } from "../providers/AccountStatusProvider";
 import { formatAccountUnavailableReason } from "../providers/accountUnavailableReason";
 import { useRuntimeStatus } from "../providers/RuntimeStatusProvider";
 import { focusRouteTarget, routeFocusTarget } from "./routeReadyFocus";
+import { BlossomStage, type BlossomTarget } from "../shell/blossom/BlossomCover";
 import { DeferredRouteState } from "../shell/states/DeferredRouteState";
 import { GrantRevokedShellState } from "../shell/states/GrantRevokedShellState";
 import { KeptVaultShellState } from "../shell/states/KeptVaultShellState";
@@ -34,9 +36,11 @@ interface VaultActionFeedback {
 const PreAuthRouteFrame = ({
   children,
   focusKey,
+  onDesk,
 }: {
   children: ReactNode;
   focusKey: string;
+  onDesk: boolean;
 }) => {
   const frameRef = useRef<HTMLDivElement | null>(null);
 
@@ -57,13 +61,13 @@ const PreAuthRouteFrame = ({
   }, [focusKey]);
 
   return (
-    <div ref={frameRef} className="min-h-screen bg-bg text-text font-sans">
+    <div ref={frameRef} className={`min-h-screen text-text font-sans ${onDesk ? "relative z-[46]" : "bg-bg"}`}>
       <main
         id="main-content"
         aria-label="Account setup"
-        className="mx-auto flex min-h-screen w-full max-w-[var(--account-setup-max-w)] items-start justify-center p-lg"
+        className={`mx-auto flex min-h-screen w-full max-w-[var(--account-setup-max-w)] items-start justify-center p-lg ${onDesk ? "pt-[calc(43vh+21vmin+var(--space-md))]" : ""}`}
       >
-        <div className="grid w-full gap-md">{children}</div>
+        <div className={`grid w-full gap-md ${onDesk ? "justify-items-center" : ""}`}>{children}</div>
       </main>
     </div>
   );
@@ -134,6 +138,10 @@ export const AppRouterRuntimeGate = ({ children, feedbackDialogs }: {
   </>;
 };
 
+const FirstSpaceRoute = ({ onFinish }: { onFinish: () => Promise<unknown> }) => (
+  <FirstSpaceStep onCreateSpace={useCreateSpace()} onFinish={onFinish} />
+);
+
 const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
   const {
     accountStatus,
@@ -142,6 +150,7 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
     beginBootstrap,
     completeOnboardingProfile,
     createUnlockKey,
+    finishFirstRunStep,
     refreshStatus: accountRefreshStatus,
     revealRecoveryPhrase,
     startSyncLinkFlow,
@@ -256,6 +265,14 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const firstRunStep = accountStatus?.firstRunStep ?? null;
+  const askNotificationPermission = () => finishFirstRunStep("notifications").catch(() => undefined);
+  useEffect(() => {
+    if (firstRunStep === "notifications") {
+      void askNotificationPermission();
+    }
+  }, [firstRunStep]);
+
   const onboardingScreen = (
     <OnboardingScreen
       errorMessage={accountErrorMessage}
@@ -291,10 +308,8 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
     });
     try {
       const command = await unlock();
-      if (command.status === "applied") {
-        setVaultActionFeedback({ message: "Facets unlocked.", operation: "unlock" });
-      } else {
-        setVaultActionFeedback(null);
+      setVaultActionFeedback(null);
+      if (command.status !== "applied") {
         reportVaultFailure(
           unlockStatusMessageFromError(command.unavailableReason ?? command.status),
           unlockLockedRuntime,
@@ -309,9 +324,10 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const renderPreAuthState = (content: ReactNode, focusKey: string) => (
+  const renderPreAuthState = (content: ReactNode, focusKey: string, blossom: BlossomTarget = null) => (
     <>
-      <PreAuthRouteFrame focusKey={focusKey}>{content}</PreAuthRouteFrame>
+      <BlossomStage target={blossom} />
+      <PreAuthRouteFrame focusKey={focusKey} onDesk={blossom === "closed"}>{content}</PreAuthRouteFrame>
       <AppStatusToast />
     </>
   );
@@ -436,6 +452,7 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
         }}
       />,
       "locked",
+      "closed",
     );
   }
 
@@ -456,6 +473,7 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
         heading="Opening your account"
       />,
       "unlocked:account-loading",
+      "open",
     );
   }
 
@@ -478,8 +496,25 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
     );
   }
 
+  if (firstRunStep === "first-space") {
+    return renderPreAuthState(
+      <FirstSpaceRoute onFinish={() => finishFirstRunStep("first-space")} />,
+      "first-run:first-space",
+    );
+  }
+
+  if (firstRunStep === "notifications") {
+    return renderPreAuthState(
+      accountErrorMessage ? (
+        <UnavailableShellState description={accountErrorMessage} onRetry={() => void askNotificationPermission()} />
+      ) : null,
+      "first-run:notifications",
+    );
+  }
+
   return (
     <>
+      <BlossomStage target="open" />
       <Fragment key={runtimeStatus.authorityGeneration}>{children}</Fragment>
       <AppStatusToast />
     </>

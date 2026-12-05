@@ -443,9 +443,10 @@ mod tests {
                 "envelopeId": "envelope-a",
                 "recipientClaimHandle": "claim-a",
                 "deliveryState": "awaiting-recipient-key",
+                "inviterDisplayName": "a name an older build still sends",
                 "packageBytesBase64": "cGFja2FnZQ=="
             }))
-            .expect("missing Option fields remain accepted");
+            .expect("missing Option fields and an older build's dropped name remain accepted");
         assert_eq!(with_missing_optionals.recipient_facets_account_id, None);
         assert_eq!(with_missing_optionals.recipient_authority_generation, None);
         assert_eq!(with_missing_optionals.recipient_assertion_sha256, None);

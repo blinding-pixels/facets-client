@@ -68,6 +68,7 @@ export interface FacetsRuntimeAdapter {
   recoverBootstrap: () => Promise<BackendCommandDto>;
   linkThisDevice?: () => Promise<AccountDeviceMutationResultDto>;
   setAside: () => Promise<BackendCommandDto>;
+  startOver: () => Promise<BackendCommandDto>;
   moveHere: () => Promise<BackendCommandDto>;
   lock: () => Promise<BackendCommandDto>;
 }

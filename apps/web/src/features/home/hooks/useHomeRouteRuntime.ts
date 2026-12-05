@@ -92,7 +92,7 @@ export const useHomeRouteRuntime = ({
     ]
   );
   const todayDayRead = useOperationalTodayDay();
-  const todayDay = todayDayRead.data?.today ?? null;
+  const todayDay = todayDayRead.data?.day ?? null;
   const homeChangeInstants = useCallback<WallClockChangeInstants>(
     (now) => [...homeDailyBriefChangeInstants(todayDay), ...dailyBriefGreetingChangeInstants(now)],
     [todayDay]
@@ -242,6 +242,7 @@ export const useHomeRouteRuntime = ({
   const sharedSurfaceRuntime = useSharedSurfaceRuntime(sharedSurfaceContext, calendarShown);
 
   return {
+    captureSpaceId: todayDay?.captureSpaceId ?? null,
     homeRouteData,
     homeRuntime,
     reloadHomeRuntime: loadHomeRuntime,
@@ -281,31 +282,12 @@ const buildHomeSurfaceLabels = (
 
 const buildHomeMutationTargets = (
   snapshot: QuerySpacesReadModelResponseDto | null
-): SharedSurfaceTargetOption[] => {
-  if (!snapshot) {
-    return [];
-  }
-
-  const spaceNameById = new Map(snapshot.spaces.map((space) => [space.spaceId, space.name]));
-  const targets: SharedSurfaceTargetOption[] = snapshot.spaces.map((space) => ({
-    id: `${space.spaceId}:space`,
-    label: space.name,
-    spaceId: space.spaceId,
-    sourceProjectId: null
-  }));
-
-  for (const project of snapshot.projects) {
-    if (!project.isAccessible) {
-      continue;
-    }
-    const spaceName = spaceNameById.get(project.spaceId) ?? "Space";
-    targets.push({
-      id: `${project.spaceId}:${project.sourceProjectId}`,
-      label: `${spaceName} / ${project.name}`,
-      spaceId: project.spaceId,
-      sourceProjectId: project.sourceProjectId
-    });
-  }
-
-  return targets;
-};
+): SharedSurfaceTargetOption[] =>
+  (snapshot?.spaces ?? [])
+    .filter((space) => space.canPublish)
+    .map((space) => ({
+      id: `${space.spaceId}:space`,
+      label: space.name,
+      spaceId: space.spaceId,
+      sourceProjectId: null
+    }));

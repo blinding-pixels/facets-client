@@ -2,20 +2,26 @@ import Foundation
 
 extension PhoneSession {
     func readOperationalRecords(in spaceId: String) async -> OperationalRecords {
-        let unreadable = "Facets couldn't read this Space's tasks, events, and reminders."
+        let every = spaceId.isEmpty
+        let unreadable = every ? "Facets couldn't read the tasks, events, and reminders in your Spaces."
+            : "Facets couldn't read this Space's tasks, events, and reminders."
+        let spaceIds = every ? today.spaces.filter { $0.membershipStatus != .joining }.map(\.spaceId) : [spaceId]
         guard let loaded = await read(or: unreadable, {
             try await self.host.facetsSpaceOperationalDayLoad(request: .init(
-                spaceIds: [spaceId], deviceTimeZone: TimeZone.current.identifier, range: .records))
+                spaceIds: spaceIds, deviceTimeZone: TimeZone.current.identifier, range: .records))
         }).value else { return OperationalRecords(unreadable: unreadable) }
-        guard loaded.unreadableSpaces == 0 else {
+        guard every || loaded.unreadableSpaces == 0 else {
             return OperationalRecords(unreadable: "This Space's tasks, events, and reminders can't be read right now.")
         }
-        let projects = Dictionary(detail(spaceId).projects.map { ($0.sourceProjectId, $0.name) },
+        let spaces = Dictionary(today.spaces.map { ($0.spaceId, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let projects = Dictionary((today.model?.projects ?? []).map { ([$0.spaceId, $0.sourceProjectId], $0.name) },
                                   uniquingKeysWith: { first, _ in first })
-        let dated = loaded.days.flatMap { day in
-            day.items.map { OperationalItem($0, projects: projects, on: day) }
+        let item = { (record: SpaceOperationalDayItemDto, day: SpaceOperationalDateDto?) in
+            OperationalItem(record, place: record.sourceProjectId.flatMap { projects[[record.spaceId, $0]] } ?? spaces[record.spaceId] ?? "", on: day)
         }
-        return OperationalRecords(items: dated + loaded.undated.map { OperationalItem($0, projects: projects, on: nil) })
+        let dated = loaded.days.flatMap { day in day.items.map { item($0, day) } }
+        return OperationalRecords(items: dated + loaded.undated.map { item($0, nil) }, unreadSpaces: Int(loaded.unreadableSpaces),
+                                  relative: [loaded.today: .today, loaded.previous: .yesterday, loaded.next: .tomorrow])
     }
 
     func operationalWeek(in spaceId: String, of day: String?) async -> SpaceOperationalDaysDto? {
@@ -26,18 +32,23 @@ extension PhoneSession {
     }
 
     func saveCapture(_ draft: CaptureEditableDraftDto, from sentence: String, in space: SpacesReadModelSpaceDto,
-                     clientMutationId: String) async -> String? {
+                     project: SpacesReadModelProjectDto?, clientMutationId: String) async -> String? {
         let couldNotSave = "Facets couldn't save this. Try again."
         guard let response = await read(or: couldNotSave, {
             try await self.host.facetsSubmitCapture(request: .init(
                 clientMutationId: clientMutationId, sourceText: sentence, draft: draft,
                 nowIso: nil, timezone: TimeZone.current.identifier, locale: Locale.current.identifier,
-                scope: .space(label: space.name, spaceId: space.spaceId), captureApplyCapability: nil))
+                scope: project.map { .project(label: $0.name, spaceId: space.spaceId, projectId: $0.sourceProjectId) }
+                    ?? .space(label: space.name, spaceId: space.spaceId), captureApplyCapability: nil))
         }).value else { return couldNotSave }
         await loadToday()
         switch response.status {
-        case .applied: return nil
-        case .unavailable: return response.unavailableReason.map(SpaceWords.refusal) ?? response.message
+        case .applied:
+            sounds.play(.done)
+            return nil
+        case .unavailable:
+            sounds.play(.error)
+            return response.unavailableReason.map(SpaceWords.refusal) ?? response.message
         }
     }
 

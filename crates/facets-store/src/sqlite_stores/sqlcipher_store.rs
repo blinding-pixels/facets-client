@@ -2920,6 +2920,13 @@ impl SpaceCapabilityStore for SqlcipherLocalUpdateStore {
         )
     }
 
+    fn load_account_pool_storage_used(&mut self) -> Result<Option<u64>, StoreError> {
+        measure_store_call!();
+        crate::spaces::space_storage_usage_sql::load_account_pool_storage_used_from_connection(
+            &self.connection,
+        )
+    }
+
     fn space_storage_usage_refresh_due(
         &mut self,
         space_id: &facets_sync::SpaceId,
@@ -3259,17 +3266,6 @@ impl InviteAdmissionStore for SqlcipherLocalUpdateStore {
     ) -> Result<StoredInviteAuthorityRecord, InviteAdmissionError> {
         measure_store_call!();
         save_verified_delivered_invite_authority_record_to_connection(&mut self.connection, record)
-    }
-
-    fn revert_pre_admitted_invite_to_issued(
-        &mut self,
-        record: NewInviteAuthorityRecord,
-    ) -> Result<Option<StoredInviteAuthorityRecord>, InviteAdmissionError> {
-        measure_store_call!();
-        crate::invites::revert_pre_admitted_invite_to_issued_in_connection(
-            &mut self.connection,
-            record,
-        )
     }
 
     fn save_verified_delivered_invite_authority_record_with_relay_material(

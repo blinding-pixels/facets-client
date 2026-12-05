@@ -1,15 +1,30 @@
 import { useId, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { FacetsAccountAdapter } from "../../../../platform/account";
 import { BusyButton } from "../../../../ui/BusyButton";
+import { formatBytes } from "../../../files";
+import { accountQueryKeys } from "../../runtime/queryKeys";
 
 interface AccountStorageSectionProps {
   accountAdapter: FacetsAccountAdapter;
 }
 
+const percentUsed = (usedBytes: number, limitBytes: number): number =>
+  limitBytes > 0 ? Math.min(100, (usedBytes / limitBytes) * 100) : 0;
+
+const percentLabel = (percent: number): string =>
+  percent > 0 && percent < 1 ? "Less than 1%" : `${Math.round(percent)}%`;
+
 export const AccountStorageSection = ({ accountAdapter }: AccountStorageSectionProps) => {
   const headingId = useId();
   const [opening, setOpening] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const storage = useQuery({
+    queryKey: accountQueryKeys.storage,
+    queryFn: () => accountAdapter.queryStorage(),
+  });
+  const shown = storage.data?.available ? storage.data : null;
+  const percent = shown ? percentUsed(shown.usedBytes, shown.limitBytes) : 0;
   const getMoreStorage = async () => {
     setOpening(true);
     setMessage(null);
@@ -33,9 +48,27 @@ export const AccountStorageSection = ({ accountAdapter }: AccountStorageSectionP
       >
         Storage
       </h3>
-      <p className="m-0 text-label-sm text-text-secondary">
-        Your account comes with 2 GB for files. Add 1 TB for $9.99 a month or 2 TB for $15.99 a month.
-      </p>
+      {shown ? (
+        <div className="grid gap-2xs">
+          <progress
+            aria-label="Storage used"
+            aria-valuetext={`${percentLabel(percent)} used`}
+            className="h-2xs w-full appearance-none overflow-hidden rounded-full bg-border-muted [&::-webkit-progress-bar]:bg-border-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
+            max={100}
+            value={percent}
+          />
+          <p className="m-0 flex justify-between gap-xs text-label-sm text-text-secondary">
+            <span>
+              {formatBytes(shown.usedBytes)} of {formatBytes(shown.limitBytes)}
+            </span>
+            <span>{percentLabel(percent)}</span>
+          </p>
+        </div>
+      ) : (
+        <p className="m-0 text-label-sm text-text-secondary">
+          Your storage shows here once Facets reaches the internet.
+        </p>
+      )}
       <BusyButton
         type="button"
         busy={opening}

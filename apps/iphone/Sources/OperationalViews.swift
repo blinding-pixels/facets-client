@@ -6,8 +6,9 @@ struct OperationalItem: Identifiable, Hashable {
     let id: String
     let kind: Kind
     let title: String
+    let spaceId: String
     let projectId: String?
-    let projectName: String?
+    let place: String
     let day: SpaceOperationalDateDto?
     let at: String?
     let state: SpaceOperationalItemStateDto
@@ -19,12 +20,13 @@ struct OperationalItem: Identifiable, Hashable {
     let repeats: String?
     var occurrence: String?
 
-    init(_ record: SpaceOperationalDayItemDto, projects: [String: String], on day: SpaceOperationalDateDto?) {
+    init(_ record: SpaceOperationalDayItemDto, place: String, on day: SpaceOperationalDateDto?) {
         id = record.recordId
         kind = record.kind
         title = record.title
+        spaceId = record.spaceId
         projectId = record.sourceProjectId
-        projectName = record.sourceProjectId.flatMap { projects[$0] }
+        self.place = place
         self.day = day
         at = record.at
         state = record.state
@@ -63,22 +65,40 @@ extension SpaceOperationalItemStateDto {
 struct OperationalRecords {
     let items: [OperationalItem]
     let unreadable: String?
+    let unreadSpaces: Int
+    let relative: [String: SpaceOperationalRelativeDayDto]
     let listed: [OperationalItem]
     let timeline: [OperationalItem]
     let openTasks: Int
     let upcomingEvents: Int
     let pendingReminders: Int
 
-    init(items: [OperationalItem] = [], unreadable: String? = nil) {
+    init(items: [OperationalItem] = [], unreadable: String? = nil, unreadSpaces: Int = 0,
+         relative: [String: SpaceOperationalRelativeDayDto] = [:]) {
         self.items = items
         self.unreadable = unreadable
-        listed = items.sorted { ($0.open ? 0 : 1, $0.title, $0.id) < ($1.open ? 0 : 1, $1.title, $1.id) }
+        self.unreadSpaces = unreadSpaces
+        self.relative = relative
         let open = items.filter(\.open)
+        listed = open + items.filter { !$0.open }
         timeline = Array(open.filter { $0.day != nil }.reversed()) + open.filter { $0.day == nil }
         openTasks = items.count { $0.kind == .task && $0.open }
         upcomingEvents = items.count { $0.kind == .event && $0.upcoming }
         pendingReminders = items.count { $0.kind == .reminder && $0.open }
     }
+
+    var openTaskSummary: String {
+        let open = items.filter { $0.kind == .task && $0.open }
+        let inProjects = open.compactMap(\.projectId)
+        let inSpace = open.count - inProjects.count
+        let projects = "in \(Self.count(Set(inProjects).count, "Project"))"
+        if open.isEmpty { return "No open tasks." }
+        if inProjects.isEmpty { return "\(Self.count(inSpace, "open task")) in this Space." }
+        if inSpace == 0 { return "\(Self.count(inProjects.count, "open task")) \(projects)." }
+        return "\(Self.count(open.count, "open task")): \(inSpace) in this Space, \(inProjects.count) \(projects)."
+    }
+
+    private static func count(_ amount: Int, _ noun: String) -> String { "\(amount) \(noun)\(amount == 1 ? "" : "s")" }
 
     static func scoped(_ items: [OperationalItem], to projectId: String?) -> [OperationalItem] {
         projectId.map { id in items.filter { $0.projectId == id } } ?? items
@@ -90,6 +110,14 @@ enum OperationalKind: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
+    var add: AddKind {
+        switch self {
+        case .calendar: .event
+        case .tasks: .task
+        case .reminders: .reminder
+        }
+    }
+
     var item: OperationalItem.Kind {
         switch self {
         case .calendar: .event
@@ -102,11 +130,15 @@ enum OperationalKind: String, CaseIterable, Identifiable {
 enum WhenWords {
     static func day(_ day: SpaceOperationalDateDto?, _ times: Times) -> String {
         guard let day else { return "No date" }
-        return switch day.relative {
+        return Self.day(day.relative, starting: day.startsAt, times)
+    }
+
+    static func day(_ relative: SpaceOperationalRelativeDayDto, starting at: String, _ times: Times) -> String {
+        switch relative {
         case .yesterday: "Yesterday"
         case .today: "Today"
         case .tomorrow: "Tomorrow"
-        case .other: times.words(day.startsAt, .day)
+        case .other: times.words(at, .day)
         }
     }
 
@@ -126,11 +158,9 @@ struct SpaceSummarySection: View {
     var body: some View {
         Section(scope.name) {
             if let records, records.unreadable == nil {
-                let open = records.openTasks
-                Text(projectCount == 0 ? "No Projects in this Space yet."
-                     : "\(open) open task\(open == 1 ? "" : "s") across \(projectCount) Project\(projectCount == 1 ? "" : "s").")
+                Text(records.openTaskSummary)
                 LabeledContent("Projects", value: "\(projectCount)")
-                LabeledContent("Open tasks", value: "\(open)")
+                LabeledContent("Open tasks", value: "\(records.openTasks)")
                 LabeledContent("Upcoming events", value: "\(records.upcomingEvents)")
                 LabeledContent("Pending reminders", value: "\(records.pendingReminders)")
             } else {
@@ -153,7 +183,6 @@ struct OperationalScreen: View {
     @State private var revealed = false
     @State private var deleting: OperationalItem?
 
-    private var readOnly: Bool { session.today.spaces.first { $0.spaceId == scope.spaceId }?.editable != true }
     private var context: String { scope.projectId == nil ? "Space" : "Project" }
     private var records: OperationalRecords? { session.held(.records(spaceId: scope.spaceId)) }
     private var week: SpaceOperationalDaysDto? { session.held(.week(spaceId: scope.spaceId, of: weekOf)) }
@@ -163,12 +192,22 @@ struct OperationalScreen: View {
             if let records, records.unreadable == nil {
                 let items = OperationalRecords.scoped(records.listed, to: scope.projectId).filter { $0.kind == kind.item }
                 if kind == .calendar { calendar(items) } else { list(items) }
+                UnreadSpacesLine(count: records.unreadSpaces)
                 StatusLine(words: status)
             } else if let records {
                 StatePanel(title: "\(kind.title) unavailable", systemImage: "exclamationmark.triangle", message: records.unreadable ?? "")
             }
         }
-        .navigationTitle("\(context) \(kind.title)")
+        .navigationTitle(scope.isEverySpace ? "\(kind.title) across your Spaces" : "\(context) \(kind.title)")
+        .toolbar {
+            if !scope.isEverySpace && !readOnly(scope.spaceId) {
+                Button("Add \(kind.item.word)") { session.openAddSheet(kind.add, into: scope) }
+                    .accessibilityLabel("Add \(kind.item.word) to \(scope.name)")
+            }
+        }
+        .sheet(isPresented: Binding(get: { session.addSheetOpen && session.addInto == scope }, set: { _ in })) {
+            AddSheet(session: session).platformPrompts(session)
+        }
         .task {
             await session.hold(.records(spaceId: scope.spaceId))
             guard let selected, let records, records.unreadable == nil else { return }
@@ -214,7 +253,7 @@ struct OperationalScreen: View {
     private func row(_ item: OperationalItem) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.title.isEmpty ? "Untitled \(item.kind.word)" : item.title).font(Tokens.Typeface.emphasis)
-            Text("\(item.projectName ?? scope.name) • \(WhenWords.moment(item, times))").foregroundStyle(Tokens.Tint.secondary)
+            Text("\(item.place) • \(WhenWords.moment(item, times))").foregroundStyle(Tokens.Tint.secondary)
             if let location = item.location, !location.isEmpty { Text(location) }
             if let repeats = item.repeats { Text(repeats).foregroundStyle(Tokens.Tint.secondary) }
             HStack {
@@ -232,7 +271,7 @@ struct OperationalScreen: View {
                 Button("Delete", role: .destructive) { delete(item) }
             }
             .facetsButton()
-            .disabled(readOnly)
+            .disabled(readOnly(item.spaceId))
         }
         .facetsRow(highlighted: item.id == selected, by: 0.12)
     }
@@ -278,9 +317,9 @@ struct OperationalScreen: View {
                             Text(times.span(entry.occurrence.at, entry.occurrence.endsAt) ?? "All day")
                                 .font(Tokens.Typeface.status)
                             Text(event.title.isEmpty ? "Untitled event" : event.title).font(Tokens.Typeface.emphasis)
-                            Text(event.projectName ?? scope.name).foregroundStyle(Tokens.Tint.secondary)
+                            Text(event.place).foregroundStyle(Tokens.Tint.secondary)
                             if let location = event.location, !location.isEmpty { Text(location) }
-                            if !readOnly {
+                            if !readOnly(event.spaceId) {
                                 Button("Delete", role: .destructive) {
                                     var one = event
                                     one.occurrence = entry.occurrence.occurrence
@@ -296,8 +335,10 @@ struct OperationalScreen: View {
         }
     }
 
+    private func readOnly(_ spaceId: String) -> Bool { session.today.spaces.first { $0.spaceId == spaceId }?.editable != true }
+
     private func change(_ item: OperationalItem, _ change: OperationalChange) async {
-        status = await session.change(item, change, in: scope.spaceId)
+        status = await session.change(item, change, in: item.spaceId)
     }
 
     private func delete(_ item: OperationalItem) {
@@ -311,36 +352,49 @@ struct SpaceTimelineScreen: View {
     @ObservedObject var session: PhoneSession
     let scope: SpaceScope
     @Environment(\.times) private var times
-    @State private var filter: OperationalItem.Kind?
+    @State private var filter = Filter.all
+
+    enum Filter: String, CaseIterable, Identifiable {
+        case all = "All", tasks = "Tasks", events = "Events", reminders = "Reminders", documents = "Documents", files = "Files"
+        var id: Self { self }
+        func shows(_ kind: OperationalItem.Kind) -> Bool {
+            switch (self, kind) {
+            case (.all, _), (.tasks, .task), (.events, .event), (.reminders, .reminder): true
+            default: false
+            }
+        }
+    }
 
     private var records: OperationalRecords? { session.held(.records(spaceId: scope.spaceId)) }
+    private var documents: QueryProjectDocumentsResponseDto? { scope.projectId.flatMap { session.held(.documents(spaceId: scope.spaceId, projectId: $0)) } }
+    private var files: QueryProjectFilesResponseDto? { scope.projectId.flatMap { session.held(.files(spaceId: scope.spaceId, projectId: $0)) } }
+    private var shownDocuments: [ProjectDocumentSummaryDto] { [.all, .documents].contains(filter) ? documents?.documents ?? [] : [] }
+    private var shownFiles: [FilesManifestSummaryDto] { [.all, .files].contains(filter) ? files?.files ?? [] : [] }
 
     var body: some View {
         FacetsList {
             Picker("Timeline filters", selection: $filter) {
-                Text("All").tag(OperationalItem.Kind?.none)
-                Text("Tasks").tag(OperationalItem.Kind?.some(.task))
-                Text("Events").tag(OperationalItem.Kind?.some(.event))
-                Text("Reminders").tag(OperationalItem.Kind?.some(.reminder))
+                ForEach(scope.projectId == nil ? Array(Filter.allCases.prefix(4)) : Filter.allCases) { Text($0.rawValue).tag($0) }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.navigationLink)
+            if documents?.unavailableReason != nil || files?.unavailableReason != nil {
+                Text("This Project's documents or files can't be read right now.").foregroundStyle(Tokens.Tint.secondary)
+            }
             if let records, records.unreadable == nil {
-                let items = OperationalRecords.scoped(records.timeline, to: scope.projectId).filter { filter == nil || $0.kind == filter }
-                if items.isEmpty { Text("No timeline records match the current filter.") }
-                ForEach(Self.days(items, times)) { day in
+                let entries = self.entries(records)
+                if entries.isEmpty { Text("No timeline records match the current filter.") }
+                UnreadSpacesLine(count: records.unreadSpaces)
+                ForEach(Self.days(entries)) { day in
                     Section(day.label) {
-                        ForEach(day.items) { item in
-                            let moment = WhenWords.moment(item, times)
-                            NavigationLink {
-                                OperationalScreen(session: session, scope: scope, kind: Self.kind(item.kind), selected: item.id)
-                            } label: {
+                        ForEach(day.entries) { entry in
+                            NavigationLink(value: entry.destination) {
                                 VStack(alignment: .leading) {
-                                    Text(item.kind.word.capitalized).font(Tokens.Typeface.status)
-                                    Text(item.title).font(Tokens.Typeface.emphasis)
-                                    Text(moment).foregroundStyle(Tokens.Tint.secondary)
+                                    Text(entry.word.capitalized).font(Tokens.Typeface.status)
+                                    Text(entry.title).font(Tokens.Typeface.emphasis)
+                                    Text(entry.when).foregroundStyle(Tokens.Tint.secondary)
                                 }
                             }
-                            .accessibilityLabel("\(item.kind.word): \(item.title). \(moment)")
+                            .accessibilityLabel("\(entry.word): \(entry.title). \(entry.when)")
                         }
                     }
                 }
@@ -348,24 +402,75 @@ struct SpaceTimelineScreen: View {
                 StatePanel(title: "Timeline unavailable", systemImage: "exclamationmark.triangle", message: records.unreadable ?? "")
             }
         }
-        .navigationTitle(scope.projectId == nil ? "Timeline" : "Project timeline")
-        .task { await session.hold(.records(spaceId: scope.spaceId)) }
+        .navigationTitle(scope.isEverySpace ? "Timeline across your Spaces" : scope.projectId == nil ? "Timeline" : "Project timeline")
+        .task {
+            await session.hold(.records(spaceId: scope.spaceId))
+            guard let projectId = scope.projectId else { return }
+            await session.hold(.documents(spaceId: scope.spaceId, projectId: projectId))
+            await session.hold(.files(spaceId: scope.spaceId, projectId: projectId))
+        }
+    }
+
+    struct Entry: Identifiable {
+        let id: String
+        let word: String
+        let title: String
+        let when: String
+        let day: String
+        let label: String
+        let at: Date
+        let destination: Destination
     }
 
     struct Day: Identifiable {
         let id: String
         let label: String
-        var items: [OperationalItem]
+        var entries: [Entry]
     }
 
-    static func days(_ items: [OperationalItem], _ times: Times) -> [Day] {
+    private func entries(_ records: OperationalRecords) -> [Entry] {
+        let recorded = OperationalRecords.scoped(records.timeline, to: scope.projectId).filter { filter.shows($0.kind) }.map { item in
+            Entry(id: "\(item.spaceId)/\(item.id)", word: item.kind.word, title: item.title,
+                  when: [WhenWords.moment(item, times), scope.isEverySpace ? item.place : nil].compactMap { $0 }.joined(separator: " · "),
+                  day: item.day?.date ?? "", label: WhenWords.day(item.day, times),
+                  at: Instant.date(item.at ?? item.day?.startsAt ?? "") ?? .distantPast,
+                  destination: Destination(spaceId: item.spaceId, projectId: scope.projectId, surface: Self.kind(item.kind).rawValue, itemId: item.id))
+        }
+        let updated = { (word: String, id: String, title: String, at: String?, destination: Destination) in
+            let date = at.flatMap(Instant.date)
+            let day = date.map { Instant.dayText($0, in: times.zone) } ?? ""
+            return Entry(id: "\(word)/\(id)", word: word, title: title,
+                         when: date.map { "Updated \(times.words($0, .moment))" } ?? "Not saved yet", day: day,
+                         label: at.map { WhenWords.day(records.relative[day] ?? .other, starting: $0, times) } ?? WhenWords.day(nil, times),
+                         at: date ?? .distantPast, destination: destination)
+        }
+        let documented = shownDocuments.enumerated().map { index, document in
+            updated("document", document.documentId, "\(scope.name) document \(index + 1)", document.updatedAt,
+                    Destination(spaceId: scope.spaceId, projectId: scope.projectId, surface: "documents", documentId: document.documentId))
+        }
+        let filed = shownFiles.map { file in
+            updated("file", file.fileId, file.displayName, file.updatedAt,
+                    Destination(spaceId: scope.spaceId, projectId: scope.projectId, surface: "files", fileId: file.fileId))
+        }
+        var rest = (documented + filed).sorted { $0.at > $1.at }[...]
+        var merged: [Entry] = []
+        for entry in recorded {
+            while let next = rest.first, next.at > entry.at {
+                merged.append(next)
+                rest = rest.dropFirst()
+            }
+            merged.append(entry)
+        }
+        return merged + rest
+    }
+
+    static func days(_ entries: [Entry]) -> [Day] {
         var days: [Day] = []
-        for item in items {
-            let id = item.day?.date ?? ""
-            if let index = days.firstIndex(where: { $0.id == id }) {
-                days[index].items.append(item)
+        for entry in entries {
+            if let index = days.firstIndex(where: { $0.id == entry.day }) {
+                days[index].entries.append(entry)
             } else {
-                days.append(Day(id: id, label: WhenWords.day(item.day, times), items: [item]))
+                days.append(Day(id: entry.day, label: entry.label, entries: [entry]))
             }
         }
         return days

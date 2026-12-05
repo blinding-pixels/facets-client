@@ -9,6 +9,8 @@ export type {
   DismissShellQuickThoughtRequestDto,
   LegalPageKindDto,
   MarkShellNotificationReadRequestDto,
+  NotificationSoundDto,
+  NotificationSoundSaveRequestDto,
   QueryShellProfileRequestDto,
   QueryShellProfileResponseDto,
   ShellMutationResultDto,
@@ -17,14 +19,16 @@ export type {
 } from "../generated/shell-search";
 
 export type ShellContextKind = "home" | "space" | "project";
-export type ShellSectionId = "hub" | "calendar" | "tasks" | "reminders" | "stream";
+export type ShellSectionId = "hub" | "calendar" | "tasks" | "reminders" | "timeline";
 
 export const FACETS_SHELL_COMMANDS = {
   sendFeedback: "facets_feedback_send",
   openLegalPage: "facets_shell_open_legal_page",
+  saveNotificationSound: "facets_notification_sound_save",
   queryProfile: "facets_shell_query_profile",
   markNotificationRead: "facets_shell_mark_notification_read",
-  dismissQuickThought: "facets_shell_dismiss_quick_thought"
+  dismissQuickThought: "facets_shell_dismiss_quick_thought",
+  setMenuShortcuts: "facets_window_set_menu_shortcuts"
 } as const;
 
 export const FACETS_SHELL_EVENTS = {
@@ -32,9 +36,27 @@ export const FACETS_SHELL_EVENTS = {
   appStatusToast: "facets://app-status-toast",
   flushPendingSaves: "facets://flush-pending-saves",
   openLegalNotices: "facets://open-legal-notices",
+  menuShortcut: "facets://menu-shortcut",
   backgroundStatus: "facets://background-status",
+  backgroundNotificationRoute: "facets://background-notification-route",
   runtimeStatus: "facets://runtime-status"
 } as const;
+
+export interface BackgroundNotificationRouteEventDto {
+  notificationId: string;
+  routePath: string;
+  spaceId: string | null;
+}
+
+export type MenuShortcut =
+  | "capture"
+  | "new-document"
+  | "upload-file"
+  | "home"
+  | "search"
+  | "notifications"
+  | "quick-thoughts"
+  | "settings";
 
 export interface ShellSection {
   id: ShellSectionId;
@@ -46,7 +68,7 @@ export const HOME_SHELL_SECTIONS: ReadonlyArray<ShellSection> = [
   { id: "calendar", label: "Calendar" },
   { id: "tasks", label: "Tasks" },
   { id: "reminders", label: "Reminders" },
-  { id: "stream", label: "Stream" }
+  { id: "timeline", label: "Timeline" }
 ];
 
 export interface ShellSpaceItem {

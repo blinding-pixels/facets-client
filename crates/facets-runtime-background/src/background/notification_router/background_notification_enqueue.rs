@@ -230,6 +230,7 @@ impl BackgroundKernel {
             notification_id,
             title,
             body,
+            route_path,
         });
         Ok(())
     }

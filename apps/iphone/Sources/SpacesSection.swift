@@ -11,16 +11,18 @@ struct SpacesSection: View {
                 Text("No Spaces yet.")
             }
             ForEach(session.today.spaces, id: \.spaceId) { space in
+                let today = session.today.todayWords(space)
                 NavigationLink {
                     SpaceScreen(session: session, spaceId: space.spaceId)
                 } label: {
                     LabeledContent {
-                        Text(space.tag ?? "")
+                        Text([space.tag, today].compactMap { $0 }.joined(separator: " · "))
                     } label: {
                         Text(space.name).accessibilityIdentifier("space-name")
                     }
                 }
                 .accessibilityLabel(space.rowLabel)
+                .accessibilityValue(today ?? "")
             }
             NavigationLink("Pending invites") { ReceivedInvitesScreen(session: session) }
                 .onChange(of: session.revision) { announceArrivals() }
@@ -43,7 +45,7 @@ struct NewSpaceForm: View {
     @ObservedObject var session: PhoneSession
     @Environment(\.dismiss) private var dismiss
     @Binding private var name: String
-    @State private var status: String? = "Enter a Space name before creating it."
+    @State private var status: String?
     @State private var creating = false
     @FocusState private var focused: Bool
 
@@ -60,8 +62,9 @@ struct NewSpaceForm: View {
                     .disabled(creating)
                     .submitLabel(.done)
                     .onSubmit { Task { await create() } }
-                StatusLine(words: status)
+                StatusLine(words: status ?? (name.trimmingCharacters(in: .whitespaces).isEmpty ? "Enter a Space name before creating it." : nil))
             }
+            .onChange(of: name) { status = nil }
             .navigationTitle("New Space")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { focused = true }

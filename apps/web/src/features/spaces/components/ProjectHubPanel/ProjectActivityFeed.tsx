@@ -14,7 +14,9 @@ const activityFilters: Array<{
   { id: "all", label: "All" },
   { id: "task", label: "Tasks" },
   { id: "event", label: "Events" },
-  { id: "reminder", label: "Reminders" }
+  { id: "reminder", label: "Reminders" },
+  { id: "document", label: "Documents" },
+  { id: "file", label: "Files" }
 ];
 
 export const ProjectActivityFeed = ({ activity, onNavigate, onSelectFilter }: ProjectActivityFeedProps) => {
@@ -47,6 +49,11 @@ export const ProjectActivityFeed = ({ activity, onNavigate, onSelectFilter }: Pr
           ))}
         </div>
       </div>
+      {activity.filesUnread ? (
+        <p className="m-0 text-text-secondary" role="status">
+          {activity.filesUnread}
+        </p>
+      ) : null}
       {activity.unread ? (
         <p className="m-0 text-text-secondary" role="status" aria-live="polite">
           {activity.unread.copy}

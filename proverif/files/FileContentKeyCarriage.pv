@@ -1,0 +1,81 @@
+(* File content keys, their carriage and the encrypted frames.
+
+   Source: origin/main 34f5d71e4. Code cut per step: FileContentKeyCarriage_map.md.
+
+   Each revision gets a fresh random content key. The uploader's create
+   operation carries the key and the tree entry carries a commitment to
+   (space, revision, key); both ride the Space's MLS stream, modelled as a
+   channel per epoch. Members of epoch 1 include R, removed at epoch 2, so the
+   attacker reads epoch-1 traffic; epoch-2 traffic is private to members. A
+   joiner learns live keys from a baseline key map served by any party
+   (attacker-controlled here) and the commitments from the authenticated tree
+   state. Frames are sealed under the content key with AAD binding revision,
+   scope, frame index and sizes, and are stored by the relay (attacker). *)
+
+free net: channel.
+free mls1: channel.             (* epoch 1: R was a member, so the attacker reads it *)
+free mls2: channel [private].   (* epoch 2, after R's removal *)
+free tree: channel [private].   (* authenticated tree state a joiner adopts: entries and commitments *)
+
+type key.
+fun seal(bitstring, key, bitstring): bitstring.
+reduc forall m: bitstring, k: key, a: bitstring; open(seal(m, k, a), k, a) = m.
+fun commitment(bitstring, bitstring, key): bitstring.
+fun aad(bitstring, bitstring, bitstring): bitstring.
+
+free space: bitstring.
+free rev1: bitstring.
+free rev2: bitstring.
+free frame0: bitstring.
+free frame1: bitstring.
+free plain1: bitstring [private].
+free plain2a: bitstring [private].
+free plain2b: bitstring [private].
+
+event KeyMinted(bitstring, bitstring, key).
+event FrameSealed(bitstring, bitstring, bitstring).
+event MemberAccepts(bitstring, bitstring, bitstring).
+event JoinerKey(bitstring, bitstring, key).
+
+(* Secrecy is not queried here. Epoch-2 keys travel on a private channel, so a
+   secrecy query would restate that assumption; rm_epoch_keys_collude derives
+   the post-removal file secrecy from the key schedule (attacker(f_after)). *)
+(* A member accepts a frame only as the uploader sealed it, at that index. *)
+query r: bitstring, i: bitstring, p: bitstring;
+  event(MemberAccepts(r, i, p)) ==> event(FrameSealed(r, i, p)).
+(* A joiner adopts only the key the uploader minted for that space and revision. *)
+query r: bitstring, k: key; event(JoinerKey(space, r, k)) ==> event(KeyMinted(space, r, k)).
+(* Reachability. *)
+query event(MemberAccepts(rev2, frame1, plain2b)).
+
+let Upload(ch: channel, r: bitstring, p0: bitstring, p1: bitstring) =
+  new k: key;
+  event KeyMinted(space, r, k);
+  (!out(ch, (r, commitment(space, r, k), k))) |
+  (!out(tree, (r, commitment(space, r, k)))) |
+  event FrameSealed(r, frame0, p0);
+  out(net, (r, frame0, seal(p0, k, aad(r, space, frame0))));
+  event FrameSealed(r, frame1, p1);
+  out(net, (r, frame1, seal(p1, k, aad(r, space, frame1)))).
+
+(* An epoch-2 member: key from the create operation (received_content_key),
+   frames from the relay (file_content_decrypt). *)
+let Member =
+  in(mls2, (r: bitstring, cm: bitstring, k: key));
+  if commitment(space, r, k) = cm then
+  !in(net, (=r, i: bitstring, c: bitstring));
+  let p = open(c, k, aad(r, space, i)) in
+  event MemberAccepts(r, i, p).
+
+(* A joiner: commitments from the authenticated tree state (epoch 2), keys
+   from a baseline key map anyone may serve (read_baseline_key_map). *)
+let Joiner =
+  in(tree, (r: bitstring, cm: bitstring));
+  in(net, (=r, k: key));
+  if commitment(space, r, k) = cm then
+  event JoinerKey(space, r, k).
+
+process
+  Upload(mls1, rev1, plain1, plain1) |
+  Upload(mls2, rev2, plain2a, plain2b) |
+  !Member | !Joiner

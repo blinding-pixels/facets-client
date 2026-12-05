@@ -211,9 +211,9 @@ enum RecoveryPhraseEntryPurpose: String, Decodable {
 
 func recoveryPhraseRevealInstructions(replacesEarlierPhrase: Bool) -> String {
     if replacesEarlierPhrase {
-        return "This new phrase replaces your earlier one, which no longer works. Write these twelve words down in order and keep them somewhere safe."
+        return "This new phrase replaces your earlier one, which no longer works. Write these 24 words down in order and keep them somewhere safe."
     }
-    return "Write these twelve words down in order and keep them somewhere safe. If you lose this phrase, we cannot help you recover your data."
+    return "Write these 24 words down in order and keep them somewhere safe. If you lose this phrase, we cannot help you recover your data."
 }
 
 struct RecoveryPhraseEntryCopy: Equatable {
@@ -328,8 +328,8 @@ private func recoveryPhraseResponseString(
         return encodeRecoveryPhraseResponse(.failed("invalid-native-recovery-window-input"))
     }
     guard request.ceremonyId > 0,
-          request.words.count == 12,
-          request.challengeSlots.map(\.position) == Array(1...12),
+          request.words.count == recoveryPhraseWordCount,
+          request.challengeSlots.map(\.position) == Array(1...recoveryPhraseWordCount),
           Set(request.validWords).count == 2048 else {
         return encodeRecoveryPhraseResponse(.failed("invalid-native-recovery-window-input"))
     }
@@ -412,7 +412,7 @@ private func recoveryPhraseRestoreResponseString(_ requestJSON: UnsafePointer<CC
         return encodeRecoveryPhraseResponse(.failed("invalid-native-recovery-window-input"))
     }
     guard request.ceremonyId > 0,
-          request.wordCount == 12,
+          request.wordCount == recoveryPhraseWordCount,
           Set(request.validWords).count == 2048 else {
         return encodeRecoveryPhraseResponse(.failed("invalid-native-recovery-window-input"))
     }
@@ -579,7 +579,7 @@ func recoveryPhrasePasteWords(_ rawValue: String, expectedCount: Int) -> [String
 }
 
 func isCompleteRecoveryPhrase(_ words: [String]) -> Bool {
-    words.count == 12 && words.allSatisfy { !$0.isEmpty }
+    words.count == recoveryPhraseWordCount && words.allSatisfy { !$0.isEmpty }
 }
 
 @MainActor
@@ -632,11 +632,11 @@ final class RecoveryPhrasePDFPageView: NSView {
         ))
 
         for (index, word) in words.enumerated() {
-            let column = index % 2
-            let row = index / 2
+            let column = index % 3
+            let row = index / 3
             let origin = NSPoint(
-                x: FacetsRecoveryPhraseStyle.pageInset + CGFloat(column) * 258,
-                y: 178 + CGFloat(row) * 72
+                x: FacetsRecoveryPhraseStyle.pageInset + CGFloat(column) * 172,
+                y: 178 + CGFloat(row) * 64
             )
             NSAttributedString(
                 string: "\(index + 1). \(word)",
@@ -678,9 +678,10 @@ func hardenRecoveryPhraseFieldEditor(_ editor: NSTextView) {
     editor.smartInsertDeleteEnabled = false
 }
 
-private let recoveryPhraseWordColumns = 3
-private let recoveryPhraseWordColumnWidth: CGFloat = 216
-private let recoveryPhraseWordRowHeight: CGFloat = 44
+let recoveryPhraseWordCount = 24
+private let recoveryPhraseWordColumns = 4
+private let recoveryPhraseWordColumnWidth: CGFloat = 164
+private let recoveryPhraseWordRowHeight: CGFloat = 36
 private let recoveryPhraseWordLeft: CGFloat = 48
 private let recoveryPhraseWordAreaTop: CGFloat = 368
 
@@ -690,7 +691,7 @@ func recoveryPhraseWordFrame(at index: Int) -> NSRect {
     return NSRect(
         x: recoveryPhraseWordLeft + CGFloat(column) * recoveryPhraseWordColumnWidth,
         y: recoveryPhraseWordAreaTop - CGFloat(row) * recoveryPhraseWordRowHeight,
-        width: 180,
+        width: 150,
         height: recoveryPhraseWordRowHeight
     )
 }
@@ -1010,7 +1011,7 @@ private final class RecoveryPhraseWindowController: NSObject, NSWindowDelegate,
 {
     private static let windowWidth: CGFloat = 720
     private static let windowHeight: CGFloat = 560
-    private static let confirmationRowHeight: CGFloat = 48
+    private static let confirmationRowHeight: CGFloat = 36
     private static let confirmationAreaTop: CGFloat = 392
 
     private var phraseWords: [String]
@@ -1055,7 +1056,7 @@ private final class RecoveryPhraseWindowController: NSObject, NSWindowDelegate,
 
     func show() {
         guard isCompleteRecoveryPhrase(phraseWords),
-              challengeSlots.map(\.position) == Array(1...12),
+              challengeSlots.map(\.position) == Array(1...recoveryPhraseWordCount),
               phraseWords.allSatisfy({ validWords.contains($0) }) else {
             finish(.failed("invalid-native-recovery-window-input"))
             return
@@ -1249,7 +1250,7 @@ private final class RecoveryPhraseWindowController: NSObject, NSWindowDelegate,
         FacetsRecoveryPhraseStyle.styleContentView(content)
         content.setAccessibilityLabel("Recovery phrase")
         content.setAccessibilityHelp(
-            "A native macOS window. Write down your twelve recovery phrase words, then confirm them."
+            "A native macOS window. Write down your 24 recovery phrase words, then confirm them."
         )
         window.contentView = content
 
@@ -1308,7 +1309,7 @@ private final class RecoveryPhraseWindowController: NSObject, NSWindowDelegate,
         exportButton.keyEquivalent = "\r"
         exportButton.setAccessibilityLabel("Save the PDF and continue — Keep it digital")
         exportButton.setAccessibilityHelp(
-            "Opens a save dialog to save your twelve recovery phrase words as a PDF and finish this step."
+            "Opens a save dialog to save your 24 recovery phrase words as a PDF and finish this step."
         )
         FacetsRecoveryPhraseStyle.stylePrimaryButton(exportButton)
         wordsStep.addSubview(exportButton)
@@ -1356,7 +1357,7 @@ private final class RecoveryPhraseWindowController: NSObject, NSWindowDelegate,
         confirmStep.addSubview(confirmTitle)
 
         let confirmInstructions = NSTextField(
-            wrappingLabelWithString: "Type the twelve words you wrote down in order to confirm you have them."
+            wrappingLabelWithString: "Type the 24 words you wrote down in order to confirm you have them."
         )
         confirmInstructions.frame = NSRect(x: 24, y: 448, width: 672, height: 32)
         confirmInstructions.font = FacetsRecoveryPhraseStyle.bodyFont()
@@ -1365,9 +1366,9 @@ private final class RecoveryPhraseWindowController: NSObject, NSWindowDelegate,
         confirmStep.addSubview(confirmInstructions)
 
         for (index, slot) in challengeSlots.enumerated() {
-            let column = index % 2
-            let row = index / 2
-            let x = 24 + CGFloat(column) * 348
+            let column = index % 3
+            let row = index / 3
+            let x = 24 + CGFloat(column) * 228
             let y = Self.confirmationAreaTop - CGFloat(row) * Self.confirmationRowHeight
             let label = NSTextField(labelWithString: "Word \(slot.position)")
             label.frame = NSRect(x: x, y: y + 5, width: 68, height: 22)
@@ -1386,7 +1387,7 @@ private final class RecoveryPhraseWindowController: NSObject, NSWindowDelegate,
                 expectedWord: nil,
                 validationLabel: validationLabel
             )
-            field.frame = NSRect(x: x + 74, y: y, width: 250, height: 30)
+            field.frame = NSRect(x: x + 74, y: y, width: 146, height: 30)
             field.isEditable = false
             field.onUpdate = { [weak self] in
                 self?.confirmErrorLabel?.stringValue = ""
@@ -1738,7 +1739,7 @@ private final class RecoveryPhraseRestoreWindowController: NSObject, NSWindowDel
     }
 
     func show() {
-        guard wordCount == 12, validWords.count == 2048 else {
+        guard wordCount == recoveryPhraseWordCount, validWords.count == 2048 else {
             finish(.failed("invalid-native-recovery-window-input"))
             return
         }
@@ -1827,7 +1828,7 @@ private final class RecoveryPhraseRestoreWindowController: NSObject, NSWindowDel
 
     private func buildWindow() -> RecoveryCeremonyWindow {
         let copy = purpose.copy
-        let rows = Int(ceil(Double(wordCount) / 2.0))
+        let rows = Int(ceil(Double(wordCount) / 3.0))
         let windowHeight = CGFloat(max(540, 196 + rows * 56))
         let window = makeRecoveryCeremonyWindow(
             contentRect: NSRect(x: 0, y: 0, width: 640, height: windowHeight),
@@ -1863,9 +1864,9 @@ private final class RecoveryPhraseRestoreWindowController: NSObject, NSWindowDel
         let fieldTop = windowHeight - 158
         for index in 0..<wordCount {
             let position = index + 1
-            let column = index % 2
-            let row = index / 2
-            let x = 24 + CGFloat(column) * 302
+            let column = index % 3
+            let row = index / 3
+            let x = 24 + CGFloat(column) * 200
             let y = fieldTop - CGFloat(row) * 56
 
             let label = NSTextField(labelWithString: "\(position).")
@@ -1876,7 +1877,7 @@ private final class RecoveryPhraseRestoreWindowController: NSObject, NSWindowDel
             content.addSubview(label)
 
             let validationLabel = NSTextField(labelWithString: "")
-            validationLabel.frame = NSRect(x: x + 38, y: y - 16, width: 238, height: 16)
+            validationLabel.frame = NSRect(x: x + 38, y: y - 16, width: 150, height: 16)
             content.addSubview(validationLabel)
 
             let field = RecoveryPhraseWordField(
@@ -1886,7 +1887,7 @@ private final class RecoveryPhraseRestoreWindowController: NSObject, NSWindowDel
                 expectedWord: nil,
                 validationLabel: validationLabel
             )
-            field.frame = NSRect(x: x + 38, y: y, width: 238, height: 30)
+            field.frame = NSRect(x: x + 38, y: y, width: 150, height: 30)
             field.isEditable = false
             field.onUpdate = { [weak self] in
                 self?.updateConfirmButton()

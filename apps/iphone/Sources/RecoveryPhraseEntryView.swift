@@ -32,18 +32,20 @@ extension PhoneRecoveryPhraseScreen {
     }
 }
 
+let recoveryPhraseWordCount = 24
+
 struct RecoveryPhraseEntryView: View {
     let prompt: PhraseEntryPrompt
     let answer: ([String]?) -> Void
-    @State private var words = Array(repeating: "", count: 12)
+    @State private var words = Array(repeating: "", count: recoveryPhraseWordCount)
     @FocusState private var focused: Int?
 
     private var explanation: String {
         switch prompt.purpose {
-        case .accountRecovery: "Enter the twelve words of your recovery phrase, in order, to open your Facets data on this iPhone."
-        case .backupSave: "Enter your twelve recovery words. They lock the encrypted copy so only you can restore it."
-        case .backupRestore: "Enter the twelve recovery words of the account that made this backup."
-        case .accountDeletion: "Enter your twelve recovery words to confirm you want to delete your account."
+        case .accountRecovery: "Enter the 24 words of your recovery phrase, in order, to open your Facets data on this iPhone."
+        case .backupSave: "Enter your 24 recovery words. They lock the encrypted copy so only you can restore it."
+        case .backupRestore: "Enter the 24 recovery words of the account that made this backup."
+        case .accountDeletion: "Enter your 24 recovery words to confirm you want to delete your account."
         }
     }
 
@@ -52,16 +54,16 @@ struct RecoveryPhraseEntryView: View {
             FacetsForm {
                 Section { Text(explanation) }
                 Section("Recovery phrase") {
-                    ForEach(0..<12, id: \.self) { index in
+                    ForEach(0..<recoveryPhraseWordCount, id: \.self) { index in
                         TextField("Word \(index + 1)", text: $words[index])
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .textContentType(.oneTimeCode)
                             .focused($focused, equals: index)
-                            .submitLabel(index == 11 ? .done : .next)
-                            .onSubmit { focused = index == 11 ? nil : index + 1 }
+                            .submitLabel(index == recoveryPhraseWordCount - 1 ? .done : .next)
+                            .onSubmit { focused = index == recoveryPhraseWordCount - 1 ? nil : index + 1 }
                             .onChange(of: words[index]) { _, typed in spread(typed, from: index) }
-                            .accessibilityLabel("Word \(index + 1) of 12")
+                            .accessibilityLabel("Word \(index + 1) of \(recoveryPhraseWordCount)")
                     }
                 }
                 Section {
@@ -79,7 +81,7 @@ struct RecoveryPhraseEntryView: View {
     private func spread(_ typed: String, from index: Int) {
         let parts = typed.split(whereSeparator: \.isWhitespace).map(String.init)
         guard parts.count > 1 else { return }
-        for (offset, part) in parts.prefix(12 - index).enumerated() { words[index + offset] = part }
-        focused = min(index + parts.count, 11)
+        for (offset, part) in parts.prefix(recoveryPhraseWordCount - index).enumerated() { words[index + offset] = part }
+        focused = min(index + parts.count, recoveryPhraseWordCount - 1)
     }
 }

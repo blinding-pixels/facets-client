@@ -11,13 +11,13 @@ import type {
 const kindLabels: Record<StreamKind, string> = {
   task: "Task",
   event: "Event",
-  thought: "Thought",
-  activity: "Activity"
+  reminder: "Reminder",
+  notification: "Notification"
 };
 
 export const projectStreamItem = (item: StreamRecord): HomeStreamItemView => {
-  const sourceLabel = item.sourceLabel ?? item.projectName ?? item.spaceName ?? "Home";
-  const dueLabel = item.dueAtText?.trim() || null;
+  const sourceLabel = item.sourceLabel ?? item.projectName ?? item.spaceName ?? null;
+  const when = item.whenText?.trim() || null;
 
   return {
     id: item.id,
@@ -26,11 +26,9 @@ export const projectStreamItem = (item: StreamRecord): HomeStreamItemView => {
     kind: item.kind,
     kindLabel: kindLabels[item.kind],
     sourceLabel,
-    createdAtLabel: item.createdAtText,
-    updatedAtLabel: item.updatedAtText,
-    dueLabel,
-    timestampLabel: dueLabel ? `Due ${dueLabel}` : `Updated ${item.updatedAtText}`,
-    isUnseen: item.seen === false
+    timestampLabel: item.kind === "task" ? (when ? `Due ${when}` : "No due date") : (when ?? ""),
+    isUnseen: item.seen === false,
+    isDone: item.done === true
   };
 };
 
@@ -60,17 +58,10 @@ export const projectStream = (
   };
 };
 
-const matchesFilter = (item: StreamRecord, filter: StreamTypeFilter): boolean => {
-  if (filter === "tasks") {
-    return item.kind === "task";
-  }
+const filterKinds: Record<StreamTypeFilter, StreamKind | null> = { all: null, tasks: "task", events: "event", reminders: "reminder" };
 
-  if (filter === "events") {
-    return item.kind === "event";
-  }
-
-  return true;
-};
+const matchesFilter = (item: StreamRecord, filter: StreamTypeFilter): boolean =>
+  filterKinds[filter] === null || item.kind === filterKinds[filter];
 
 const sortStreamRecords = (left: StreamRecord, right: StreamRecord, sortMode: StreamSortMode): number => {
   if (sortMode === "updated") {

@@ -1,26 +1,28 @@
 import { useCallback, useState } from "react";
 import { useAccountStatus } from "../providers/AccountStatusProvider";
+import { useAppRuntime } from "../providers/AppRuntimeProvider";
+import { useBlossomReady } from "../shell/blossom/BlossomCover";
 import { useRuntimeStatus } from "../providers/RuntimeStatusProvider";
 import { useShellRuntime } from "../providers/ShellProvider";
 import { useDeleteSpaceDialog } from "../../features/spaces";
 import { AppRouteView } from "./AppRouteView";
 import { useAppRouter } from "./AppRouterContext";
-import { useSearchOverlayHotkey } from "./searchOverlayState";
+import { MenuShortcuts } from "./MenuShortcuts";
 import { useRouterShellProps } from "./useRouterShellProps";
 
 export { AppRouterProvider } from "./AppRouterContext";
 
 export const AppRouter = () => {
   const { accountStatus } = useAccountStatus();
-  const { backgroundStatus, runtimeStatus } = useRuntimeStatus();
+  const { backgroundStatus, requestStartOver, runtimeStatus } = useRuntimeStatus();
   const { route, navigate } = useAppRouter();
   const shell = useShellRuntime();
+  useBlossomReady(!useAppRuntime().isLoading);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [likelySpaceId, setLikelySpaceId] = useState<string | null>(null);
   const openSearch = useCallback(() => {
     setSearchOpen(true);
   }, []);
-
-  useSearchOverlayHotkey(openSearch);
 
   const deleteSpaceDialog = useDeleteSpaceDialog({
     spaces: shell.spaces,
@@ -29,9 +31,11 @@ export const AppRouter = () => {
   });
   const shellProps = useRouterShellProps({
     accountStatus,
+    likelySpaceId,
     navigate,
     notificationsBlocked: backgroundStatus?.notificationsBlocked ?? false,
     onRequestDeleteSpace: deleteSpaceDialog.requestDeleteSpace,
+    onStartOver: requestStartOver,
     openSearch,
     route,
     runtimeStatus,
@@ -43,12 +47,14 @@ export const AppRouter = () => {
     <>
       <AppRouteView
         navigate={navigate}
+        onLikelySpaceChange={setLikelySpaceId}
         onRequestDeleteSpace={deleteSpaceDialog.requestDeleteSpace}
         route={route}
         setSearchOpen={setSearchOpen}
         shellProps={shellProps}
       />
       {deleteSpaceDialog.dialog}
+      <MenuShortcuts navigate={navigate} openSearch={openSearch} route={route} />
     </>
   );
 };

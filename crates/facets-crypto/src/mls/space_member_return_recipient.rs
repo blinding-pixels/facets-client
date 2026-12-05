@@ -1,8 +1,5 @@
 use openmls::prelude::{ExportSecretError, OpenMlsProvider};
-use openmls_traits::crypto::OpenMlsCrypto;
-use openmls_traits::types::{
-    CryptoError, HpkeAeadType, HpkeCiphertext, HpkeConfig, HpkeKdfType, HpkeKemType,
-};
+use openmls_traits::types::{CryptoError, HpkeCiphertext};
 use tls_codec::{
     Serialize as TlsSerializeTrait, TlsDeserializeBytes, TlsSerialize, TlsSize, VLBytes,
 };
@@ -10,21 +7,16 @@ use tls_codec::{
 use crate::tls_exact_bytes_decoding::decode_tls_exact_bytes;
 
 use crate::mls::openmls::OpenMlsCanonicalGroupState;
-use crate::mls::openmls_group_state::load_openmls_group_from_canonical_state;
+use crate::mls::openmls_group_state::{
+    facets_hpke_key_pair, facets_hpke_open, facets_hpke_seal,
+    load_openmls_group_from_canonical_state,
+};
 use crate::EnvelopeCryptoError;
 
 const MEMBER_RETURN_RECIPIENT_EXPORTER_LABEL: &str = "facets-space-member-return-recipient-v1";
 const MEMBER_RETURN_REQUEST_HPKE_INFO: &[u8] = b"facets-space-member-return-request-v1";
 const MEMBER_RETURN_RECIPIENT_SECRET_BYTES: usize = 32;
-const SEALED_MEMBER_RETURN_REQUEST_SCHEMA_VERSION: u16 = 1;
-
-fn member_return_hpke_config() -> HpkeConfig {
-    HpkeConfig(
-        HpkeKemType::DhKem25519,
-        HpkeKdfType::HkdfSha256,
-        HpkeAeadType::AesGcm256,
-    )
-}
+const SEALED_MEMBER_RETURN_REQUEST_SCHEMA_VERSION: u16 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpaceMemberReturnRecipient {
@@ -86,11 +78,7 @@ fn member_return_hpke_key_pair(
             )
             .map_err(recipient_secret_export_failed)?,
     );
-    let key_pair = loaded
-        .provider()
-        .crypto()
-        .derive_hpke_keypair(member_return_hpke_config(), &ikm)
-        .map_err(member_return_hpke_failed)?;
+    let key_pair = facets_hpke_key_pair(&ikm).map_err(member_return_hpke_failed)?;
     Ok((epoch, key_pair))
 }
 
@@ -135,15 +123,13 @@ pub fn seal_member_return_request(
     {
         return Err(EnvelopeCryptoError::InvalidPublicData);
     }
-    let sealed = openmls_rust_crypto::RustCrypto::default()
-        .hpke_seal(
-            member_return_hpke_config(),
-            &recipient.public_key,
-            &member_return_request_info(space_id, recipient.epoch, request_id),
-            &[],
-            plaintext,
-        )
-        .map_err(member_return_hpke_failed)?;
+    let sealed = facets_hpke_seal(
+        &recipient.public_key,
+        &member_return_request_info(space_id, recipient.epoch, request_id),
+        &[],
+        plaintext,
+    )
+    .map_err(member_return_hpke_failed)?;
     SealedMemberReturnRequestV1 {
         schema_version: SEALED_MEMBER_RETURN_REQUEST_SCHEMA_VERSION,
         epoch: recipient.epoch,
@@ -182,16 +168,14 @@ pub fn open_member_return_request(
         return Err(EnvelopeCryptoError::InvalidEpoch);
     }
     let (epoch, key_pair) = member_return_hpke_key_pair(state_at_sealed_epoch)?;
-    openmls_rust_crypto::RustCrypto::default()
-        .hpke_open(
-            member_return_hpke_config(),
-            &HpkeCiphertext {
-                kem_output: decoded.kem_output,
-                ciphertext: decoded.ciphertext,
-            },
-            key_pair.private.as_ref(),
-            &member_return_request_info(space_id, epoch, request_id),
-            &[],
-        )
-        .map_err(member_return_hpke_failed)
+    facets_hpke_open(
+        &HpkeCiphertext {
+            kem_output: decoded.kem_output,
+            ciphertext: decoded.ciphertext,
+        },
+        key_pair.private.as_ref(),
+        &member_return_request_info(space_id, epoch, request_id),
+        &[],
+    )
+    .map_err(member_return_hpke_failed)
 }

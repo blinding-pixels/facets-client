@@ -153,6 +153,7 @@ impl FacetsRuntime {
             account_provider: config.account_provider,
             platform_unlock_staging: crate::RuntimePlatformUnlockStaging::default(),
             device_secret_port: None,
+            local_vault: None,
             identity_assertion_source: config.identity_assertion_source,
             unix_clock: config.unix_clock,
             vault_bootstrap_store,
@@ -386,6 +387,9 @@ impl FacetsRuntime {
         cloud_session_refresher: CloudSessionRefresherHandle,
         vault_provider: Box<dyn facets_crypto::VaultWrapProvider>,
     ) -> Result<Self, crate::PersistedRuntimeBootstrapError> {
+        let start_over =
+            crate::bootstrap::vault_bootstrap_secret::finish_requested_start_over(&config).err();
+        let local_vault = config.local_vault();
         let mut bootstrap_secret =
             crate::bootstrap::vault_bootstrap_secret::resolve_vault_bootstrap_secret(
                 config.bootstrap_secret_port.as_ref(),
@@ -474,6 +478,10 @@ impl FacetsRuntime {
             unix_clock: config.unix_clock,
         });
         runtime.device_secret_port = Some(Arc::from(config.bootstrap_secret_port));
+        runtime.local_vault = Some(local_vault);
+        if let Some(error) = start_over {
+            error.record_local_cause(&runtime.runtime_diagnostics_recorder());
+        }
         Ok(runtime)
     }
 

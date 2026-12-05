@@ -1,0 +1,143 @@
+(* INVITE-ADMISSION: "the relay cannot get a key of its choosing admitted" and invite/Welcome secrecy,
+   pre-admission path AND claim path. Attacker = relay/network (serves assertions, KeyPackages,
+   envelopes, claims, mailbox). Clerk's signing key is outside the relay: JWKS is fetched directly
+   from the build-configured Clerk issuer (clerk_jwks_trust.rs). The attacker owns its own
+   Facets/Clerk account (Eve) and gets genuine Clerk countersignatures for Eve's email with any keys.
+   Bob recovered his account: current authority generation g2. A Mac signed out by that recovery
+   (generation g1) had KeyPackages in the relay pool; sign-out purges them
+   (account_devices.rs#sign_out_account_devices_tx), but the attacker here is the relay, which keeps
+   copies, so the purge is not relied on in this model. The attacker is the relay only (in scope); a stolen signed-out Mac is out of scope
+   (threat-model.md).
+   Assertion (identity_assertion.rs): payload (account, handle-of-verified-email,
+   binding pk, inbox pk, generation), self-signature by the binding key, Clerk JWT binding account,
+   sha256(binding pk), sha256(inbox pk), generation and verified email.
+   KeyPackage: (init pk, leaf pk, device certificate signed by the account binding key over
+   (account, device, binding id, leaf pk, generation), leaf signature over the whole)
+   (mls_identity_certificate.rs; openmls.rs). *)
+free acct_b, hb, acct_eve, h_eve, g1, g2, dev1, dev2, bid1, bid2, capinfo, welinfo, mbinfo, v2,
+     sp, ep1, regtok_info, mbox_info, env1, env2, display, w0, w1: bitstring.
+(* w0 = Clerk-countersignature window before Bob's recovery, w1 = the current window. The
+   countersignature is a one-time proof of a verified email; no verifier checks its window
+   (decided 2026-11-10; identity_assertion.rs#verify_counter_jwt). *)
+free clerk_sk, bind_b, inbox_b, leaf2, init2, alice_root: bitstring [private].
+free space_name, gs: bitstring [private].
+event KPGenerated(bitstring, bitstring, bitstring, bitstring).
+event Admitted(bitstring, bitstring, bitstring).          (* pre-admission: space, leaf pk, init pk *)
+event AdmittedClaim(bitstring, bitstring, bitstring).     (* claim path *)
+event BobJoined(bitstring, bitstring).
+
+letfun assertion(acct: bitstring, h: bitstring, bk: bitstring, ipk: bitstring, g: bitstring, w: bitstring) =
+  ((acct, h, pk(bk), ipk, g), sign((acct, h, pk(bk), ipk, g), bk),
+   (w, sign((acct, h, hash(pk(bk)), hash(ipk), g, w), clerk_sk))).
+letfun keypackage(leaf: bitstring, init: bitstring, dev: bitstring, bid: bitstring, g: bitstring) =
+  let cert = ((acct_b, dev, bid, pk(leaf), g), sign((acct_b, dev, bid, pk(leaf), g), bind_b)) in
+  (pk(init), pk(leaf), cert, sign((pk(init), pk(leaf), cert), leaf)).
+
+(* Clerk countersigns the attacker's OWN account with keys of its choice (verified email h_eve). *)
+let ClerkForEve =
+  !in(c, (bpk: bitstring, ipk: bitstring, g: bitstring));
+  out(c, sign((acct_eve, h_eve, hash(bpk), hash(ipk), g, w1), clerk_sk)).
+
+(* Verify a relay-served assertion as verify_countersigned_identity_assertion does, then bind it to the
+   intended recipient (verified_identity_binds_envelope_recipient, runtime_invite_relay_uploads.rs) *)
+letfun checked_assertion(asr: bitstring) =
+  let ((acct: bitstring, h: bitstring, bpk: bitstring, ipk: bitstring, g: bitstring), ss: bitstring, (w: bitstring, cs: bitstring)) = asr in
+  if verify(ss, bpk) = (acct, h, bpk, ipk, g) then                                        (*@selfsig*)
+  if verify(cs, pk(clerk_sk)) = (acct, h, hash(bpk), hash(ipk), g, w) then                (*@clerk*)
+  if acct = acct_b && h = hb then (bpk, ipk, g).                                          (*@binds_recipient*)
+
+(* ---- Pre-admission (issuance_admission.rs) ---- *)
+let InviterPreAdmission =
+  in(c, asr: bitstring);                                       (* relay-served assertion,  *)
+  let (bpk: bitstring, ipk: bitstring, g: bitstring) = checked_assertion(asr) in
+  let token = hkdf(alice_root, (regtok_info, env1)) in
+  new r: bitstring;
+  out(c, (env1, hb, acct_b, g, hpke(ipk, capinfo, (env1, acct_b, hb, g), (space_name, token), r)));   (* upload  *)
+  (* the relay returns one KeyPackage per active device of the invitee's account (consume_key_packages);
+     the inviter runs the checks below on each (issuance_admission.rs#validated_invitee_key_package) and
+     admits each, so this step repeats *)
+  ! in(c, kp: bitstring);
+  let (initpk: bitstring, leafpk: bitstring, ((kacct: bitstring, kdev: bitstring, kbid: bitstring, kleaf: bitstring, kgen: bitstring), certsig: bitstring), kpsig: bitstring) = kp in
+  if kacct = acct_b && kgen = g then                                                       (*@kp_gen*)
+  if kgen = g && verify(certsig, bpk) = (kacct, kdev, kbid, kleaf, kgen) then              (*@chain*)
+  if kleaf = leafpk && verify(kpsig, leafpk) = (initpk, leafpk, ((kacct, kdev, kbid, kleaf, kgen), certsig)) then  (*@leafsig*)
+  event Admitted(sp, leafpk, initpk);
+  new rw: bitstring; new rm: bitstring;
+  let welcome = hpke(initpk, welinfo, sp, (gs, sp), rw) in
+  let cap = hkdf(token, mbox_info) in
+  out(c, (cap, hpke(ipk, mbinfo, (v2, cap), (ep1, welcome), rm))).          (* mailbox,  *)
+
+(* ---- Claim path: inviter (security_invite_admission_ceremony.rs) ---- *)
+let InviterClaim =
+  in(c, asr: bitstring);
+  let (bpk: bitstring, ipk: bitstring, g: bitstring) = checked_assertion(asr) in       (* sealing, runtime_invite_relay_uploads.rs *)
+  new preimage: bitstring; new r: bitstring;
+  let token = hkdf(alice_root, (regtok_info, env2)) in
+  out(c, (env2, hb, acct_b, g, hpke(ipk, capinfo, (env2, acct_b, hb, g), (space_name, token, preimage), r)));
+  in(c, ((=v2, =env2, pre: bitstring, casr: bitstring, ckp: bitstring, cg: bitstring, disp: bitstring), clsig: bitstring));
+  if hash(pre) = hash(preimage) then                                         (* claim secret,  *)
+  let (cbpk: bitstring, cipk: bitstring, cgen: bitstring) = checked_assertion(casr) in  (* security_invite_admission_ceremony.rs *)
+  if cg = cgen then                                                          (* security_invite_admission_ceremony.rs *)
+  (* pin: Alice has no pin for Bob before this claim (first contact); a pin with a higher generation or
+     same generation and different key would refuse (security_invite_admission_ceremony.rs); otherwise introduce. *)
+  let (initpk: bitstring, leafpk: bitstring, ((kacct: bitstring, kdev: bitstring, kbid: bitstring, kleaf: bitstring, kgen: bitstring), certsig: bitstring), kpsig: bitstring) = ckp in
+  if kacct = acct_b && kgen = cgen && kleaf = leafpk then                                  (*  *)
+  if verify(certsig, cbpk) = (kacct, kdev, kbid, kleaf, kgen) then                         (*@chain2*)
+  if verify(kpsig, leafpk) = (initpk, leafpk, ((kacct, kdev, kbid, kleaf, kgen), certsig)) then  (*@leafsig2*)
+  if verify(clsig, leafpk) = (v2, env2, pre, casr, ckp, cg, disp) then                    (*@claimsig*)
+  event AdmittedClaim(sp, leafpk, initpk);
+  new rw: bitstring; new rm: bitstring;
+  let cap = hkdf(token, mbox_info) in
+  out(c, (cap, hpke(cipk, mbinfo, (v2, cap), (ep1, hpke(initpk, welinfo, sp, (gs, sp), rw)), rm))).
+
+(* ---- Bob, current device (generation g2) ---- *)
+let BobClaim =
+  in(c, (=env2, =hb, =acct_b, cg: bitstring, capsule: bitstring));
+  if cg = g2 || cg = g1 then                                                           (* capsule gen <= local gen, invite_inbox.rs *)
+  let (sname: bitstring, token: bitstring, pre: bitstring) = hpke_open(inbox_b, capinfo, (env2, acct_b, hb, cg), capsule) in
+  let kp = keypackage(leaf2, init2, dev2, bid2, g2) in
+  let cl = (v2, env2, pre, assertion(acct_b, hb, bind_b, pk(inbox_b), g2, w1), kp, g2, display) in
+  out(c, (cl, sign(cl, leaf2)));                                           (* cross_account_claim.rs *)
+  let cap = hkdf(token, mbox_info) in
+  in(c, (=cap, sealed: bitstring));                                        (* mailbox fetch by capability *)
+  let (=ep1, w: bitstring) = hpke_open(inbox_b, mbinfo, (v2, cap), sealed) in
+  let (g: bitstring, =sp) = hpke_open(init2, welinfo, sp, w) in
+  event BobJoined(env2, g).
+(* pre-admitted invitee: opens the capsule, derives the capability, opens the stored Welcome *)
+let BobPre =
+  in(c, (=env1, =hb, =acct_b, cg: bitstring, capsule: bitstring));
+  if cg = g2 || cg = g1 then
+  let (sname: bitstring, token: bitstring) = hpke_open(inbox_b, capinfo, (env1, acct_b, hb, cg), capsule) in
+  let cap = hkdf(token, mbox_info) in
+  in(c, (=cap, sealed: bitstring));
+  let (=ep1, w: bitstring) = hpke_open(inbox_b, mbinfo, (v2, cap), sealed) in
+  let (g: bitstring, =sp) = hpke_open(init2, welinfo, sp, w) in
+  event BobJoined(env1, g).
+
+query l: bitstring, i: bitstring, g: bitstring; event(Admitted(sp, l, i)) ==> event(KPGenerated(acct_b, g, l, i)).
+query l: bitstring, i: bitstring; event(AdmittedClaim(sp, l, i)) ==> event(KPGenerated(acct_b, g2, l, i)).
+query l: bitstring, i: bitstring, g: bitstring; event(AdmittedClaim(sp, l, i)) ==> event(KPGenerated(acct_b, g, l, i)).
+query attacker(space_name).
+query attacker(gs).
+(* sanity *)
+query event(BobJoined(env1, gs)).      (* honest pre-admission completes end to end *)
+query event(BobJoined(env2, gs)).      (* honest claim path completes end to end *)
+(* Accepted limitation (2026-11-11): with no
+   pin yet, a relay that serves Bob's pre-recovery assertion and a pooled KeyPackage of a Mac that
+   recovery signed out gets that Mac pre-admitted. The key is still one Bob's account made (first
+   query); the relay gains no key and no secret. *)
+(* No control can show the generation-equality checks matter now; one line each:
+   @kp_gen (pre_admission_claim_request): the relay can serve the g1 assertion with the g1 KeyPackage, so equal generations admit nothing new.
+   @chain's kgen = g (mls_identity_certificate.rs#validate_payload_header): recovery keeps the binding key, so a g1 certificate verifies under the g2 assertion's key and its key is still Bob's. *)
+query l: bitstring, i: bitstring; event(Admitted(sp, l, i)) ==> event(KPGenerated(acct_b, g2, l, i)).
+
+process
+  out(c, pk(clerk_sk));
+  out(c, assertion(acct_b, hb, bind_b, pk(inbox_b), g2, w1));              (* published, current *)
+  out(c, assertion(acct_b, hb, bind_b, pk(inbox_b), g1, w0));              (* pre-recovery assertion *)
+  new leaf1: bitstring; new init1: bitstring;
+  event KPGenerated(acct_b, g1, pk(leaf1), pk(init1));
+  out(c, keypackage(leaf1, init1, dev1, bid1, g1));                         (* signed-out Mac's pooled KP *)
+  event KPGenerated(acct_b, g2, pk(leaf2), pk(init2));
+  out(c, keypackage(leaf2, init2, dev2, bid2, g2));
+  ( ClerkForEve | !InviterPreAdmission | !InviterClaim | !BobClaim | !BobPre )

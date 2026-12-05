@@ -806,59 +806,9 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 let claim_handle = stored.intended_recipient_binding.claim_handle.as_deref()?;
                 self.resolve_invite_recipient_account_with_transport(&mut *transport, claim_handle)
             });
-        let mut issued_record = new_invite_authority_record_from_stored(stored);
-        if issued_record
-            .intended_recipient_binding
-            .account_subject
-            .is_none()
-        {
-            if let Some(account_subject) = recipient_account_subject.as_deref() {
-                match facets_store::bind_invite_canonical_payload(
-                    &issued_record.invite_id,
-                    &issued_record.space_id,
-                    issued_record.role,
-                    issued_record.accepted_epoch,
-                    &issued_record.inviter_binding.participant_id,
-                    &issued_record.inviter_binding.device_id,
-                    &issued_record.inviter_binding.device_binding_id,
-                    &issued_record.inviter_binding.account_subject,
-                    Some(account_subject),
-                    issued_record
-                        .intended_recipient_binding
-                        .claim_handle
-                        .as_deref(),
-                    &issued_record.authority_event_id,
-                    &issued_record.actor_binding.participant_id,
-                    &issued_record.actor_binding.device_id,
-                    &issued_record.actor_binding.device_binding_id,
-                    &issued_record.actor_binding.account_subject,
-                    issued_record.delegation_authority_event_id.as_deref(),
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                ) {
-                    Ok(canonical_payload_hash) => {
-                        issued_record.canonical_payload_hash = canonical_payload_hash;
-                        issued_record.intended_recipient_binding.account_subject =
-                            Some(account_subject.to_string());
-                    }
-                    Err(error) => {
-                        self.diagnostics.record_invite_error_causes(
-                            crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,
-                            &error,
-                        );
-                        return self.record_invite_issuance_admission_pending(
-                            InviteAdmissionRefusal::InviteInvalid,
-                        );
-                    }
-                }
-            }
-        }
         let Some(pre_admission) =
             super::issuance_admission::IssuedInvitePreAdmission::for_resolved_recipient(
-                issued_record,
+                new_invite_authority_record_from_stored(stored),
                 recipient_account_subject,
             )
         else {
@@ -866,14 +816,11 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 InviteAdmissionRefusal::IssuanceAdmissionPending,
             );
         };
-        match self.reserve_recipient_key_package_and_record_pre_admitted_claim(
+        self.reserve_recipient_key_package_and_record_pre_admitted_claim(
             transport,
             pre_admission,
             envelope,
-        ) {
-            Ok(recorded) => self.settle_recorded_pre_admitted_invite_admission(recorded),
-            Err(outcome) => outcome,
-        }
+        )
     }
 
     pub fn drain_pending_invite_relay_package_uploads_from_configured_relay(

@@ -15,6 +15,7 @@ import type {
   PollSyncLinkOutcomeRequestDto,
   ProfileAvatarEditResultDto,
   RecoveryPhraseFlowResultDto,
+  FirstRunStepDto,
   SaveProfileRegistrationIntentRequestDto,
 } from "@facets/contracts";
 import { usePlatform } from "../../platform/context";
@@ -40,6 +41,7 @@ interface AccountStatusContextValue {
     options?: { refresh?: boolean }
   ) => Promise<BackendCommandDto>;
   createUnlockKey: () => Promise<BackendCommandDto>;
+  finishFirstRunStep: (step: FirstRunStepDto) => Promise<BackendCommandDto>;
   beginProfileAvatarEdit: () => Promise<ProfileAvatarEditResultDto>;
   beginProfileAvatarRecrop: () => Promise<ProfileAvatarEditResultDto>;
   commitProfileAvatar: (
@@ -329,6 +331,8 @@ export const AccountStatusProvider = ({
       completeOnboardingProfile,
       createUnlockKey: () =>
         runAccountMutation(() => createUnlockKeyMutation.mutateAsync()),
+      finishFirstRunStep: (step) =>
+        runAccountMutation(() => accountAdapter.finishFirstRunStep({ step })),
       beginProfileAvatarEdit: () =>
         runReportedAccountMutation(() => beginProfileAvatarEditMutation.mutateAsync(), {
           refresh: false,
@@ -356,6 +360,7 @@ export const AccountStatusProvider = ({
       syncLinkFlow
     }),
     [
+      accountAdapter,
       accountStatus,
       beginBootstrapMutation,
       beginProfileAvatarEditMutation,

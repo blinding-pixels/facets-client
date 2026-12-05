@@ -20,10 +20,4 @@ impl IdentityRuntimeHost for FacetsRuntime {
     ) -> Result<Vec<crate::SpaceSyncGrant>, crate::RuntimeSyncStartError> {
         crate::runtime_capabilities::RuntimeSpaceAccess::locally_authorized_space_grants(self)
     }
-    fn configured_relay_http_client(
-        &self,
-        config: facets_sync::RelayClientConfig,
-    ) -> Result<facets_sync::HttpRelayClient, facets_sync::RelayClientError> {
-        self.sync.configured_relay_http_client(config)
-    }
 }

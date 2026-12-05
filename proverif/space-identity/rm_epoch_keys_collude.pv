@@ -1,0 +1,128 @@
+(* RM-COLLUDE: removal of Mallory from Space sc, epoch e1 -> e2, attacker = relay/storage/network
+   COLLUDING with the removed member (strongest case; threat-model.md).
+   Mallory starts with everything she legitimately had: epoch-1 group secret, her MLS leaf key,
+   her member key. Remaining members: Alice (remover/author), Carol (receiver).
+   Key derivations are the code's, composed across the removal:
+     MLS key schedule (OpenMLS, abstracted to its documented shape): es2 = KDF(es1, commit_secret);
+       commit_secret reaches remaining leaves only through UpdatePath HPKE to their leaf keys
+       (remove_members_from_openmls_group, crates/facets-crypto/src/mls/openmls.rs;
+        finish_openmls_membership_commit ).
+     document exporter = export_secret("facets-space-document-epoch-v1", scope)
+       (crates/facets-crypto/src/mls/openmls_group_state.rs)
+     aead/nonce keys = HKDF(salt, exporter, LP(domain)||LP(scope)||LP(epoch))   (document_epoch.rs)
+     nonce = HMAC(nonce_key, coords||sha256(padded body))[..12]                 (document_epoch.rs)
+     file content key FRESH per revision (files_plaintext_ingest_pipeline.rs); preview key =
+       HKDF(fck, "facets-file-preview-key-v1") (file_content_key.rs); fck carried in a file-tree
+       op sent as an MLS private message at grant.accepted_epoch (tree_sync_transport.rs)
+     join-bundle part sealed with the document key at seal_epoch = accepted epoch
+       (join_bundle_send.rs; project_document_lane_authorship.rs; document_join_bundle.rs) *)
+free label_salt, sc, lane, tree_stream, e1, e2, alice_p, alice_dev, carol_p, carol_dev, mal_p, mal_dev,
+     frontier1, frontier2, doc1, upd, profile_doc, sigdom, bodydom, aaddom, noncedom, v4,
+     exp_label, aead_salt, nonce_salt, commit_label, path_info, app_label, handshake_label,
+     preview_info, file1, rev2, frame0, bundle_dom, bundle_sigdom, part0, count1, dave_dev,
+     commitdom: bitstring.
+free pos_pre, pos_post: bitstring.   (* relay position class vs the removal manifest's frozen head *)
+free es1, alice_leaf, carol_leaf, mal_leaf: bitstring [private].
+free m_before, m_after, f_after, bundle_state_after: bitstring [private].
+table authority(bitstring, bitstring, bitstring, bitstring).   (* Carol's local authority: participant,
+   device, signing pk, epoch at which the device grant is valid: device_grant_is_valid_at,
+   granted <= e < revoked (project_document_lane_replay_apply.rs; frontier.rs) *)
+event Authored(bitstring, bitstring, bitstring, bitstring).   (* participant, epoch, sequence, body *)
+event Applied(bitstring, bitstring, bitstring, bitstring).
+
+letfun exporter(es: bitstring) = hkdf(es, (exp_label, sc)).
+letfun dockey(es: bitstring, e: bitstring) = hkdf((aead_salt, exporter(es)), (sc, e)).
+letfun noncekey(es: bitstring, e: bitstring) = hkdf((nonce_salt, exporter(es)), (sc, e)).
+letfun labelkey(es: bitstring, e: bitstring) = hkdf((label_salt, exporter(es)), (sc, e)).
+letfun coords(e: bitstring, p: bitstring, d: bitstring, fr: bitstring, seq: bitstring) =
+  (sc, lane, e, p, d, fr, e, seq).
+letfun sigmsg(e: bitstring, seq: bitstring, p: bitstring, d: bitstring, fr: bitstring, bdy: bitstring) =
+  (sigdom, sc, lane, e, seq, profile_doc, upd, p, d, fr, e, hash(bdy)).   (* openmls_device_signing.rs *)
+letfun appkey(es: bitstring, e: bitstring, stream: bitstring) = hkdf(es, (app_label, sc, stream, e)).
+
+(* Document lane author (project_document_lane_authorship.rs): returns the wire envelope *)
+letfun docenv(es: bitstring, e: bitstring, fr: bitstring, seq: bitstring, m: bitstring) =
+  let unsigned = (bodydom, v4, upd, doc1, m) in
+  let sg = sign(sigmsg(e, seq, alice_p, alice_dev, fr, unsigned), alice_leaf) in
+  let bdy = (unsigned, sg) in
+  let co = coords(e, alice_p, alice_dev, fr, seq) in
+  let n = hmac(noncekey(es, e), (noncedom, co, hash(bdy))) in
+  (sc, lane, e, seq, profile_doc, upd, n, aead(dockey(es, e), n, (aaddom, co), bdy),
+   (alice_p, alice_dev, e, seq, profile_doc, fr, e)).
+
+(* Carol's receive at accepted epoch e2 (verified_document_lane_body, project_document_lane_replay_apply.rs).
+   Only two epoch branches exist: envelope.epoch > accepted -> EpochMismatch ; envelope.epoch <
+   accepted requires a retained frontier with frontier_epoch == envelope.epoch . *)
+let CarolRecv(es: bitstring, e: bitstring, fr: bitstring) =
+  in(c, ((=sc, =lane, =e, seq: bitstring, =profile_doc, =upd, n: bitstring, ct: bitstring,
+         (p: bitstring, d: bitstring, signed_e: bitstring, hseq: bitstring, hprof: bitstring, hfr: bitstring, hfe: bitstring)),
+         pos: bitstring));                                            (* relay_sequence chosen by the (colluding) relay *)
+  if signed_e = e && hseq = seq && hprof = profile_doc then          (* parse_relay_signed_header frontier.rs *)
+  if hfr = fr && hfe = e then                                         (* validate_frontier_binding / epoch state *)
+  let co = coords(e, p, d, fr, seq) in
+  let bdy = aead_open(dockey(es, e), n, (aaddom, co), ct) in          (* open_document_lane_body  *)
+  if n = hmac(noncekey(es, e), (noncedom, co, hash(bdy))) then        (* nonce recompute, document_epoch.rs *)
+  let ((=bodydom, =v4, =upd, =doc1, m: bitstring), sg: bitstring) = bdy in
+  get authority(=p, =d, dk, =e) in                                    (* participant/device valid at epoch;
+                                                                         removed_at <= frontier_epoch refused *)
+  if verify(sg, dk) = sigmsg(e, seq, p, d, fr, (bodydom, v4, upd, doc1, m)) then   (*@sigcheck*)
+  (* removed-device row line (removed_device_row_line.rs): rows of a participant removed at R=e2
+     with row_epoch < R are refused unless relay_sequence <= the frozen head in the removal manifest *)
+  if p = mal_p && e = e1 && pos <> pos_pre then 0 else                    (*@cutoff*)
+  event Applied(p, e, seq, m).
+
+(* Carol learns e2 only by processing Alice's commit: UpdatePath secret HPKE'd to her leaf. *)
+let Carol =
+  in(c, (=sc, =e1, =commitdom, pathct: bitstring));
+  let cs = hpke_open(carol_leaf, path_info, (sc, e1), pathct) in
+  let es2 = hkdf(es1, (commit_label, cs)) in
+  (!CarolRecv(es2, e2, frontier2)) | (!CarolRecv(es1, e1, frontier1)).
+
+let Alice =
+  event Authored(alice_p, e1, frontier1, m_before);
+  out(c, docenv(es1, e1, frontier1, frontier1, m_before));             (* pre-removal content: prior access *)
+  new cs: bitstring; new r: bitstring; new r2: bitstring;
+  let es2 = hkdf(es1, (commit_label, cs)) in
+  out(c, (sc, e1, commitdom, hpke(pk(carol_leaf), path_info, (sc, e1), cs, r)));
+  (*@path_to_removed*)
+  (* Alice now knows the removal: authority accepted_epoch = e2 == latest keying epoch, and sealing
+     uses the group at accepted_epoch (project_document_lane_authorship.rs;
+     sync_authority_conversion.rs; queued older rows resealed publish_outbox.rs) *)
+  let seal_es = es2 in let seal_e = e2 in let seal_fr = frontier2 in            (*@seal_doc*)
+  event Authored(alice_p, seal_e, frontier2, m_after);
+  out(c, docenv(seal_es, seal_e, seal_fr, frontier2, m_after));
+  (* file revision created after removal is known *)
+  new fck: bitstring; new nf: bitstring; new nt: bitstring;
+  let tree_es = es2 in let tree_e = e2 in                                       (*@tree_epoch*)
+  out(c, (sc, tree_stream, tree_e, nt, aead(appkey(tree_es, tree_e, tree_stream), nt, (sc, tree_stream, tree_e),
+          (file1, rev2, fck, hash((sc, rev2, fck))))));
+  out(c, (rev2, nf, aead(fck, nf, (rev2, sc, frame0), f_after)));             (* object store frame *)
+  new np: bitstring;
+  out(c, (rev2, np, aead(hkdf(fck, preview_info), np, (rev2, sc, frame0), (preview_info, f_after))));
+  (* join bundle part for a joiner admitted after the removal *)
+  let bundle_es = es2 in let bundle_e = e2 in                                   (*@bundle_epoch*)
+  let bid = hmac(labelkey(bundle_es, bundle_e), (bundle_dom, bundle_e, doc1, hash(bundle_state_after))) in
+  let hdr = (sc, bundle_e, bid, part0, count1, alice_dev) in
+  let psig = sign((bundle_sigdom, hdr, hash(bundle_state_after)), alice_leaf) in
+  let pn = hmac(noncekey(bundle_es, bundle_e), (bundle_dom, hdr, hash((bundle_state_after, psig)))) in
+  out(c, (hdr, pn, aead(dockey(bundle_es, bundle_e), pn, (bundle_dom, hdr), (bundle_state_after, psig)))).
+
+query attacker(m_after).
+query attacker(f_after).
+query attacker(bundle_state_after).
+(* an honest author's row is applied only at the epoch and sequence it was sealed for, although Mallory
+   holds the epoch-1 key *)
+query e: bitstring, s: bitstring, m: bitstring; event(Applied(alice_p, e, s, m)) ==> event(Authored(alice_p, e, s, m)).
+(* sanity: honest post-removal content is applied; Mallory's own epoch-1 rows are still applied *)
+query event(Applied(alice_p, e2, frontier2, m_after)).
+query s: bitstring, m: bitstring; event(Applied(mal_p, e1, s, m)).
+(* NOTE: the colluding relay chooses relay positions, so it can place Mallory's late epoch-1 row under the
+   frozen head; that is history rewriting, excluded by threat-model.md. Model rm_writes_honest_relay
+   checks the write side with an honest relay. *)
+
+process
+  out(c, (es1, mal_leaf, pk(alice_leaf), pk(carol_leaf)));          (* Mallory's prior knowledge + public keys *)
+  insert authority(alice_p, alice_dev, pk(alice_leaf), e1);
+  insert authority(alice_p, alice_dev, pk(alice_leaf), e2);
+  insert authority(mal_p, mal_dev, pk(mal_leaf), e1);               (* granted e1, revoked at e2 *)
+  (!Alice | !Carol)

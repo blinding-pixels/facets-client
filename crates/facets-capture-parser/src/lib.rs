@@ -51,13 +51,14 @@ impl CaptureParser {
         Ok(Self {})
     }
 
+    pub fn warm_up(&self) -> Result<(), CaptureParserError> {
+        #[cfg(feature = "onnx")]
+        return self.kalandar.warm_up();
+        #[cfg(not(feature = "onnx"))]
+        Ok(())
+    }
+
     pub fn preview_capture(&self, request: CapturePreviewRequest) -> CapturePreviewResult {
-        if !capture_timezone_is_known(&request.timezone) {
-            return CapturePreviewResult::unsupported(
-                "capture-timezone-invalid",
-                "Capture preview needs a known time zone.",
-            );
-        }
         #[cfg(feature = "onnx")]
         return self.kalandar.preview_capture(request);
         #[cfg(not(feature = "onnx"))]

@@ -90,6 +90,7 @@ pub struct SpaceOperationalDayItemDto {
     pub open: bool,
     pub upcoming: bool,
     pub overdue: bool,
+    pub backlog: bool,
     pub priority: Option<String>,
     pub location: Option<String>,
     pub repeats: Option<String>,
@@ -112,12 +113,23 @@ pub struct SpaceOperationalDateDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct SpaceOperationalOpenTodayDto {
+    pub space_id: SpaceId,
+    pub source_project_id: Option<String>,
+    pub count: u32,
+}
+
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct SpaceOperationalDaysDto {
     pub today: String,
     pub time_zone: String,
     pub days: Vec<SpaceOperationalDateDto>,
     pub undated: Vec<SpaceOperationalDayItemDto>,
     pub overdue: Vec<SpaceOperationalDateDto>,
+    pub open_today: Vec<SpaceOperationalOpenTodayDto>,
     pub previous: String,
     pub next: String,
     pub unreadable_spaces: u32,
@@ -156,6 +168,7 @@ pub fn load_space_operational_day(
     )
     .surfaces;
     let mut overdue = Vec::new();
+    let mut open_today = Vec::new();
     let (first, length, days, undated) = match request.range {
         SpaceOperationalDayRangeDto::Today => {
             overdue = clock
@@ -168,12 +181,9 @@ pub fn load_space_operational_day(
                     (!day.items.is_empty()).then_some(day)
                 })
                 .collect();
-            (
-                clock.today,
-                1,
-                clock.occurrences(clock.today, 1, &surfaces),
-                Vec::new(),
-            )
+            let today = clock.occurrences(clock.today, 1, &surfaces);
+            open_today = count_open_today(&surfaces, &today);
+            (clock.today, 1, today, Vec::new())
         }
         SpaceOperationalDayRangeDto::Week { of } => {
             let anchor = of
@@ -216,6 +226,9 @@ pub fn load_space_operational_day(
         .filter(|at| *at > now)
         .chain([Day::of(clock.today, zone).end])
         .fold(next_hour, DateTime::min);
+    if let Ok(at_unix_ms) = u64::try_from(changes_at.timestamp_millis()) {
+        runtime.sync_service_host().note_read_change_at(at_unix_ms);
+    }
     SpaceOperationalDaysDto {
         next_hour: next_hour.to_rfc3339_opts(SecondsFormat::Millis, true),
         changes_at: changes_at.to_rfc3339_opts(SecondsFormat::Millis, true),
@@ -224,6 +237,7 @@ pub fn load_space_operational_day(
         days,
         undated,
         overdue,
+        open_today,
         previous: text(first - Duration::days(1)),
         next: text(first + Duration::days(length)),
         unreadable_spaces: surfaces
@@ -245,6 +259,36 @@ pub fn load_space_operational_day(
             }
         },
     }
+}
+
+fn count_open_today(
+    surfaces: &[SpaceOperationalSurfaceDto],
+    today: &[SpaceOperationalDateDto],
+) -> Vec<SpaceOperationalOpenTodayDto> {
+    let mut counts: BTreeMap<(SpaceId, Option<String>), u32> = surfaces
+        .iter()
+        .filter(|surface| surface.records.is_some())
+        .map(|surface| ((surface.space_id.clone(), None), 0))
+        .collect();
+    for item in today
+        .iter()
+        .flat_map(|day| &day.items)
+        .filter(|item| item.open)
+    {
+        for project in std::iter::once(None).chain(item.source_project_id.clone().map(Some)) {
+            *counts.entry((item.space_id.clone(), project)).or_default() += 1;
+        }
+    }
+    counts
+        .into_iter()
+        .map(
+            |((space_id, source_project_id), count)| SpaceOperationalOpenTodayDto {
+                space_id,
+                source_project_id,
+                count,
+            },
+        )
+        .collect()
 }
 
 fn text(date: NaiveDate) -> String {
@@ -424,7 +468,17 @@ impl DayReading<'_> {
                         )
                     }),
                 };
-                place(Record::event(event, span), start, None);
+                let ahead = match &event.schedule {
+                    SpaceOperationalEventScheduleDto::At { start_at, .. } => next(
+                        start_at,
+                        self.now.to_rfc3339_opts(SecondsFormat::Millis, true),
+                    ),
+                    SpaceOperationalEventScheduleDto::Date { start_date, .. } => {
+                        next(start_date, text(self.today - Duration::days(1)))
+                    }
+                }
+                .is_some();
+                place(Record::event(event, span, ahead), start, None);
             }
             for reminder in &records.reminders {
                 let (at, overdue) = self.reminder_at(reminder);
@@ -468,6 +522,7 @@ struct Record<'a> {
     recurrence: &'a Value,
     overdue_at: Option<DateTime<Utc>>,
     span: Option<Duration>,
+    ahead: bool,
 }
 
 impl<'a> Record<'a> {
@@ -486,10 +541,11 @@ impl<'a> Record<'a> {
             recurrence: &task.recurrence,
             overdue_at: None,
             span: None,
+            ahead: false,
         }
     }
 
-    fn event(event: &'a SpaceOperationalEventDto, span: Duration) -> Self {
+    fn event(event: &'a SpaceOperationalEventDto, span: Duration, ahead: bool) -> Self {
         Self {
             kind: SpaceOperationalDayItemKindDto::Event,
             id: &event.id,
@@ -501,6 +557,7 @@ impl<'a> Record<'a> {
             recurrence: &event.recurrence,
             overdue_at: None,
             span: Some(span),
+            ahead,
         }
     }
 
@@ -525,6 +582,7 @@ impl<'a> Record<'a> {
             recurrence: &reminder.schedule.recurrence,
             overdue_at,
             span: None,
+            ahead: false,
         }
     }
 
@@ -539,6 +597,17 @@ impl<'a> Record<'a> {
     ) -> SpaceOperationalDayItemDto {
         let on_day = |at: &DateTime<Utc>| on == Some(at.with_timezone(&clock.zone).date_naive());
         let starts = at.filter(on_day);
+        let overdue = match self.kind {
+            SpaceOperationalDayItemKindDto::Task => {
+                self.state == SpaceOperationalItemStateDto::Todo
+                    && at.map_or_else(
+                        || on.is_some_and(|on| on < clock.today),
+                        |at| at < clock.now,
+                    )
+            }
+            SpaceOperationalDayItemKindDto::Reminder => at.is_some() && at == self.overdue_at,
+            SpaceOperationalDayItemKindDto::Event => false,
+        };
         SpaceOperationalDayItemDto {
             id: format!("{space_id}.{id}"),
             record_id: self.id.to_owned(),
@@ -557,21 +626,17 @@ impl<'a> Record<'a> {
                 self.state,
                 SpaceOperationalItemStateDto::Todo | SpaceOperationalItemStateDto::Scheduled
             ),
-            upcoming: at.map_or_else(
-                || on.is_some_and(|on| on >= clock.today),
-                |at| at >= clock.now,
-            ),
-            overdue: match self.kind {
-                SpaceOperationalDayItemKindDto::Task => {
-                    self.state == SpaceOperationalItemStateDto::Todo
-                        && at.map_or_else(
-                            || on.is_some_and(|on| on < clock.today),
-                            |at| at < clock.now,
-                        )
-                }
-                SpaceOperationalDayItemKindDto::Reminder => at.is_some() && at == self.overdue_at,
-                SpaceOperationalDayItemKindDto::Event => false,
-            },
+            upcoming: self.ahead
+                || at.map_or_else(
+                    || on.is_some_and(|on| on >= clock.today),
+                    |at| at >= clock.now,
+                ),
+            overdue,
+            backlog: overdue
+                || (self.kind == SpaceOperationalDayItemKindDto::Task
+                    && self.state == SpaceOperationalItemStateDto::Todo
+                    && at.is_none()
+                    && on == Some(clock.today)),
             priority: self.priority.clone(),
             location: self.location.clone(),
             repeats: self
@@ -634,7 +699,7 @@ impl Day {
                     {
                         if from >= self.start || from + span > self.start {
                             push(
-                                Record::event(event, span),
+                                Record::event(event, span, false),
                                 format!("{}@{}", event.id, from.timestamp_millis()),
                                 Some(from),
                                 recurrence
@@ -657,7 +722,7 @@ impl Day {
                     for from in self.dates(runtime, start, recurrence.as_deref(), self.date - span)
                     {
                         push(
-                            Record::event(event, Duration::zero()),
+                            Record::event(event, Duration::zero(), false),
                             format!("{}@{from}", event.id),
                             None,
                             recurrence.as_ref().map(|_| text(from)),

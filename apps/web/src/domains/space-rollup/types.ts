@@ -1,4 +1,4 @@
-import type { SpacesReadModelProjectDto } from "@facets/contracts";
+import type { SpaceOperationalDaysDto, SpacesReadModelProjectDto } from "@facets/contracts";
 import type { CalendarEventDraft } from "../calendar";
 import type { ReminderRecord } from "../reminder";
 import type { TaskRecord } from "../task";
@@ -25,10 +25,10 @@ export interface SpaceRollupProjection {
 }
 
 export interface BuildSpaceRollupInput {
-  now: Date;
   projects: SpacesReadModelProjectDto[];
   tasks: TaskRecord[];
   events: CalendarEventDraft[];
+  records: SpaceOperationalDaysDto | null;
   reminders: ReminderRecord[];
   unreadReason: string | null;
 }

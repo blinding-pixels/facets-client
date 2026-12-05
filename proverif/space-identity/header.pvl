@@ -1,0 +1,24 @@
+set unifyDerivation = false.   (* derivation display/trace reconstruction only; does not change what is proved *)
+(* ===== Shared primitives (v2). Symbolic, perfect crypto (breaking modern crypto is out of scope,
+   threat-model.md). Every constructor below is used only the way the cited code uses it. ===== *)
+free c: channel.                       (* attacker-visible: relay/storage/network view, stored rows *)
+type key.
+fun hash(bitstring): bitstring.
+fun hkdf(bitstring, bitstring): bitstring.          (* HKDF-SHA256(ikm, info||context) *)
+fun hmac(bitstring, bitstring): bitstring.          (* HMAC-SHA256(key, msg) *)
+(* Ed25519 *)
+fun pk(bitstring): bitstring.
+fun sign(bitstring, bitstring): bitstring.
+reduc forall m: bitstring, k: bitstring; verify(sign(m, k), pk(k)) = m.
+reduc forall m: bitstring, k: bitstring; getmsg(sign(m, k)) = m.     (* Ed25519 sigs do not hide m *)
+(* AES-256-GCM: key, nonce, aad, plaintext *)
+fun aead(bitstring, bitstring, bitstring, bitstring): bitstring.
+reduc forall k: bitstring, n: bitstring, a: bitstring, m: bitstring;
+  aead_open(k, n, a, aead(k, n, a, m)) = m.
+(* HPKE base mode, X-Wing KEM (ML-KEM-768 with X25519) / HKDF-SHA256 / AES-256-GCM since #1271:
+   recipient pk, info, aad, plaintext, ephemeral. A KEM is a KEM here, so the swap changes no result. *)
+fun hpke(bitstring, bitstring, bitstring, bitstring, bitstring): bitstring.
+reduc forall sk: bitstring, i: bitstring, a: bitstring, m: bitstring, r: bitstring;
+  hpke_open(sk, i, a, hpke(pk(sk), i, a, m, r)) = m.
+reduc forall p: bitstring, i: bitstring, a: bitstring, m: bitstring, r: bitstring;
+  hpke_enc(hpke(p, i, a, m, r)) = pk(r).                (* KEM output is public *)

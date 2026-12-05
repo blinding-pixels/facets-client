@@ -7,6 +7,7 @@ import { SharedDeferredSurface } from "../SharedDeferredSurface";
 import type { SharedSurfaceRuntime } from "../../types";
 import { BusyButton } from "../../../../ui/BusyButton";
 import { RepeatDeleteDialog } from "../RepeatDeleteDialog/RepeatDeleteDialog";
+import { PutItInField } from "../PutItInField/PutItInField";
 
 interface SharedCalendarSurfaceProps {
   readOnly?: boolean;
@@ -131,7 +132,7 @@ export const SharedCalendarSurface = ({ readOnly = false, runtime }: SharedCalen
             className="rounded-control border border-border-muted bg-surface px-sm py-xs text-body-sm text-text"
             value={title}
             onChange={(currentEvent) => setTitle(currentEvent.target.value)}
-            placeholder="Shared-surface architecture review"
+            placeholder="Lunch with Sam"
           />
         </div>
         <label className="flex items-center gap-xs text-label-sm font-semibold text-text">
@@ -182,27 +183,14 @@ export const SharedCalendarSurface = ({ readOnly = false, runtime }: SharedCalen
               onChange={(currentEvent) => setAlertAt(currentEvent.target.value)}
             />
           </label>
-          <label className="grid gap-2xs text-label-sm font-semibold text-text">
-            Scope
-            <select
-              className="rounded-control border border-border-muted bg-surface px-sm py-xs text-body-sm text-text"
-              value={targetId}
-              onChange={(currentEvent) => preview.pickTarget(currentEvent.target.value)}
-            >
-              {runtime.calendarMutations.targets.map((target) => (
-                <option key={target.id} value={target.id}>
-                  {target.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <PutItInField targets={runtime.calendarMutations.targets} value={targetId} onChange={preview.pickTarget} />
           <label className="grid gap-2xs text-label-sm font-semibold text-text col-span-2">
             Location
             <input
               className="rounded-control border border-border-muted bg-surface px-sm py-xs text-body-sm text-text"
               value={location}
               onChange={(currentEvent) => setLocation(currentEvent.target.value)}
-              placeholder="Facets desktop"
+              placeholder="Corner café"
             />
           </label>
         </div>

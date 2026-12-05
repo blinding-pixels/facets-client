@@ -27,12 +27,20 @@ pub struct BlockingEpochReservationClient {
 impl BlockingMembershipPreflightClient {
     pub fn prepare(
         diagnostics: Arc<RuntimeDiagnosticsRecorder>,
+        client: &reqwest::blocking::Client,
         config: &facets_sync::RelayClientConfig,
         space_id: &facets_sync::SpaceId,
         request: facets_sync::SpaceAdmissionPreflightRequest,
     ) -> Result<Self, facets_sync::RelayClientError> {
-        prepare_blocking_membership_request(diagnostics, config, space_id, "preflight", &request)
-            .map(Self)
+        prepare_blocking_membership_request(
+            diagnostics,
+            client,
+            config,
+            space_id,
+            "preflight",
+            &request,
+        )
+        .map(Self)
     }
 }
 
@@ -65,12 +73,20 @@ impl BlockingMembershipPreflightTransport for BlockingMembershipPreflightClient 
 impl BlockingMembershipReconciliationClient {
     pub fn prepare(
         diagnostics: Arc<RuntimeDiagnosticsRecorder>,
+        client: &reqwest::blocking::Client,
         config: &facets_sync::RelayClientConfig,
         space_id: &facets_sync::SpaceId,
         request: facets_sync::SpaceMembershipReconciliationRequest,
     ) -> Result<Self, facets_sync::RelayClientError> {
-        prepare_blocking_membership_request(diagnostics, config, space_id, "reconcile", &request)
-            .map(Self)
+        prepare_blocking_membership_request(
+            diagnostics,
+            client,
+            config,
+            space_id,
+            "reconcile",
+            &request,
+        )
+        .map(Self)
     }
 }
 
@@ -111,12 +127,14 @@ impl BlockingMembershipReconciliationTransport for BlockingMembershipReconciliat
 impl BlockingAdmissionDocumentPartsUploadClient {
     pub fn prepare(
         diagnostics: Arc<RuntimeDiagnosticsRecorder>,
+        client: &reqwest::blocking::Client,
         config: &facets_sync::RelayClientConfig,
         space_id: &facets_sync::SpaceId,
         request: &facets_sync::SpaceAdmissionDocumentPartsUploadRequest,
     ) -> Result<Self, facets_sync::RelayClientError> {
         prepare_blocking_membership_request(
             diagnostics,
+            client,
             config,
             space_id,
             "admission-document-parts",
@@ -156,6 +174,7 @@ impl BlockingAdmissionDocumentPartsUploadTransport for BlockingAdmissionDocument
 impl BlockingEpochReservationClient {
     pub fn prepare(
         diagnostics: Arc<RuntimeDiagnosticsRecorder>,
+        client: &reqwest::blocking::Client,
         config: &facets_sync::RelayClientConfig,
         space_id: &facets_sync::SpaceId,
         request: facets_sync::ScopeEpochReservationRequest,
@@ -164,6 +183,7 @@ impl BlockingEpochReservationClient {
         Ok(Self {
             request: prepare_blocking_membership_request(
                 diagnostics,
+                client,
                 config,
                 space_id,
                 "reserve-epoch",
@@ -217,6 +237,7 @@ fn membership_request_url_refusal<E: std::error::Error>(
 
 fn prepare_blocking_membership_request(
     diagnostics: Arc<RuntimeDiagnosticsRecorder>,
+    client: &reqwest::blocking::Client,
     config: &facets_sync::RelayClientConfig,
     space_id: &facets_sync::SpaceId,
     operation: &str,
@@ -246,12 +267,9 @@ fn prepare_blocking_membership_request(
                 .path(),
             &body,
         )?;
-    let client = reqwest::blocking::Client::builder()
-        .timeout(config.timeout)
-        .build()
-        .map_err(facets_sync::RelayClientError::from_reqwest_transport)?;
     let mut http_request = client
         .post(url)
+        .timeout(config.timeout)
         .header(reqwest::header::CONTENT_TYPE, "application/json")
         .body(body);
     for (name, value) in facets_sync::space_request_headers(&signed, false) {

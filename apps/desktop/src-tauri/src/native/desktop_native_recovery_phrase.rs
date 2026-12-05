@@ -9,7 +9,7 @@ use tauri::Manager;
 use zeroize::Zeroizing;
 
 const HELPER_FAILURE_REASON: &str = "native-recovery-window-unavailable";
-const RECOVERY_PHRASE_WORD_COUNT: usize = 12;
+use facets_runtime::RECOVERY_PHRASE_WORD_COUNT;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NativeRecoveryCeremonyKind {
@@ -1722,7 +1722,10 @@ mod tests {
                 assert_eq!(words.len(), RECOVERY_PHRASE_WORD_COUNT);
                 assert_eq!(words[0].0, 1);
                 assert_eq!(words[0].1.as_ref(), "abandon");
-                assert_eq!(words[11].0, 12);
+                assert_eq!(
+                    words[RECOVERY_PHRASE_WORD_COUNT - 1].0,
+                    RECOVERY_PHRASE_WORD_COUNT
+                );
             }
             _ => panic!("expected confirmed outcome"),
         }
@@ -1741,7 +1744,10 @@ mod tests {
                 assert_eq!(words.len(), RECOVERY_PHRASE_WORD_COUNT);
                 assert_eq!(words[0].0, 1);
                 assert_eq!(words[0].1.as_ref(), "abandon");
-                assert_eq!(words[11].0, 12);
+                assert_eq!(
+                    words[RECOVERY_PHRASE_WORD_COUNT - 1].0,
+                    RECOVERY_PHRASE_WORD_COUNT
+                );
             }
             _ => panic!("expected confirmed restore outcome"),
         }

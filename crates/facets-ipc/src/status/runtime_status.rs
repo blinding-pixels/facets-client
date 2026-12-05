@@ -103,6 +103,7 @@ pub enum SyncServicePhaseDto {
     Backoff,
     Error,
     Stopped,
+    UpdateRequired,
 }
 
 impl From<RuntimeSyncServicePhase> for SyncServicePhaseDto {
@@ -122,6 +123,7 @@ impl From<RuntimeSyncServicePhase> for SyncServicePhaseDto {
             RuntimeSyncServicePhase::Backoff => Self::Backoff,
             RuntimeSyncServicePhase::Error => Self::Error,
             RuntimeSyncServicePhase::Stopped => Self::Stopped,
+            RuntimeSyncServicePhase::UpdateRequired => Self::UpdateRequired,
         }
     }
 }
@@ -556,7 +558,9 @@ fn sync_status_from_service_status(
 fn sync_state_from_service_phase(phase: RuntimeSyncServicePhase) -> SyncStateDto {
     match phase {
         RuntimeSyncServicePhase::Online => SyncStateDto::Online,
-        RuntimeSyncServicePhase::Error => SyncStateDto::Error,
+        RuntimeSyncServicePhase::Error | RuntimeSyncServicePhase::UpdateRequired => {
+            SyncStateDto::Error
+        }
         RuntimeSyncServicePhase::Disabled
         | RuntimeSyncServicePhase::LocalOnly
         | RuntimeSyncServicePhase::WaitingForUnlock

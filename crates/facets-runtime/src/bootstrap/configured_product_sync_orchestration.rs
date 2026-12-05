@@ -364,17 +364,13 @@ async fn run_account_sync_work(
             this.record_product_sync_waiting_for_relay(reason);
         }
         if let Some(owed_mark) = plan.run_member_return {
-            let report = run_blocking_in_place(|| {
-                this.invites()
-                    .prepare_member_return_requests_from_configured_relay(now_unix_ms)
+            let (report, admissions) = run_blocking_in_place(|| {
+                let invites = this.invites();
+                let report =
+                    invites.prepare_member_return_requests_from_configured_relay(now_unix_ms);
+                (report, invites.admit_member_returns())
             });
-            let retry = matches!(
-                report.reason,
-                Some(
-                    crate::RuntimeDiagnosticErrorClass::RELAY_UNAVAILABLE
-                        | crate::RuntimeDiagnosticErrorClass::STORE_UNAVAILABLE
-                )
-            );
+            let retry = facets_runtime_invites::account_check_retries(report.reason);
             if let Some(reason) = report.reason {
                 this.diagnostics.record_runtime_local_failure(
                     "member-return",
@@ -383,10 +379,21 @@ async fn run_account_sync_work(
                     retry,
                 );
             }
+            let admission_retry = admissions.unwrap_or_else(|reason| {
+                let retry =
+                    facets_runtime_invites::account_check_retries(Some(reason.diagnostic_class()));
+                this.diagnostics.record_runtime_local_failure(
+                    "device-admission",
+                    crate::RuntimeDiagnosticStage::DEVICE_ADMISSION,
+                    reason.diagnostic_class(),
+                    retry,
+                );
+                retry
+            });
             courier.settle_account_check(
                 facets_store::AccountCheck::MemberReturn,
                 owed_mark,
-                retry,
+                retry || admission_retry,
                 now_unix_ms,
             );
         }
@@ -507,33 +514,39 @@ impl FacetsRuntime {
         }
         let account_sync_work = this.sync.account_sync_work_in_flight();
         let plan = account_sync_work_plan_for_pass(this, &scope_selection, now_unix_ms);
+        let due_account_sync_work = || {
+            Some(plan.merged_with(this.sync.take_owed_account_sync_work()))
+                .filter(|plan| plan.has_account_sync_work())
+                .map(|plan| {
+                    spawn_account_sync_work(
+                        runtime.clone(),
+                        std::sync::Arc::clone(&availability),
+                        std::sync::Arc::clone(&wake_sync),
+                        plan,
+                        now_unix_ms,
+                    )
+                })
+        };
         let account_sync_this_pass = match account_sync_work.detached_sync_work(&()).await {
             DetachedSyncWork::Finished(outcome) => {
-                this.sync.owe_account_sync_work(plan);
+                if let Some(task) = due_account_sync_work() {
+                    if account_sync_work.start_detached_sync_work_woken_on_finish((), task) {
+                        wake_sync(None);
+                    }
+                }
                 AccountSyncThisPass::Finished(outcome)
             }
             DetachedSyncWork::Running => {
                 this.sync.owe_account_sync_work(plan);
                 AccountSyncThisPass::StillRunning
             }
-            DetachedSyncWork::Idle => {
-                let plan = plan.merged_with(this.sync.take_owed_account_sync_work());
-                if plan.has_account_sync_work() {
-                    account_sync_work.start_detached_sync_work(
-                        (),
-                        spawn_account_sync_work(
-                            runtime.clone(),
-                            std::sync::Arc::clone(&availability),
-                            std::sync::Arc::clone(&wake_sync),
-                            plan,
-                            now_unix_ms,
-                        ),
-                    );
+            DetachedSyncWork::Idle => match due_account_sync_work() {
+                Some(task) => {
+                    account_sync_work.start_detached_sync_work((), task);
                     AccountSyncThisPass::Started
-                } else {
-                    AccountSyncThisPass::Finished(Default::default())
                 }
-            }
+                None => AccountSyncThisPass::Finished(Default::default()),
+            },
         };
         let spawner = ConfiguredSpaceReconcileSpawner {
             runtime: runtime.clone(),

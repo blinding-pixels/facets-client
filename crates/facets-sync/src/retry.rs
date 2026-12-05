@@ -74,10 +74,11 @@ pub enum RelayErrorClass {
     EntitlementPending,
     MemberLimitExceeded,
     LimitRejected,
+    UpdateRequired,
 }
 
 impl RelayErrorClass {
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 31] = [
         Self::RequestInvalid,
         Self::CloudSessionExpired,
         Self::DeviceRelinkRequired,
@@ -108,6 +109,7 @@ impl RelayErrorClass {
         Self::EntitlementPending,
         Self::MemberLimitExceeded,
         Self::LimitRejected,
+        Self::UpdateRequired,
     ];
 
     pub const AWAITING_ACCOUNT: [Self; 15] = [
@@ -180,6 +182,7 @@ impl RelayErrorClass {
             Self::EntitlementPending => "entitlement-pending",
             Self::MemberLimitExceeded => "member-limit-exceeded",
             Self::LimitRejected => "relay-limit-rejected",
+            Self::UpdateRequired => "relay-update-required",
         }
     }
 }
@@ -216,6 +219,7 @@ pub fn relay_error_response_error_class(error: &RelayErrorResponse) -> RelayErro
         RelayErrorCode::ObjectNotDeleted => RelayErrorClass::ObjectNotDeleted,
         RelayErrorCode::ObjectUnavailable => RelayErrorClass::ObjectUnavailable,
         RelayErrorCode::TemporarilyUnavailable => RelayErrorClass::Unavailable,
+        RelayErrorCode::UpdateRequired => RelayErrorClass::UpdateRequired,
     }
 }
 

@@ -41,6 +41,17 @@ export const AccountSettingControl = (props: AccountSettingControlProps) => {
       return <MinutesControl {...props} value={setting.value.value} />;
     case "holidays":
       return <HolidaysControl {...props} value={setting.value.value} />;
+    case "onOff":
+      return (
+        <input
+          type="checkbox"
+          role="switch"
+          id={props.controlId}
+          aria-describedby={props.descriptionId}
+          checked={setting.value.value}
+          onChange={(event) => props.onChange({ kind: "onOff", value: event.target.checked })}
+        />
+      );
     case "accountDeletion":
       return (
         <AccountDeletionControl

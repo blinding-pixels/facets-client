@@ -1,5 +1,5 @@
 pub(crate) struct InviteEnvelopeAdmissionAdapter(
-    crate::identity::IdentityInviteEnvelopeAdmissionLookup,
+    std::sync::Arc<reqwest::blocking::Client>,
     std::sync::Arc<crate::RuntimeDiagnosticsRecorder>,
 );
 impl crate::sync::space_membership_mls_artifact_transport::InviteEnvelopeAdmissionLookup
@@ -11,8 +11,13 @@ impl crate::sync::space_membership_mls_artifact_transport::InviteEnvelopeAdmissi
         headers: &facets_sync::RelayControlPlaneHeaders,
         envelope_id: &str,
     ) -> Result<Vec<String>, facets_sync::RelayClientError> {
-        self.0
-            .lookup(config, headers, envelope_id, std::sync::Arc::clone(&self.1))
+        crate::identity::IdentityInviteEnvelopeAdmissionLookup.lookup(
+            config,
+            std::sync::Arc::clone(&self.0),
+            headers,
+            envelope_id,
+            std::sync::Arc::clone(&self.1),
+        )
     }
 }
 impl crate::FacetsRuntime {
@@ -25,7 +30,7 @@ impl crate::FacetsRuntime {
             config,
             headers,
             std::sync::Arc::new(InviteEnvelopeAdmissionAdapter(
-                crate::identity::IdentityInviteEnvelopeAdmissionLookup,
+                self.sync.relay_blocking_http_client()?,
                 std::sync::Arc::clone(&self.diagnostics),
             )),
         )

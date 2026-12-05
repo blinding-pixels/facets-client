@@ -1,7 +1,7 @@
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use facets_crypto::{
     DeviceLinkAccount, DeviceLinkClerkKey, DeviceLinkCode, DeviceLinkError, DeviceLinkKeys,
-    DeviceLinkPayload, DEVICE_LINK_CLERK_KEYS_MAX, DEVICE_LINK_PHRASE_PUBLIC_KEY_BYTES,
+    DeviceLinkPayload, DEVICE_LINK_CLERK_KEYS_MAX, RECOVERY_PHRASE_PUBLIC_KEY_BYTES,
 };
 use facets_runtime_foundation::runtime_foundation::command_status::LocalRuntimeState;
 use facets_runtime_foundation::runtime_foundation::local_authority_contracts::{
@@ -278,7 +278,9 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             .configured_cloud_relay_config_with_fence()
             .await
             .map_err(RuntimeDeviceLinkFailure::from_cloud_relay_config)?;
-        let client = HttpRelayClient::new(configured.relay_config)
+        let client = self
+            .host
+            .configured_relay_http_client(configured.relay_config)
             .map_err(|error| RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error))?;
         let Some(reply) = client
             .take_device_link_message_async(DeviceLinkSlot::Reply, &mailbox_address, None)
@@ -392,12 +394,12 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         let account_authority_generation = store
             .load_account_authority_generation(&binding.account_id)
             .map_err(unavailable)?;
-        let mut phrase_public_key = [0_u8; DEVICE_LINK_PHRASE_PUBLIC_KEY_BYTES];
+        let mut phrase_public_key = [0_u8; RECOVERY_PHRASE_PUBLIC_KEY_BYTES];
         match store
             .load_recovery_phrase_public_key(&binding.account_id)
             .map_err(unavailable)?
         {
-            Some(key) if key.len() == DEVICE_LINK_PHRASE_PUBLIC_KEY_BYTES => {
+            Some(key) if key.len() == RECOVERY_PHRASE_PUBLIC_KEY_BYTES => {
                 phrase_public_key.copy_from_slice(&key)
             }
             Some(_) | None => {
@@ -494,7 +496,9 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             .configured_cloud_relay_config_with_fence()
             .await
             .map_err(pending)?;
-        let mut client = HttpRelayClient::new(configured.relay_config)
+        let mut client = self
+            .host
+            .configured_relay_http_client(configured.relay_config)
             .map_err(|error| RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error))?;
         self.host
             .sign_out_removed_device(&mut client, device_id)
@@ -701,7 +705,8 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             .ok_or(RuntimeDeviceLinkFailure::Unavailable(
                 crate::RuntimeDiagnosticErrorClass::ACCOUNT_RECOVERY_PROVIDER_UNAVAILABLE,
             ))?;
-        HttpRelayClient::new(config)
+        self.host
+            .configured_relay_http_client(config)
             .map_err(|error| RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error))
     }
 }

@@ -10,7 +10,7 @@ const statusRank: Record<ReminderStatus, number> = {
 export const isReminderPending = (status: ReminderStatus): boolean => status === "scheduled";
 
 export const projectReminder = (reminder: ReminderRecord): HomeReminderView => {
-  const contextLabel = reminder.projectName ?? reminder.spaceName ?? "Home";
+  const contextLabel = reminder.projectName ?? reminder.spaceName ?? null;
 
   return {
     id: reminder.id,

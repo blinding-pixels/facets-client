@@ -8,6 +8,7 @@ export const FACETS_RUNTIME_COMMANDS = {
   vaultRecoverBootstrap: "facets_vault_recover_bootstrap",
   vaultLinkThisDevice: "facets_vault_link_this_device",
   vaultSetAside: "facets_vault_set_aside",
+  vaultStartOver: "facets_vault_start_over",
   vaultMoveHere: "facets_vault_move_here",
   vaultLock: "facets_vault_lock",
   windowPendingSavesFlushed: "facets_window_pending_saves_flushed",

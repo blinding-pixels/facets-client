@@ -35,6 +35,23 @@ impl LegalPageKindDto {
     }
 }
 
+#[derive(Deserialize)]
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct NotificationSoundSaveRequestDto {
+    pub samples: Option<Vec<f32>>,
+    pub sample_rate: u32,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct NotificationSoundDto {
+    pub file_name: Option<String>,
+}
+
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

@@ -65,7 +65,7 @@ export const AccountEntryChoice = ({
             {recovery.isRecovering ? "Opening your account…" : "Use my recovery phrase"}
           </BusyButton>
           <p id="onboarding-recovery-hint" className="m-0 text-label-sm text-text-secondary">
-            For when you no longer have your other device. Sign in to Facets in the browser, then enter your twelve words.
+            For when you no longer have your other device. Sign in to Facets in the browser, then enter your 24 words.
           </p>
           <p
             className={`m-0 text-label-sm ${recovery.feedback ? "text-text-secondary" : "sr-only"}`}

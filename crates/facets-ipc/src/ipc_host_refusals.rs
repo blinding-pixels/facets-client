@@ -155,6 +155,7 @@ host_refusal_reasons!(RelayUnavailableReasonDto {
     SyncServiceDisabled = "sync-service-disabled" => None,
     SyncServiceStopped = "sync-service-stopped" => Wait,
     SyncServiceError = "sync-service-error" => None,
+    UpdateRequired = "app-update-required" => Act,
 });
 
 host_refusal_reasons!(SyncHistoryStopReasonDto {

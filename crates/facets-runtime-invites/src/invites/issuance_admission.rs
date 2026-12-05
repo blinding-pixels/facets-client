@@ -5,9 +5,7 @@ use facets_crypto::{
     validate_openmls_key_package_signing_public_key, FacetsMlsCredentialChainValidationContext,
     VerifiedIdentityAssertion,
 };
-use facets_store::{
-    InviteClaimRequest, InviteClaimTarget, NewInviteAuthorityRecord, StoredInviteAuthorityRecord,
-};
+use facets_store::{InviteClaimRequest, InviteClaimTarget, NewInviteAuthorityRecord};
 
 use super::relay_uploads::{
     refuse_sealing_the_invite_capsule_to_a_distrusted_identity, InviteSealRefusal,
@@ -22,7 +20,7 @@ use crate::{
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum InviteIssuanceAdmissionOutcome {
-    Admitted,
+    ClaimRecorded,
     Pending(InviteAdmissionRefusal),
     Failed {
         reason: InviteAdmissionRefusal,
@@ -70,18 +68,6 @@ impl IssuedInvitePreAdmission {
     }
 }
 
-pub(crate) struct RecordedInvitePreAdmission {
-    issued_record: NewInviteAuthorityRecord,
-    recorded: StoredInviteAuthorityRecord,
-    process_authority_event_id: String,
-    authority: PreAdmissionAuthority,
-}
-
-pub(crate) struct PreAdmissionAuthority {
-    binding: RuntimeAccountBinding,
-    device_binding_id: String,
-}
-
 impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, H> {
     pub(crate) fn invite_envelope_owner(
         &self,
@@ -116,7 +102,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 invite_state: InviteIssuanceAdmissionFailureState::Unavailable,
                 ..
             } => {}
-            InviteIssuanceAdmissionOutcome::Admitted
+            InviteIssuanceAdmissionOutcome::ClaimRecorded
             | InviteIssuanceAdmissionOutcome::Pending(_)
             | InviteIssuanceAdmissionOutcome::Failed {
                 invite_state: InviteIssuanceAdmissionFailureState::Pending,
@@ -238,16 +224,16 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         transport: &mut crate::CloudSessionFencedSyncTransport<T>,
         pre_admission: IssuedInvitePreAdmission,
         envelope: &facets_store::StoredInviteRelayPackageUpload,
-    ) -> Result<RecordedInvitePreAdmission, InviteIssuanceAdmissionOutcome>
+    ) -> InviteIssuanceAdmissionOutcome
     where
         T: IdentityAssertionPublicationTransport<Error = facets_sync::RelayClientError>
             + RecipientKeyPackagePoolTransport<Error = facets_sync::RelayClientError>
             + InvitePackageRelayTransport<Error = facets_sync::RelayClientError>,
     {
-        let authority = match self.pre_admission_authority() {
-            Ok(authority) => authority,
+        let binding = match self.pre_admission_authority() {
+            Ok(binding) => binding,
             Err(reason) => {
-                return Err(self.record_invite_issuance_admission_pending(reason));
+                return self.record_invite_issuance_admission_pending(reason);
             }
         };
         let assertion_bytes = match self
@@ -258,7 +244,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             ) {
             Ok(assertion_bytes) => assertion_bytes,
             Err(error) => {
-                return Err(self.record_invite_issuance_admission_pending(error.refusal().into()));
+                return self.record_invite_issuance_admission_pending(error.refusal().into());
             }
         };
         let verified_assertion = match self
@@ -272,16 +258,16 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             Ok(verified_assertion) => verified_assertion,
             Err(error) => {
                 if error.diagnostic_already_recorded() {
-                    return Err(InviteIssuanceAdmissionOutcome::Pending(error.into()));
+                    return InviteIssuanceAdmissionOutcome::Pending(error.into());
                 }
-                return Err(self.record_invite_issuance_admission_pending(error.into()));
+                return self.record_invite_issuance_admission_pending(error.into());
             }
         };
         let Some(recipient_claim_handle) = pre_admission.recipient_claim_handle() else {
-            return Err(self.record_invite_issuance_admission_failed(
+            return self.record_invite_issuance_admission_failed(
                 InviteAdmissionRefusal::InviteInvalid,
                 InviteIssuanceAdmissionFailureState::Pending,
-            ));
+            );
         };
         if !super::relay_uploads::verified_identity_binds_envelope_recipient(
             &verified_assertion,
@@ -290,18 +276,18 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             self.diagnostics.as_ref(),
             crate::RuntimeDiagnosticErrorClass::INVITE_UPLOAD_RENEWED_RECIPIENT_BINDING,
         ) {
-            return Err(self.record_invite_issuance_admission_failed(
+            return self.record_invite_issuance_admission_failed(
                 InviteAdmissionRefusal::RecipientIdentityInvalid,
                 InviteIssuanceAdmissionFailureState::Pending,
-            ));
+            );
         }
         if let Err(refusal) = self.refuse_sealing_the_invite_capsule_for_pre_admission(
-            &authority.binding.account_id,
+            &binding.account_id,
             &pre_admission.recipient_account_subject,
             recipient_claim_handle,
             &verified_assertion,
         ) {
-            return Err(match refusal {
+            return match refusal {
                 InviteSealRefusal::LocalStoreAccess(error) if error.diagnostic_retryable() => {
                     self.record_invite_issuance_admission_pending(error.into())
                 }
@@ -318,7 +304,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                         reason,
                         InviteIssuanceAdmissionFailureState::Pending,
                     ),
-            });
+            };
         }
         let headers = match self.host.current_relay_control_plane_headers::<
                 <T as IdentityAssertionPublicationTransport>::Error,
@@ -326,7 +312,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         {
             Ok(headers) => headers,
             Err(error) => {
-                return Err(self.record_invite_issuance_admission_pending(error.refusal().into()));
+                return self.record_invite_issuance_admission_pending(error.refusal().into());
             }
         };
         let held = self
@@ -342,13 +328,13 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 )
             });
         if !held {
-            return Err(self.record_invite_issuance_admission_pending(
+            return self.record_invite_issuance_admission_pending(
                 InviteAdmissionRefusal::RelayUnavailable,
-            ));
+            );
         }
         let owner = match self.invite_envelope_owner(pre_admission.invite_id()) {
             Ok(owner) => owner,
-            Err(reason) => return Err(self.record_invite_issuance_admission_pending(reason)),
+            Err(reason) => return self.record_invite_issuance_admission_pending(reason),
         };
         let consumed = match transport.consume_key_packages(
             &headers,
@@ -359,9 +345,9 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         ) {
             Ok(consumed) if !consumed.is_empty() => consumed,
             Ok(_) => {
-                return Err(self.record_invite_issuance_admission_pending(
+                return self.record_invite_issuance_admission_pending(
                     InviteAdmissionRefusal::RecipientKeyPackagePoolEmpty,
-                ));
+                );
             }
             Err(error) => {
                 self.diagnostics.record_runtime_local_cause(
@@ -372,16 +358,16 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                     ),
                     false,
                 );
-                return Err(self.record_invite_issuance_admission_pending(
+                return self.record_invite_issuance_admission_pending(
                     InviteAdmissionRefusal::RelayUnavailable,
-                ));
+                );
             }
         };
         if let Err(reason) = self.align_recipient_account_authority(&verified_assertion) {
-            return Err(self.record_invite_issuance_admission_failed(
+            return self.record_invite_issuance_admission_failed(
                 reason,
                 InviteIssuanceAdmissionFailureState::Pending,
-            ));
+            );
         }
         let claimant_space_identity = match self.host.with_host_local_root(|root| {
             let token = facets_crypto::space_member_registration_token(
@@ -407,9 +393,9 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         let claimant_space_identity = match claimant_space_identity {
             Some(identity) => identity,
             None => {
-                return Err(self.record_invite_issuance_admission_pending(
+                return self.record_invite_issuance_admission_pending(
                     InviteAdmissionRefusal::AccountBindingRequired,
-                ));
+                );
             }
         };
         let claim = match pre_admission_claim_request(
@@ -422,85 +408,28 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         ) {
             Ok(claim) => claim,
             Err(reason) => {
-                return Err(self.record_invite_issuance_admission_failed(
+                return self.record_invite_issuance_admission_failed(
                     reason,
                     InviteIssuanceAdmissionFailureState::Pending,
-                ));
+                );
             }
         };
-        let recorded = {
-            match self.issued_invite_still_awaits_pre_admission(pre_admission.invite_id()) {
-                Ok(true) => {}
-                Ok(false) => {
-                    return Err(self.record_invite_issuance_admission_failed(
-                        InviteAdmissionRefusal::IssuanceAdmissionSuperseded,
-                        InviteIssuanceAdmissionFailureState::DeniedOrNotIssued,
-                    ));
-                }
-                Err(reason) => return Err(self.record_invite_issuance_admission_pending(reason)),
+        match self.issued_invite_still_awaits_pre_admission(pre_admission.invite_id()) {
+            Ok(true) => {}
+            Ok(false) => {
+                return self.record_invite_issuance_admission_failed(
+                    InviteAdmissionRefusal::IssuanceAdmissionSuperseded,
+                    InviteIssuanceAdmissionFailureState::DeniedOrNotIssued,
+                );
             }
-            match self.record_pre_admitted_invite_claim(claim) {
-                Ok(recorded) => recorded,
-                Err(reason) => {
-                    return Err(
-                        self.record_invite_issuance_admission_failed_for_current_state(
-                            pre_admission.invite_id(),
-                            reason,
-                        ),
-                    );
-                }
-            }
-        };
-        let process_authority_event_id = match self
-            .host
-            .invite_processing_authority_event_id(&recorded.invite_id)
-        {
-            Ok(process_authority_event_id) => process_authority_event_id,
-            Err(error) => {
-                return Err(self.fail_and_restore_issued_invite(
-                    pre_admission.issued_record,
-                    &recorded,
-                    error.into(),
-                ));
-            }
-        };
-        Ok(RecordedInvitePreAdmission {
-            issued_record: pre_admission.issued_record,
-            recorded,
-            process_authority_event_id,
-            authority,
-        })
-    }
-
-    pub(crate) fn settle_recorded_pre_admitted_invite_admission(
-        &self,
-        recorded: RecordedInvitePreAdmission,
-    ) -> InviteIssuanceAdmissionOutcome {
-        let RecordedInvitePreAdmission {
-            issued_record,
-            recorded,
-            process_authority_event_id,
-            authority,
-        } = recorded;
-        match self.settle_invite_admission_at_the_relay(
-            &authority.binding,
-            &authority.device_binding_id,
-            recorded.clone(),
-            &process_authority_event_id,
-            None,
-        ) {
-            Ok(()) => InviteIssuanceAdmissionOutcome::Admitted,
-            Err(reason) if reason.is_retryable() => {
-                self.record_invite_issuance_admission_pending(reason)
-            }
-            Err(reason) => match self.host.staged_atomic_admission_for_source(
-                &recorded.space_id,
-                facets_store::AuthorityGrantSourceKind::InviteClaim,
-                &recorded.invite_id,
-            ) {
-                Ok(Some(_)) => self.record_invite_issuance_admission_pending(reason),
-                _ => self.fail_and_restore_issued_invite(issued_record, &recorded, reason),
-            },
+            Err(reason) => return self.record_invite_issuance_admission_pending(reason),
+        }
+        match self.record_pre_admitted_invite_claim(claim) {
+            Ok(()) => InviteIssuanceAdmissionOutcome::ClaimRecorded,
+            Err(reason) => self.record_invite_issuance_admission_failed_for_current_state(
+                pre_admission.invite_id(),
+                reason,
+            ),
         }
     }
 
@@ -545,100 +474,15 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         })
     }
 
-    fn fail_and_restore_issued_invite(
-        &self,
-        issued_record: NewInviteAuthorityRecord,
-        recorded: &StoredInviteAuthorityRecord,
-        reason: InviteAdmissionRefusal,
-    ) -> InviteIssuanceAdmissionOutcome {
-        let outcome = self.restore_issued_invite_unless_admitted(issued_record, recorded, reason);
-        if outcome != InviteIssuanceAdmissionOutcome::Admitted {
-            self.record_invite_issuance_admission_failure();
-        }
-        outcome
-    }
-
-    fn restore_issued_invite_unless_admitted(
-        &self,
-        issued_record: NewInviteAuthorityRecord,
-        recorded: &StoredInviteAuthorityRecord,
-        reason: InviteAdmissionRefusal,
-    ) -> InviteIssuanceAdmissionOutcome {
-        let Ok(mut store) = self
-            .store
-            .main_store_handle_lock_or_record_failure(self.diagnostics)
-        else {
-            self.diagnostics.record_runtime_operation_error(
-                crate::diagnostics::RuntimeOperationErrorDiagnostic::local(
-                    crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,
-                    InviteAdmissionRefusal::StoreUnavailable.diagnostic_class(),
-                ),
-            );
-            return failed_issuance_outcome(
-                reason,
-                InviteIssuanceAdmissionFailureState::Unavailable,
-            );
-        };
-        match crate::invites::claimed_invite_already_applied(store.as_mut(), recorded) {
-            Ok(false) => {}
-            Ok(true) => return InviteIssuanceAdmissionOutcome::Admitted,
-            Err(error) => {
-                self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,crate::RuntimeDiagnosticErrorClass::INVITE_UPLOAD_RESTORE_ADMISSION_JOB_LOAD,{ self.diagnostics.record_store_error_causes(crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION, &error); facets_runtime_foundation::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&error) },false);
-                return failed_issuance_outcome(
-                    reason,
-                    InviteIssuanceAdmissionFailureState::DeniedOrNotIssued,
-                );
-            }
-        }
-        let invite_id = issued_record.invite_id.clone();
-        match store.revert_pre_admitted_invite_to_issued(issued_record) {
-            Ok(Some(_)) => {
-                failed_issuance_outcome(reason, InviteIssuanceAdmissionFailureState::Pending)
-            }
-            Ok(None) => {
-                let invite_pending = store
-                    .load_invite_authority_record(&invite_id)
-                    .map_or_else(|error| {self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,crate::RuntimeDiagnosticErrorClass::INVITE_UPLOAD_RESTORE_INVITE_PENDING_LOAD,{ self.diagnostics.record_store_error_causes(crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION, &error); facets_runtime_foundation::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&error) },false);None},Some)
-                    .flatten()
-                    .is_some_and(|invite| {
-                        invite.invite_state == facets_store::InviteState::Pending
-                    });
-                failed_issuance_outcome(
-                    reason,
-                    if invite_pending {
-                        InviteIssuanceAdmissionFailureState::Pending
-                    } else {
-                        InviteIssuanceAdmissionFailureState::DeniedOrNotIssued
-                    },
-                )
-            }
-            Err(error) => {
-                self.diagnostics.record_runtime_local_cause(
-                    crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,
-                    crate::RuntimeDiagnosticErrorClass::INVITE_UPLOAD_RESTORE_INVITE_REVERT,
-                    crate::RuntimeDiagnosticErrorClass::invites_admission_diagnostic_class(&error),
-                    false,
-                );
-                failed_issuance_outcome(
-                    reason,
-                    InviteIssuanceAdmissionFailureState::DeniedOrNotIssued,
-                )
-            }
-        }
-    }
-
-    fn pre_admission_authority(&self) -> Result<PreAdmissionAuthority, InviteAdmissionRefusal> {
+    fn pre_admission_authority(&self) -> Result<RuntimeAccountBinding, InviteAdmissionRefusal> {
         match self.authority.state() {
             LocalRuntimeState::Locked => return Err(InviteAdmissionRefusal::LocalUnlockRequired),
             LocalRuntimeState::Error => return Err(InviteAdmissionRefusal::RuntimeError),
             _ => {}
         }
         let binding = self.authority.required_account_binding()?;
-        let context = self.host.current_context()?;
-        Ok(PreAdmissionAuthority {
-            binding,
-            device_binding_id: context.device_binding_id,
-        })
+        self.host.current_context()?;
+        Ok(binding)
     }
 
     fn refuse_sealing_the_invite_capsule_for_pre_admission(
@@ -715,7 +559,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
     fn record_pre_admitted_invite_claim(
         &self,
         claim: InviteClaimRequest,
-    ) -> Result<StoredInviteAuthorityRecord, InviteAdmissionRefusal> {
+    ) -> Result<(), InviteAdmissionRefusal> {
         let Ok(mut store) = self
             .store
             .main_store_handle_lock_or_record_failure(self.diagnostics)
@@ -723,7 +567,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             return Err(InviteAdmissionRefusal::StoreUnavailable);
         };
         match store.claim_invite_authority(claim, InviteClaimTarget::PreAdmitted) {
-            Ok(result) => Ok(result.invite),
+            Ok(_) => Ok(()),
             Err(error) => {
                 self.diagnostics.record_runtime_local_cause(
                     crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,

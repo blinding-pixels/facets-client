@@ -192,6 +192,16 @@ pub const RELAY_DEVICE_ID_HEADER: &str = "x-facets-device-id";
 
 pub const RELAY_ACCOUNT_PUBLIC_KEY_HEADER: &str = "x-facets-account-public-key";
 
+pub const RELAY_CLIENT_PROTOCOL_HEADER: &str = "x-facets-client-protocol";
+pub const RELAY_CLIENT_PROTOCOL: u32 = 2;
+
+pub fn relay_client_default_headers() -> reqwest::header::HeaderMap {
+    reqwest::header::HeaderMap::from_iter([(
+        reqwest::header::HeaderName::from_static(RELAY_CLIENT_PROTOCOL_HEADER),
+        reqwest::header::HeaderValue::from(RELAY_CLIENT_PROTOCOL),
+    )])
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SpaceMembershipReconciliationOperation {

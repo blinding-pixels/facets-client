@@ -53,6 +53,33 @@ interface UseSpacesRouteRuntimeOptions {
   refreshShell: () => Promise<void>;
 }
 
+export const useCreateSpace = () => {
+  const { spacesAdapter } = usePlatform();
+  const { mutateAsync } = useMutation({
+    mutationFn: (request: { name: string; clientMutationId: string }) => spacesAdapter.createSpace(request),
+  });
+  return useCallback(
+    async (
+      name: string,
+      clientMutationId = createClientMutationId("spaces-create-space")
+    ): Promise<SpaceProjectMutationViewResult & { spaceId?: string }> => {
+      try {
+        const response = await mutateAsync({ name, clientMutationId });
+        if (response.status === "denied" || response.status === "unavailable") {
+          return { status: response.status, message: spaceProjectMutationFailureMessage("Space creation", response) };
+        }
+        if (!response.spaceId) {
+          return { status: "unavailable", message: "The Space was created but couldn't be opened. Find it in the sidebar." };
+        }
+        return { status: response.status, message: `Created Space ${name}.`, spaceId: response.spaceId };
+      } catch (error) {
+        return { status: "unavailable", message: error instanceof Error ? error.message : "Space creation is unavailable." };
+      }
+    },
+    [mutateAsync]
+  );
+};
+
 export const useSpacesRouteRuntime = ({
   spacesSnapshot,
   spacesLoading,
@@ -72,13 +99,7 @@ export const useSpacesRouteRuntime = ({
   const { loadOwnMemberReturns, ownMemberReturns } = useOwnMemberReturnsRouteSlice({
     spacesAdapter: spacesMutationAdapter
   });
-  const createSpaceMutation = useMutation({
-    mutationFn: (name: string) => spacesMutationAdapter.createSpace({
-      name,
-      clientMutationId: createClientMutationId("spaces-create-space"),
-    }),
-  });
-  const createSpaceMutate = createSpaceMutation.mutateAsync;
+  const createSpaceOnly = useCreateSpace();
   const data = useMemo(() => spacesSnapshot ? { snapshot: spacesSnapshot, shellSpaces: shellSpacesFromSnapshot(spacesSnapshot) } : null, [spacesSnapshot]);
   const hasProcessingInvites = pendingInvites.processing.length > 0;
 
@@ -96,44 +117,25 @@ export const useSpacesRouteRuntime = ({
 
   const createSpace = useCallback(
     async (name: string): Promise<SpaceProjectMutationViewResult> => {
-      try {
-        const response = await createSpaceMutate(name);
-        if (response.status === "denied" || response.status === "unavailable") {
-          const message = spaceProjectMutationFailureMessage("Space creation", response);
-          if (mountedRef.current) {
-            reportStatus(message);
-          }
-          return { status: response.status, message };
-        }
-
-        if (!response.spaceId) {
-          const message = "The Space was created but couldn't be opened. Find it in the sidebar.";
-          if (mountedRef.current) {
-            reportStatus(message);
-          }
-          return { status: "unavailable", message };
-        }
-
-        const [shellResult] = await Promise.allSettled([refreshShell()]);
-        const refreshed = shellResult.status === "fulfilled";
-        const message = refreshed
-          ? `Created Space ${name}.`
-          : `Created Space ${name}. It may take a moment to show up.`;
-        if (!mountedRef.current) {
-          return { status: response.status, message };
-        }
-        reportStatus(message);
-        navigate(buildSpaceOverviewHref(response.spaceId));
-        return { status: response.status, message };
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Space creation is unavailable.";
+      const created = await createSpaceOnly(name);
+      if (!created.spaceId) {
         if (mountedRef.current) {
-          reportStatus(message);
+          reportStatus(created.message);
         }
-        return { status: "unavailable", message };
+        return created;
       }
+      const [shellResult] = await Promise.allSettled([refreshShell()]);
+      const message = shellResult.status === "fulfilled"
+        ? created.message
+        : `${created.message} It may take a moment to show up.`;
+      if (!mountedRef.current) {
+        return { status: created.status, message };
+      }
+      reportStatus(message);
+      navigate(buildSpaceOverviewHref(created.spaceId));
+      return { status: created.status, message };
     },
-    [createSpaceMutate, navigate, refreshShell, reportStatus]
+    [createSpaceOnly, navigate, refreshShell, reportStatus]
   );
 
   useEffect(() => {

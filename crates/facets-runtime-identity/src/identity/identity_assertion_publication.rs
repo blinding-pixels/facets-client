@@ -62,7 +62,7 @@ struct PreparedIdentityAssertionPublication {
 
 #[derive(Clone)]
 pub struct HttpIdentityAssertionPublicationClient {
-    pub(super) client: Client,
+    pub(super) client: std::sync::Arc<Client>,
     pub(super) config: RelayClientConfig,
     pub(super) base_url: String,
     trusted_clerk_issuer_url: Option<String>,
@@ -101,14 +101,11 @@ impl HttpIdentityAssertionPublicationClient {
 
     pub fn new(
         config: RelayClientConfig,
+        client: std::sync::Arc<Client>,
         diagnostics: std::sync::Arc<crate::RuntimeDiagnosticsRecorder>,
     ) -> Result<Self, RelayClientError> {
         let base_url =
             normalize_base_url(&config.base_url, config.allow_insecure_http, &diagnostics)?;
-        let client = Client::builder()
-            .timeout(config.timeout)
-            .build()
-            .map_err(RelayClientError::from_reqwest_transport)?;
         Ok(Self {
             client,
             config,
@@ -141,6 +138,7 @@ impl HttpIdentityAssertionPublicationClient {
         request: RequestBuilder,
     ) -> Result<T, RelayClientError> {
         let response = request
+            .timeout(self.config.timeout)
             .send()
             .map_err(RelayClientError::from_reqwest_transport)?;
         if !response.status().is_success() {
@@ -162,6 +160,7 @@ impl HttpIdentityAssertionPublicationClient {
         request: RequestBuilder,
     ) -> Result<Option<T>, RelayClientError> {
         let response = request
+            .timeout(self.config.timeout)
             .send()
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
@@ -845,11 +844,17 @@ impl<H: IdentityRuntimeHost + ?Sized> RuntimeIdentity<'_, H> {
         std::thread::scope(|scope| {
             scope
                 .spawn(move || {
-                    let client = HttpIdentityAssertionPublicationClient::new(
-                        configured.relay_config,
-                        std::sync::Arc::clone(self.diagnostics),
-                    )
-                    .map_err(RuntimeIdentityAssertionPublicationError::RelayConfig)?;
+                    let client = self
+                        .host
+                        .relay_blocking_http_client()
+                        .and_then(|client| {
+                            HttpIdentityAssertionPublicationClient::new(
+                                configured.relay_config,
+                                client,
+                                std::sync::Arc::clone(self.diagnostics),
+                            )
+                        })
+                        .map_err(RuntimeIdentityAssertionPublicationError::RelayConfig)?;
                     let mut client = CloudSessionFencedSyncTransport::new(
                         std::sync::Arc::clone(self.cloud_session_authority),
                         configured.cloud_session_fence,
@@ -940,18 +945,24 @@ impl<H: IdentityRuntimeHost + ?Sized> RuntimeIdentity<'_, H> {
             .host
             .configured_cloud_relay_config_for_sync_context()
             .map_err(identity_assertion_error_from_cloud_relay_config_error)?;
-        let client = HttpIdentityAssertionPublicationClient::new(
-            configured.relay_config,
-            std::sync::Arc::clone(self.diagnostics),
-        )
-        .map_err(|error| {
-            self.host.record_runtime_relay_failure(
-                "identity-assertion-publication",
-                crate::RuntimeDiagnosticStage::RELAY_CLIENT_CREATE,
-                &error,
-            );
-            RuntimeIdentityAssertionPublicationError::RelayConfig(error)
-        })?;
+        let client = self
+            .host
+            .relay_blocking_http_client()
+            .and_then(|client| {
+                HttpIdentityAssertionPublicationClient::new(
+                    configured.relay_config,
+                    client,
+                    std::sync::Arc::clone(self.diagnostics),
+                )
+            })
+            .map_err(|error| {
+                self.host.record_runtime_relay_failure(
+                    "identity-assertion-publication",
+                    crate::RuntimeDiagnosticStage::RELAY_CLIENT_CREATE,
+                    &error,
+                );
+                RuntimeIdentityAssertionPublicationError::RelayConfig(error)
+            })?;
         Ok(CloudSessionFencedSyncTransport::new(
             std::sync::Arc::clone(self.cloud_session_authority),
             configured.cloud_session_fence,
@@ -1379,6 +1390,9 @@ fn is_local_store_unavailable(reason: Class) -> bool {
             | Class::SECURITY_BOOTSTRAP_SET_ASIDE_DIRECTORY_CREATE
             | Class::SECURITY_BOOTSTRAP_SET_ASIDE_FILES_MOVE
             | Class::SECURITY_BOOTSTRAP_SET_ASIDE_VAULT_MOVE
+            | Class::SECURITY_BOOTSTRAP_START_OVER_REQUEST_WRITE
+            | Class::SECURITY_BOOTSTRAP_START_OVER_REQUEST_READ
+            | Class::SECURITY_BOOTSTRAP_START_OVER_REQUEST_REMOVE
             | Class::SECURITY_BOOTSTRAP_EARLIER_VAULT_FILES_REMOVE
             | Class::SECURITY_CURRENT_DEVICE_KEY_PACKAGE_SAVE
             | Class::SECURITY_RECOVERY_NOTICE_RELAY_CONFIG

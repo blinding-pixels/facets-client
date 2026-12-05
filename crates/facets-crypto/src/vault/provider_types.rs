@@ -204,6 +204,7 @@ pub enum VaultProviderDiagnosticClass {
 
     RecoveryProviderSeedUnavailable,
     RecoveryPhrasePublicKeyUnavailable,
+    RecoveryPhraseXWingKeyUnavailable,
     ProviderUnavailable,
     EmptyLocalRoot,
     EmptyWrappedRoot,
@@ -414,6 +415,7 @@ impl VaultProviderDiagnosticClass {
 
             Self::RecoveryProviderSeedUnavailable => "recovery-provider-seed-unavailable",
             Self::RecoveryPhrasePublicKeyUnavailable => "recovery-phrase-public-key-unavailable",
+            Self::RecoveryPhraseXWingKeyUnavailable => "recovery-phrase-xwing-key-unavailable",
             Self::ProviderUnavailable => "provider-unavailable",
             Self::EmptyLocalRoot => "empty-local-root",
             Self::EmptyWrappedRoot => "empty-wrapped-root",

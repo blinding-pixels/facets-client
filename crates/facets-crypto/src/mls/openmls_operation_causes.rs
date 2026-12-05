@@ -196,7 +196,9 @@ impl OpenMlsApplicationRejectionCode {
 
     fn merge_pending_commit(
         sites: MergePendingCommitSites,
-        error: openmls::prelude::MergePendingCommitError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::MergePendingCommitError<
+            openmls_memory_storage::MemoryStorageError,
+        >,
     ) -> Self {
         use openmls::prelude::{MergeCommitError, MergePendingCommitError as Error};
         match error {
@@ -221,7 +223,7 @@ impl OpenMlsApplicationRejectionCode {
 
     fn self_update(
         sites: SelfUpdateSites,
-        error: openmls::prelude::SelfUpdateError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::SelfUpdateError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         use openmls::prelude::{CommitBuilderStageError as Stage, SelfUpdateError as Error};
         match error {
@@ -238,7 +240,7 @@ impl OpenMlsApplicationRejectionCode {
 
     fn remove_members(
         sites: RemoveMembersSites,
-        error: openmls::prelude::RemoveMembersError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::RemoveMembersError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         use openmls::prelude::{
             CommitBuilderStageError as Stage, EmptyInputError, RemoveMembersError as Error,
@@ -259,7 +261,7 @@ impl OpenMlsApplicationRejectionCode {
     }
 
     pub(crate) fn crypto_initial_group_create(
-        error: openmls::prelude::NewGroupError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::NewGroupError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         match error {
             openmls::prelude::NewGroupError::LibraryError(..) => {
@@ -318,7 +320,7 @@ impl OpenMlsApplicationRejectionCode {
     };
 
     pub(crate) fn crypto_initial_group_self_update(
-        error: openmls::prelude::SelfUpdateError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::SelfUpdateError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         Self::self_update(
             SelfUpdateSites {
@@ -334,7 +336,9 @@ impl OpenMlsApplicationRejectionCode {
     }
 
     pub(crate) fn crypto_initial_pending_commit_merge(
-        error: openmls::prelude::MergePendingCommitError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::MergePendingCommitError<
+            openmls_memory_storage::MemoryStorageError,
+        >,
     ) -> Self {
         Self::merge_pending_commit(
             MergePendingCommitSites {
@@ -414,7 +418,7 @@ impl OpenMlsApplicationRejectionCode {
     };
 
     pub(crate) fn crypto_add_member_commit_create(
-        error: openmls::prelude::AddMembersError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::AddMembersError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         match error {
 openmls::prelude::AddMembersError::LibraryError(..) => Self::CryptoAddMemberCommitCreateLibraryError,
@@ -433,7 +437,9 @@ openmls::prelude::AddMembersError::StorageError(cause_0) => OpenMlsMemoryStorage
     }
 
     pub(crate) fn crypto_add_member_pending_commit_merge(
-        error: openmls::prelude::MergePendingCommitError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::MergePendingCommitError<
+            openmls_memory_storage::MemoryStorageError,
+        >,
     ) -> Self {
         Self::merge_pending_commit(
             MergePendingCommitSites {
@@ -469,7 +475,7 @@ openmls::prelude::AddMembersError::StorageError(cause_0) => OpenMlsMemoryStorage
     };
 
     pub(crate) fn crypto_welcome_group_create(
-        error: openmls::prelude::WelcomeError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::WelcomeError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         match error {
 openmls::prelude::WelcomeError::GroupSecrets(cause_0) => match cause_0 {
@@ -569,7 +575,7 @@ openmls::prelude::WelcomeError::GroupAlreadyExists => Self::CryptoWelcomeGroupCr
     };
 
     pub(crate) fn crypto_received_commit_process(
-        error: openmls::prelude::ProcessMessageError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::ProcessMessageError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         match error {
 openmls::prelude::ProcessMessageError::LibraryError(..) => Self::CryptoReceivedCommitProcessLibraryError,
@@ -691,7 +697,7 @@ openmls::prelude::ProcessMessageError::UnsupportedProposalType => Self::CryptoRe
     }
 
     pub(crate) fn crypto_received_commit_merge(
-        error: openmls::prelude::MergeCommitError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::MergeCommitError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         match error {
             openmls::prelude::MergeCommitError::LibraryError(..) => {
@@ -769,7 +775,9 @@ openmls::prelude::ProcessMessageError::UnsupportedProposalType => Self::CryptoRe
     }
 
     pub(crate) fn crypto_test_terminal_commit_stage(
-        error: openmls::prelude::CommitBuilderStageError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::CommitBuilderStageError<
+            openmls_memory_storage::MemoryStorageError,
+        >,
     ) -> Self {
         match error {
             openmls::prelude::CommitBuilderStageError::LibraryError(..) => {
@@ -783,7 +791,9 @@ openmls::prelude::ProcessMessageError::UnsupportedProposalType => Self::CryptoRe
     }
 
     pub(crate) fn crypto_membership_pending_commit_merge(
-        error: openmls::prelude::MergePendingCommitError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::MergePendingCommitError<
+            openmls_memory_storage::MemoryStorageError,
+        >,
     ) -> Self {
         Self::merge_pending_commit(
             MergePendingCommitSites {
@@ -822,7 +832,7 @@ openmls::prelude::ProcessMessageError::UnsupportedProposalType => Self::CryptoRe
     };
 
     pub(crate) fn crypto_closure_self_update_create(
-        error: openmls::prelude::SelfUpdateError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::SelfUpdateError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         Self::self_update(
             SelfUpdateSites {
@@ -864,7 +874,7 @@ openmls::prelude::ProcessMessageError::UnsupportedProposalType => Self::CryptoRe
     };
 
     pub(crate) fn crypto_closure_removal_create(
-        error: openmls::prelude::RemoveMembersError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::RemoveMembersError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         Self::remove_members(
             RemoveMembersSites {
@@ -909,7 +919,7 @@ openmls::prelude::ProcessMessageError::UnsupportedProposalType => Self::CryptoRe
     };
 
     pub(crate) fn crypto_member_removal_create(
-        error: openmls::prelude::RemoveMembersError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::RemoveMembersError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         Self::remove_members(
             RemoveMembersSites {
@@ -954,7 +964,7 @@ openmls::prelude::ProcessMessageError::UnsupportedProposalType => Self::CryptoRe
     };
 
     pub(crate) fn crypto_member_self_update_create(
-        error: openmls::prelude::SelfUpdateError<openmls_rust_crypto::MemoryStorageError>,
+        error: openmls::prelude::SelfUpdateError<openmls_memory_storage::MemoryStorageError>,
     ) -> Self {
         Self::self_update(
             SelfUpdateSites {

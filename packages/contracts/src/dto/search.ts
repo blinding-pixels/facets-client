@@ -25,7 +25,7 @@ export const SEARCH_ENTITY_KINDS = [
 
 export type SearchEntityKindDto = (typeof SEARCH_ENTITY_KINDS)[number];
 
-export const SEARCH_HOME_SURFACES = ["hub", "calendar", "tasks", "reminders", "stream"] as const;
+export const SEARCH_HOME_SURFACES = ["hub", "calendar", "tasks", "reminders", "timeline"] as const;
 export const SEARCH_SPACE_OVERVIEW_SURFACES = ["hub", "timeline", "calendar", "tasks", "reminders", "files"] as const;
 export const SEARCH_PROJECT_SURFACES = [
   "project-hub",

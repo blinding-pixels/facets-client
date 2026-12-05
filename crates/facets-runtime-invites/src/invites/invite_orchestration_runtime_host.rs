@@ -120,6 +120,7 @@ pub trait InviteAdmissionCoordinatorHost {
 pub trait InviteArrivalPresentationHost {
     fn background_note_space_local_work_retracted(&self, space_id: facets_sync::SpaceId);
     fn background_enqueue_invite_processed_notification(&self, invite_id: &str);
+    fn background_enqueue_invite_received_notification(&self, invite_id: &str);
     fn background_enqueue_invite_accepted_notification(
         &self,
         invite_id: &str,

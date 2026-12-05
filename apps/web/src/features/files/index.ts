@@ -6,5 +6,6 @@ export * from "./runtime/filesScope";
 export * from "./runtime/useFilesRuntime";
 export * from "./runtime/useProjectFilesRuntime";
 export { filesQueryKeys } from "./runtime/queryKeys";
+export { requestFileUpload } from "./runtime/useProjectFileUploadAction";
 export { formatBytes } from "./runtime/filePresentation";
 export type * from "./types";

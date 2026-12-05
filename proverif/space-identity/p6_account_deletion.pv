@@ -1,0 +1,80 @@
+(* P6-DELETION (main after 2a7082a91 and db031b64c): promise 6 for a record set taken AFTER account deletion.
+   Rows the relay keeps after control_plane/repository/account_deletion.rs#ControlPlaneRepository::delete_account :
+   facets_account_deletions(sha256("facets-account-deletion-v1:"||account), client_mutation_id, started_at = day, deleted_at = day)
+     (writers ::start_account_deletion  and ::delete_account , both via relay_record_day_start_unix_ms);
+   facets_sync_scopes rows of the account's closed Spaces with owner_facets_account_id SET NULL (migration 20261104070116, FK ON DELETE SET NULL);
+   open-invite holds (expires_at = day_end, membership.rs#ControlPlaneRepository::preflight_space_admission );
+   invite envelopes. The envelope has NO uploader column any more (migration 20261104164421 dropped uploader_facets_account_id):
+   it carries owner_commitment = sha256(domain || per-envelope secret derived from the inviter's local root)
+   (invite_package_repository.rs#InvitePackageRelayRepository::upload_envelope_package ), so
+   invite_package_repository.rs#erase_invite_packages_of_deleted_account_tx  only deletes envelopes the deleted account RECEIVED
+   and claim packages it uploaded.  Rows deleted: account, devices, sessions, challenges, directory, assertions, KeyPackages.
+   The client closes only SOLO-OWNED Spaces before deleting (space_reconcile_pass.rs); non-owned memberships are not touched.
+   Question: two accounts A and D both deleted; each had invited someone into the Space it belonged to (and owned: closed before deleting).
+   Can the post-deletion rows tell which deleted account was in which Space?  Times: tm(day, ms); stored times are days from the
+   one floor owner (relay_record_retention.rs), related as the relay code relates them (hold expiry = issued+30d, day_end; uploaded_at = issue day).
+   Accepted limitation (2a7082a91): invites a deleted account sent stay on the relay until they expire.
+   A record holder that copied rows BEFORE deletion is out of this model (the scenario slice join_unlinkability_oracle checks a live account's rows).
+   billing_links rows of the account and of the Spaces it owns are deleted in the same transaction
+   (account_deletion.rs#ControlPlaneRepository::delete_account; table added by migration 20261126215155). *)
+fun tm(bitstring, bitstring): bitstring [data].
+fun plus30(bitstring): bitstring.
+fun succ(bitstring): bitstring.
+reduc forall d: bitstring, m: bitstring; plus30d(tm(d, m)) = tm(plus30(d), m).
+reduc forall d: bitstring, m: bitstring; dayof(tm(d, m)) = d.
+reduc forall d: bitstring, m: bitstring; dayend(tm(d, m)) = succ(d).
+fun row_scope(bitstring, bitstring, bitstring, bitstring): bitstring [data].
+fun row_open_invite(bitstring, bitstring, bitstring): bitstring [data].
+fun row_envelope(bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring): bitstring [data].
+fun row_deletion_receipt(bitstring, bitstring, bitstring, bitstring): bitstring [data].
+free s1, s2, acct_a, acct_d, acct_c1, acct_c2, h_c1, h_c2, d0, del_prefix, mut_a, mut_d,
+     da_start, da_end, dd_start, dd_end, vnull, st_completed, seat_info, member_info, owner_info, ocommit_info,
+     scope_created_1, scope_created_2: bitstring.
+free root_a, root_d: bitstring [private].
+free relay_key: bitstring [private].
+free tls_hold, tls_env: channel [private].
+
+(* ---------- stored-column owners ---------- *)
+letfun hold_day(hold_until: bitstring) = dayend(hold_until).                               (*@hold_time*)
+letfun envelope_day(now: bitstring) = dayof(now).                                          (*@upload_time*)
+letfun owner_column(uploader: bitstring, osec: bitstring) = hash((ocommit_info, osec)).   (*@owner*)
+letfun lookup_column(handle: bitstring) = hmac(relay_key, handle).                         (*@lookup*)
+(* 20261104070116: facets_sync_scopes_owner_facets_account_id_fkey ... ON DELETE SET NULL *)
+letfun scope_owner_after_deletion(acct: bitstring) = vnull.                                (*@scope_owner_erased*)
+
+let RelayHold =
+  in(tls_hold, (sp: bitstring, lab: bitstring, hold_until: bitstring, kid: bitstring, s: bitstring));
+  if verify(s, kid) = (sp, lab, hold_until) then
+  out(c, row_open_invite(sp, lab, hold_day(hold_until))); (*@DONE:hold_row*) 0.
+(* envelope row as it stands after the inviter's account deletion: unchanged by the deletion *)
+let RelayEnvelope =
+  in(tls_env, (uploader: bitstring, osec: bitstring, envid: bitstring, handle: bitstring, recip: bitstring, capsule: bitstring, now: bitstring));
+  out(c, row_envelope(envid, lookup_column(handle), capsule, envelope_day(now), owner_column(uploader, osec), recip, hash(capsule), st_completed));
+  (*@DONE:envelope_row*) 0.
+
+(* inviter in Space sp (Space-side hold) *)
+let SpaceSide(sp: bitstring, root: bitstring, tok: bitstring, t: bitstring) =
+  let mk = hkdf(root, (member_info, sp)) in
+  let lab = hmac(tok, seat_info) in
+  out(tls_hold, (sp, lab, plus30d(t), pk(mk), sign((sp, lab, plus30d(t)), mk))).
+(* the invitation's account-side upload (account-authenticated, owner secret presented) *)
+let AccountSide(uploader: bitstring, inviter_root: bitstring, recip: bitstring, h: bitstring, sp: bitstring, tok: bitstring, envid: bitstring, t: bitstring) =
+  new r: bitstring;
+  let osec = hmac(hkdf(inviter_root, owner_info), envid) in
+  out(tls_env, (uploader, osec, envid, h, recip, hpke(pk(hash(recip)), envid, h, (sp, tok), r), t)).
+
+process
+  out(c, row_deletion_receipt(hash((del_prefix, acct_a)), mut_a, da_start, da_end));
+  out(c, row_deletion_receipt(hash((del_prefix, acct_d)), mut_d, dd_start, dd_end));
+  (* Spaces each deleted account founded and closed before deleting: owner column erased, founder key commitment kept *)
+  out(c, row_scope(s1, scope_owner_after_deletion(choice[acct_a, acct_d]), scope_created_1, hash(pk(hkdf(choice[root_a, root_d], (member_info, s1))))));
+  out(c, row_scope(s2, scope_owner_after_deletion(choice[acct_d, acct_a]), scope_created_2, hash(pk(hkdf(choice[root_d, root_a], (member_info, s2))))));
+  new env1: bitstring; new env2: bitstring; new tok1: bitstring; new tok2: bitstring; new ms1: bitstring; new ms2: bitstring;
+  let t1 = tm(d0, ms1) in let t2 = tm(d0, ms2) in
+  ( RelayHold | RelayHold | RelayEnvelope | RelayEnvelope
+  (* C1 is invited into s1 at t1 and C2 into s2 at t2 in BOTH worlds.
+     LEFT: A (in s1) invited C1, D (in s2) invited C2.  RIGHT: D (in s1) invited C1, A (in s2) invited C2. *)
+  | SpaceSide(s1, choice[root_a, root_d], tok1, t1)
+  | SpaceSide(s2, choice[root_d, root_a], tok2, t2)
+  | AccountSide(choice[acct_a, acct_d], choice[root_a, root_d], acct_c1, h_c1, s1, tok1, env1, t1)
+  | AccountSide(choice[acct_d, acct_a], choice[root_d, root_a], acct_c2, h_c2, s2, tok2, env2, t2) )

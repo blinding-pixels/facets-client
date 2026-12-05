@@ -40,6 +40,15 @@ pub(super) fn facets_account_query_devices(
 
 #[tauri::command]
 #[specta::specta]
+pub(super) fn facets_account_query_storage(
+    app: tauri::AppHandle<Wry>,
+    request: facets_ipc::QueryAccountStorageRequestDto,
+) -> facets_ipc::AccountStorageDto {
+    facets_host::facets_account_query_storage(&DesktopCommandHost::new(&app), request)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub(super) async fn facets_account_remove_device(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::RemoveAccountDeviceRequestDto,
@@ -232,6 +241,15 @@ pub(super) fn facets_account_update_profile_name(
     request: facets_ipc::UpdateProfileNameRequestDto,
 ) -> facets_ipc::BackendCommandDto {
     facets_host::facets_account_update_profile_name(&DesktopCommandHost::new(&app), request)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub(super) fn facets_account_finish_first_run_step(
+    app: tauri::AppHandle<Wry>,
+    request: facets_ipc::FinishFirstRunStepRequestDto,
+) -> facets_ipc::BackendCommandDto {
+    facets_host::facets_account_finish_first_run_step(&DesktopCommandHost::new(&app), request)
 }
 
 #[tauri::command]

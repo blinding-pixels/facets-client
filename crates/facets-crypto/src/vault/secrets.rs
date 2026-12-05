@@ -9,7 +9,7 @@ pub(crate) enum LocalRootDerivation {
     SqlcipherPassphrase,
     VaultLineageId,
     AccountBindingSigningKey,
-    InviteInboxPrivateKey,
+    InviteInboxSeed,
     RecoveryRootBindingKey,
     BackupEncryptionKey,
     SpaceMemberSigningKey,
@@ -31,7 +31,7 @@ impl LocalRootDerivation {
         Self::SqlcipherPassphrase,
         Self::VaultLineageId,
         Self::AccountBindingSigningKey,
-        Self::InviteInboxPrivateKey,
+        Self::InviteInboxSeed,
         Self::RecoveryRootBindingKey,
         Self::BackupEncryptionKey,
         Self::SpaceMemberSigningKey,
@@ -55,7 +55,7 @@ impl LocalRootDerivation {
             ),
             Self::VaultLineageId => (Some(b"facets.vault-lineage.v1"), b"facets.vault-lineage.v1"),
             Self::AccountBindingSigningKey => (None, b"facets-account-binding-signing-key-v1"),
-            Self::InviteInboxPrivateKey => (None, b"facets-invite-inbox-x25519-private-key-v1"),
+            Self::InviteInboxSeed => (None, b"facets-invite-inbox-xwing-seed-v1"),
             Self::RecoveryRootBindingKey => {
                 (None, super::wrap_cipher::RECOVERY_ROOT_BINDING_DOMAIN)
             }
@@ -194,8 +194,8 @@ mod tests {
             LocalRootDerivation::AccountBindingSigningKey => {
                 "ec72c3ccf5bb48b5dfbbcaa6c6f66d3d066ca63ebef2dfae843bb4bc583418a1"
             }
-            LocalRootDerivation::InviteInboxPrivateKey => {
-                "b835200244b6c3ed1bb6ad1debbb87572df3c42cb36602b38f03c1393c317f7f"
+            LocalRootDerivation::InviteInboxSeed => {
+                "f386373723843fb382f35902b93cc3b4326354cdba6a3bef00debc933a5962f7"
             }
             LocalRootDerivation::RecoveryRootBindingKey => {
                 "2bfb87a610ce8fc31281983047df7cb31e7964bed90f9e51b707e33ec00c8922"

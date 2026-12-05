@@ -1,0 +1,119 @@
+(* Sync link: binding a desktop's account key to a Clerk subject.
+
+   Source: origin/main 2afba5171 (callback-only completion, #766).
+   Code cut per step: SyncLinkClerkBinding_map.md.
+
+   Parties. V is the victim user with one desktop whose account binding key
+   skV is derived from its local root; E is an attacker with an ordinary
+   Clerk account whose session the attacker holds. Clerk signs counter-JWTs
+   with a private issuer key and only for the session's own user (sub).
+   The account website runs in the user's browser session.
+
+   This file: the relay is the attacker (every relay message is on the
+   public channel). Each link attempt holds a fresh secret that leaves the
+   desktop only in the URL fragment the OS opens in the user's browser
+   (private channel url). The website MACs the challenge and its signed-in
+   Clerk user id under that secret and sends the result back as a
+   facets://link-callback deep link, which any page could also open (public
+   channel). The website also sends the MAC with its approval; the relay
+   stores it and returns it, with the approving Clerk user id as subject, in
+   the acknowledgement the desktop polls while the sign-in sheet is open
+   (#1246). That route is the relay, so it is the same public channel and
+   needs no new step. The desktop takes the Clerk subject only from a
+   callback whose MAC verifies, whichever route it arrives by. The website mints a countersignature only for a request
+   whose account-key hash equals the one in the link URL (WEBSITE CHECK).
+   Both website behaviours are in blinding-pixels/facets-link-site, not in
+   this repository. Negative controls (formal-model-manifest.json) drop the
+   WEBSITE CHECK, or the desktop's callback MAC check. *)
+
+free net: channel.
+
+type skey.
+type pkey.
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), pk(k)) = m.
+reduc forall m: bitstring, k: skey; getmsg(sign(m, k)) = m.
+fun keyhash(pkey): bitstring.
+fun digest(bitstring, bitstring): bitstring.
+fun mac(bitstring, bitstring): bitstring.
+
+free v: bitstring.                 (* victim's Clerk subject *)
+free e: bitstring.                 (* attacker's Clerk subject *)
+free acctV: bitstring.             (* victim's Facets account id *)
+free skV: skey [private].          (* victim desktop's account binding key *)
+free clerk: skey [private].        (* Clerk issuer key *)
+fun session(bitstring): bitstring [private].
+
+event DesktopKey(pkey).
+event LinkStarted(bitstring, bitstring).
+event WebsiteMinted(bitstring, bitstring, bitstring).
+event DesktopLinked(bitstring, pkey).
+event PeerAccepts(bitstring, pkey).
+
+(* No key other than the victim desktop's own is ever accepted as V's. *)
+query k: pkey; event(PeerAccepts(v, k)) ==> event(DesktopKey(k)).
+(* Every key accepted as V's was approved in V's own website session. *)
+query k: pkey; event(PeerAccepts(v, k)) ==> event(WebsiteMinted(v, keyhash(k), acctV)).
+(* Can the victim's desktop end up published under the attacker's subject? *)
+query event(PeerAccepts(e, pk(skV))).
+(* Reachability: the honest link completes. *)
+query event(PeerAccepts(v, pk(skV))).
+query attacker(skV).
+
+(* Clerk mints for a session's own user; claims are whatever the caller supplies
+   (the attacker drives its own session freely). *)
+let Clerk =
+  !in(net, (u: bitstring, cred: bitstring, claims: bitstring));
+  if cred = session(u) then out(net, sign((u, claims), clerk)).
+
+(* The victim's browser on the account website, in V's Clerk session: it
+   opens the link URL handed over by V's own desktop (OS URL handoff, not
+   the relay), fetches the stored countersignature request for that
+   challenge (served by the relay) and mints the counter-JWT through Clerk,
+   whose sub is the session user V. *)
+let WebsiteV(c: bitstring, a: bitstring, kh: bitstring, url: channel) =
+  in(url, (=c, =a, =kh, s: bitstring));
+  out(net, (c, v, mac(s, (c, v))));
+  in(net, (=c, (=a, =v, kh2: bitstring, dg: bitstring)));
+  if kh2 = kh then
+  event WebsiteMinted(v, kh2, a);
+  out(net, sign((v, (a, kh2, dg)), clerk)).
+
+(* The victim's desktop: challenge, fragment secret handed to the browser,
+   proven callback naming a Clerk subject, self-signed assertion,
+   countersignature request, minted token, verification
+   (prepare_link_countersignature_request, verify,
+   verify_sync_link_callback_mac, record_link_minted_countersignature). *)
+let DesktopV =
+  event DesktopKey(pk(skV));
+  new c: bitstring;
+  new s: bitstring;
+  new url: channel;
+  event LinkStarted(c, acctV);
+  out(net, (c, acctV, pk(skV)));
+  (WebsiteV(c, acctV, keyhash(pk(skV)), url) |
+  out(url, (c, acctV, keyhash(pk(skV)), s)) |
+  in(net, (=c, subj: bitstring, m: bitstring));
+  if m = mac(s, (c, subj)) then
+  let assertion = (acctV, subj, pk(skV)) in
+  let selfsig = sign(assertion, skV) in
+  let dg = digest(assertion, selfsig) in
+  out(net, (c, (acctV, subj, keyhash(pk(skV)), dg)));
+  in(net, tok: bitstring);
+  let ((=subj, (=acctV, =keyhash(pk(skV)), =dg))) = checksign(tok, pk(clerk)) in
+  event DesktopLinked(subj, pk(skV));
+  out(net, (assertion, selfsig, tok))).
+
+(* Any peer verifying a published assertion (verify_countersigned_identity_assertion). *)
+let Peer =
+  !in(net, (assertion: bitstring, selfsig: bitstring, tok: bitstring));
+  let (a: bitstring, subj: bitstring, k: pkey) = assertion in
+  if checksign(selfsig, k) = assertion then
+  let ((=subj, (=a, =keyhash(k), =digest(assertion, selfsig)))) = checksign(tok, pk(clerk)) in
+  event PeerAccepts(subj, k).
+
+process
+  out(net, session(e));
+  out(net, pk(clerk));
+  Clerk | !DesktopV | Peer

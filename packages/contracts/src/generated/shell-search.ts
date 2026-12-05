@@ -39,6 +39,15 @@ export type MarkShellNotificationReadRequestDto = {
 	notificationId: string,
 };
 
+export type NotificationSoundDto = {
+	fileName: string | null,
+};
+
+export type NotificationSoundSaveRequestDto = {
+	samples: (number | null)[] | null,
+	sampleRate: number,
+};
+
 export type QueryHomeReadModelResponseDto = {
 	notifications: HomeReadModelNotificationDto[],
 	quickThoughts: QuickThoughtDto[],

@@ -16,14 +16,13 @@ pub struct CompositeRelayClient {
 }
 
 impl CompositeRelayClient {
-    pub fn new(config: RelayClientConfig) -> Result<Self, RelayClientError> {
-        let http = HttpRelayClient::new(config.clone())?;
-        Ok(Self {
+    pub fn new(config: RelayClientConfig, http: HttpRelayClient) -> Self {
+        Self {
             config,
             http,
             websocket: None,
             inbox_websocket: None,
-        })
+        }
     }
 
     #[cfg(any(test, feature = "test-support"))]

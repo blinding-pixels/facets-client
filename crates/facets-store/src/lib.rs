@@ -77,11 +77,12 @@ pub use background::{
 };
 pub use background::{DeviceLockAfter, DeviceNotificationShow, DeviceSettings};
 pub use errors::{
-    DocumentLaneAuthorityGap, SqliteFailure, StoreBoundedYdocReadFailure,
-    StoreClerkKeyHistoryCause, StoreEncryptionUnavailableCause, StoreEnvelopeCause, StoreError,
-    StoreFileMaterializationCause, StoreInviteAdmissionCause, StoreSchemaHistoryCause,
-    StoreSpaceAuthorityCause, StoreSyncAuthorityCause, StoreSyncGateCause, StoreUnavailableCause,
-    StoreVaultAuthorityCause, StoreVaultValidationCause, StoreYdocReadFailure, SyncGateReason,
+    local_store_io_failure_count, DocumentLaneAuthorityGap, SqliteFailure,
+    StoreBoundedYdocReadFailure, StoreClerkKeyHistoryCause, StoreEncryptionUnavailableCause,
+    StoreEnvelopeCause, StoreError, StoreFileMaterializationCause, StoreInviteAdmissionCause,
+    StoreSchemaHistoryCause, StoreSpaceAuthorityCause, StoreSyncAuthorityCause, StoreSyncGateCause,
+    StoreUnavailableCause, StoreVaultAuthorityCause, StoreVaultValidationCause,
+    StoreYdocReadFailure, SyncGateReason,
 };
 pub use facets_sync::{
     space_operational_stream_id, SpaceRole, SyncDeviceState, SyncMemberState,
@@ -726,7 +727,8 @@ pub use validation::{
     SPACE_EPOCH_REFRESH_INTERVAL_MS, SYNC_OUTBOX_PUBLISHING_LEASE_MS,
 };
 pub use vault::local_account_bootstrap::{
-    LocalBootstrapState, NewLocalAccountBootstrapRecord, StoredLocalAccountBootstrapRecord,
+    FirstRunStep, LocalBootstrapState, NewLocalAccountBootstrapRecord,
+    StoredLocalAccountBootstrapRecord,
 };
 pub use vault::root_wrap_metadata::RootWrapPublicMetadata;
 pub use vault::vault_authority::{

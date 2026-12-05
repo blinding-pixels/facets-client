@@ -10,6 +10,7 @@ import { SharedTasksEmptyState } from "./SharedTasksEmptyState";
 import { BusyButton } from "../../../../ui/BusyButton";
 import type { HomeTaskView } from "../../../../domains/task";
 import { RepeatDeleteDialog } from "../RepeatDeleteDialog/RepeatDeleteDialog";
+import { PutItInField } from "../PutItInField/PutItInField";
 
 interface SharedTasksSurfaceProps {
   readOnly?: boolean;
@@ -195,20 +196,7 @@ export const SharedTasksSurface = ({ readOnly = false, state }: SharedTasksSurfa
               <option value="low">Low</option>
             </select>
           </label>
-          <label className="grid gap-2xs text-label-sm font-semibold text-text">
-            Scope
-            <select
-              className="rounded-control border border-border-muted bg-surface px-sm py-xs text-body-sm text-text"
-              value={targetId}
-              onChange={(event) => preview.pickTarget(event.target.value)}
-            >
-              {targets.map((target) => (
-                <option key={target.id} value={target.id}>
-                  {target.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <PutItInField targets={targets} value={targetId} onChange={preview.pickTarget} />
         </div>
         <div className="flex items-center gap-sm">
           <BusyButton

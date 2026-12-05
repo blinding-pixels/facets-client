@@ -117,8 +117,7 @@ fn apply_ydoc_updates(doc: &Doc, updates: &[Vec<u8>]) -> Result<(), RestoredYdoc
             decode_ydoc_update(bytes).map_err(|error| RestoredYdocError::UpdateDecode {
                 cause: RestoredYdocDecodeCause::ApplyHistory(error),
             })?;
-        doc.transact_mut()
-            .apply_update(update)
+        super::opaque_updates::apply_ydoc_row(doc, update)
             .map_err(|yrs::error::UpdateError::InvalidParent(..)| RestoredYdocError::UpdateApply)?;
     }
     Ok(())

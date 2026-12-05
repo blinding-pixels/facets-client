@@ -17,7 +17,6 @@ use facets_sync::{
     safe_relay_response_coordinates, validate_request_limit, RelayClientConfig, RelayClientError,
     RelayControlPlaneHeaders,
 };
-use once_cell::sync::OnceCell;
 use reqwest::{
     blocking::{Client, RequestBuilder},
     header::CONTENT_TYPE,
@@ -52,7 +51,7 @@ pub use facets_runtime_foundation::runtime_foundation::invite_package_transport_
 pub struct HttpInvitePackageRelayClient {
     jwks_fetch: Arc<dyn InviteRelayJwksFetch>,
     diagnostics: Arc<RuntimeDiagnosticsRecorder>,
-    blocking_invite_package_client: OnceCell<Arc<Client>>,
+    client: Arc<Client>,
     config: RelayClientConfig,
     control_plane_headers: Option<RelayControlPlaneHeaders>,
     base_url: String,
@@ -63,10 +62,6 @@ impl fmt::Debug for HttpInvitePackageRelayClient {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("HttpInvitePackageRelayClient")
-            .field(
-                "blocking_invite_package_client",
-                &self.blocking_invite_package_client,
-            )
             .field("config", &self.config)
             .field("control_plane_headers", &self.control_plane_headers)
             .field("base_url", &self.base_url)
@@ -77,55 +72,21 @@ impl fmt::Debug for HttpInvitePackageRelayClient {
 impl HttpInvitePackageRelayClient {
     pub fn new(
         config: RelayClientConfig,
-        jwks_fetch: Arc<dyn InviteRelayJwksFetch>,
-        diagnostics: Arc<RuntimeDiagnosticsRecorder>,
-    ) -> Result<Self, RelayClientError> {
-        let (base_url, endpoint_base) =
-            normalize_base_url(&config.base_url, config.allow_insecure_http, &diagnostics)?;
-        Ok(Self {
-            jwks_fetch,
-            diagnostics,
-            blocking_invite_package_client: OnceCell::new(),
-            control_plane_headers: config.control_plane_headers.clone(),
-            config,
-            base_url,
-            endpoint_base,
-        })
-    }
-
-    pub(crate) fn with_connection_pool(
-        config: RelayClientConfig,
         client: Arc<Client>,
         jwks_fetch: Arc<dyn InviteRelayJwksFetch>,
         diagnostics: Arc<RuntimeDiagnosticsRecorder>,
     ) -> Result<Self, RelayClientError> {
         let (base_url, endpoint_base) =
             normalize_base_url(&config.base_url, config.allow_insecure_http, &diagnostics)?;
-        let blocking_invite_package_client = OnceCell::new();
-        blocking_invite_package_client
-            .set(client)
-            .map_err(|std::sync::Arc { .. }| RelayClientError::InvalidConfig)?;
         Ok(Self {
             jwks_fetch,
             diagnostics,
-            blocking_invite_package_client,
+            client,
             control_plane_headers: config.control_plane_headers.clone(),
             config,
             base_url,
             endpoint_base,
         })
-    }
-
-    fn blocking_invite_package_client(&self) -> Result<&Client, RelayClientError> {
-        self.blocking_invite_package_client
-            .get_or_try_init(|| {
-                Client::builder()
-                    .timeout(self.config.timeout)
-                    .build()
-                    .map(Arc::new)
-                    .map_err(RelayClientError::from_reqwest_transport)
-            })
-            .map(Arc::as_ref)
     }
 
     fn authorized(&self, request: RequestBuilder) -> RequestBuilder {
@@ -148,10 +109,7 @@ impl HttpInvitePackageRelayClient {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn shares_connection_pool_with(&self, other: &Self) -> bool {
-        self.blocking_invite_package_client
-            .get()
-            .zip(other.blocking_invite_package_client.get())
-            .is_some_and(|(left, right)| Arc::ptr_eq(left, right))
+        Arc::ptr_eq(&self.client, &other.client)
     }
 
     fn send_json<T: serde::de::DeserializeOwned>(
@@ -249,7 +207,7 @@ impl ClerkJwksTrustFetch<RelayClientError> for HttpInvitePackageRelayClient {
         diagnostics: &facets_runtime_foundation::diagnostics::runtime_diagnostics_recorder::RuntimeDiagnosticsRecorder,
     ) -> Result<Vec<u8>, RelayClientError> {
         let payload_limits = self.config.payload_limits;
-        let client = self.blocking_invite_package_client()?;
+        let client = &self.client;
         self.jwks_fetch
             .fetch(client, expected_issuer_url, payload_limits, diagnostics)
     }
@@ -277,7 +235,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
         validate_request_limit(body.len(), self.config.payload_limits)?;
         let upload_url = format!("{}/v1/invites/envelope-packages", self.base_url);
         let request = self
-            .blocking_invite_package_client()?
+            .client
             .post(upload_url)
             .header(INVITE_ENVELOPE_OWNER_HEADER, owner_header)
             .header(CONTENT_TYPE, "application/json")
@@ -328,7 +286,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             .push("recipient-identity");
         url.query_pairs_mut()
             .append_pair("recipientClaimHandle", recipient_claim_handle);
-        let request = self.blocking_invite_package_client()?.get(url).header(
+        let request = self.client.get(url).header(
             INVITE_ENVELOPE_OWNER_HEADER,
             invite_envelope_owner_header_value(owner.relay_presentation_bytes()),
         );
@@ -354,7 +312,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             })?;
         url.query_pairs_mut()
             .append_pair("recipientClaimHandle", recipient_claim_handle);
-        let request = self.blocking_invite_package_client()?.get(url);
+        let request = self.client.get(url);
         let response =
             self.send_json::<InviteEnvelopePackageListResponse>(self.authorized(request))?;
         response
@@ -377,7 +335,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
                 );
                 RelayClientError::InvalidConfig
             })?;
-        let request = self.blocking_invite_package_client()?.get(url);
+        let request = self.client.get(url);
         let response =
             self.send_json::<InviteEnvelopePackageListResponse>(self.authorized(request))?;
         response
@@ -406,7 +364,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             .map_err(|()| RelayClientError::InvalidConfig)?
             .push(envelope_id)
             .push("consume");
-        let request = self.blocking_invite_package_client()?.post(url);
+        let request = self.client.post(url);
         self.send_optional_json::<InviteEnvelopePackageResponse>(self.authorized(request))?
             .map(invite_relay_envelope_package)
             .transpose()
@@ -424,7 +382,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             "admission-completed",
         ])?;
         let response = self
-            .authorized(self.blocking_invite_package_client()?.post(url))
+            .authorized(self.client.post(url))
             .send()
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
@@ -445,12 +403,9 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
         mailbox_capability: &str,
     ) -> Result<Option<Vec<u8>>, Self::Error> {
         let url = self.invite_relay_endpoint(&["v1", "invites", "admission-mailbox"])?;
-        let request =
-            self.blocking_invite_package_client()?
-                .post(url)
-                .json(&InviteAdmissionMailboxRequest {
-                    mailbox_capability: mailbox_capability.to_string(),
-                });
+        let request = self.client.post(url).json(&InviteAdmissionMailboxRequest {
+            mailbox_capability: mailbox_capability.to_string(),
+        });
         self.send_optional_json::<InviteAdmissionMailboxResponse>(request)?
             .map(|response| {
                 STANDARD
@@ -480,7 +435,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             .map_err(|()| RelayClientError::InvalidConfig)?
             .push(envelope_id);
         let response = self
-            .authorized(self.blocking_invite_package_client()?.delete(url).header(
+            .authorized(self.client.delete(url).header(
                 INVITE_ENVELOPE_OWNER_HEADER,
                 invite_envelope_owner_header_value(owner.relay_presentation_bytes()),
             ))
@@ -508,7 +463,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             self.invite_relay_endpoint(&["v1", "invites", "envelope-packages", "recipient-wake"])?;
         let response = self
             .authorized(
-                self.blocking_invite_package_client()?
+                self.client
                     .post(url)
                     .header(
                         INVITE_ENVELOPE_OWNER_HEADER,
@@ -559,7 +514,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
         .map_err(|error| RelayClientError::Decode(error.into()))?;
         validate_request_limit(body.len(), self.config.payload_limits)?;
         let response = self
-            .blocking_invite_package_client()?
+            .client
             .post(url)
             .header(CONTENT_TYPE, "application/json")
             .body(body)
@@ -587,7 +542,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
         validate_request_limit(body.len(), self.config.payload_limits)?;
         let upload_url = format!("{}/v1/invites/claim-packages", self.base_url);
         let request = self
-            .blocking_invite_package_client()?
+            .client
             .post(upload_url)
             .header(CONTENT_TYPE, "application/json")
             .body(body);
@@ -613,7 +568,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             },
         )?;
         url.query_pairs_mut().append_pair("envelopeId", envelope_id);
-        let request = self.blocking_invite_package_client()?.get(url).header(
+        let request = self.client.get(url).header(
             INVITE_ENVELOPE_OWNER_HEADER,
             invite_envelope_owner_header_value(owner.relay_presentation_bytes()),
         );
@@ -641,7 +596,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
         let url = self.space_device_admission_url(space_id, &[])?;
         let request = self
             .space_signed_request(
-                self.blocking_invite_package_client()?.post(url.clone()),
+                self.client.post(url.clone()),
                 space_id,
                 Some(device_label),
                 "POST",
@@ -660,7 +615,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
     ) -> Result<Vec<DeviceAdmissionRequestRelayPackage>, Self::Error> {
         let url = self.space_device_admission_url(space_id, &[])?;
         let request = self.space_signed_request(
-            self.blocking_invite_package_client()?.get(url.clone()),
+            self.client.get(url.clone()),
             space_id,
             None,
             "GET",
@@ -684,7 +639,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             self.base_url,
             account_sealed_record_route(AccountSealedRecordKind::SpaceDirectory)
         );
-        let request = self.blocking_invite_package_client()?.get(url);
+        let request = self.client.get(url);
         self.send_optional_json::<AccountSealedRecord>(self.authorized(request))
     }
 
@@ -696,7 +651,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
         let url =
             self.invite_relay_endpoint(&["v1", "control", "spaces", space_id.as_str(), "members"])?;
         let request = self.space_signed_request(
-            self.blocking_invite_package_client()?.get(url.clone()),
+            self.client.get(url.clone()),
             space_id,
             Some(device_label),
             "GET",
@@ -719,7 +674,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
     ) -> Result<Option<DeviceAdmissionRequestRelayPackage>, Self::Error> {
         let url = self.space_device_admission_url(space_id, &[request_id, "consume"])?;
         let request = self.space_signed_request(
-            self.blocking_invite_package_client()?.post(url.clone()),
+            self.client.post(url.clone()),
             space_id,
             None,
             "POST",

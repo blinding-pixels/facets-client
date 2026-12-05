@@ -2393,21 +2393,38 @@ fn invite_admission_seat_wait(report: &RuntimeCommandReport) -> Option<&'static 
 }
 
 fn invite_admission_attempt_report(report: &RuntimeCommandReport) -> facets_sync::AttemptReport {
+    if report.status != crate::runtime_foundation::command_status::RuntimeCommandStatus::Unavailable
+    {
+        return facets_sync::AttemptReport::NotPrepared(facets_sync::RetryReason::LocalPreparation);
+    }
+    refused_admission_attempt_report(report.reason)
+}
+
+pub(crate) fn refused_admission_verdict(
+    reason: crate::RuntimeDiagnosticErrorClass,
+) -> Option<facets_sync::RowVerdict> {
+    facets_sync::settle_attempt(refused_admission_attempt_report(Some(reason)), 0, 0)
+        .map(|settlement| settlement.verdict)
+}
+
+fn refused_admission_attempt_report(
+    reason: Option<crate::RuntimeDiagnosticErrorClass>,
+) -> facets_sync::AttemptReport {
     use crate::RuntimeDiagnosticErrorClass as Class;
     use facets_sync::{
         AttemptReport, DataWait, GoneReason, ProcessWait, RefusalReason, RetryReason, Wait,
     };
-    if report.status != crate::runtime_foundation::command_status::RuntimeCommandStatus::Unavailable
-    {
-        return AttemptReport::NotPrepared(RetryReason::LocalPreparation);
-    }
-    if invite_admission_seat_wait(report).is_some() {
+    if reason.is_some_and(|reason| {
+        InviteAdmissionRefusal::stored_space_plan_admission_block(reason.as_str()).is_some()
+    }) {
         return AttemptReport::Waiting(Wait::Data(DataWait::PersonMustAct));
     }
-    match report.reason {
-        Some(Class::OWNER_AUTHORITY_REQUIRED) => {
-            AttemptReport::NotAllowed(RefusalReason::PublishDenied)
-        }
+    match reason {
+        Some(
+            Class::OWNER_AUTHORITY_REQUIRED
+            | Class::DEVICE_ADMISSION_DENIED
+            | Class::RELAY_SETTLEMENT_DENIED,
+        ) => AttemptReport::NotAllowed(RefusalReason::PublishDenied),
         Some(Class::INVITE_INVALID) => AttemptReport::NotAllowed(RefusalReason::InvalidBody),
         Some(Class::INVITE_REQUIRED) => AttemptReport::ReasonGone(GoneReason::InviteNoLongerOwed),
         Some(Class::ADMISSION_CATCH_UP_PENDING) => {
@@ -2461,6 +2478,32 @@ fn relay_class_for_diagnostic_class(
     facets_sync::RelayErrorClass::ALL
         .into_iter()
         .find(|class| crate::diagnostics::runtime_relay_response_diagnostic_class(*class) == reason)
+}
+
+pub fn account_check_retries(reason: Option<crate::RuntimeDiagnosticErrorClass>) -> bool {
+    use facets_sync::{AttemptReport, RowVerdict, Wake};
+    let attempt = match reason {
+        None => return false,
+        Some(crate::RuntimeDiagnosticErrorClass::ACCOUNT_VERIFICATION_UNAVAILABLE) => return false,
+        Some(_) if claimed_invite_processing_wake(reason) == Wake::LocalChange => return false,
+        Some(
+            crate::RuntimeDiagnosticErrorClass::DEVICE_ADMISSION_DENIED
+            | crate::RuntimeDiagnosticErrorClass::INVITE_INVALID,
+        ) => AttemptReport::NotAllowed(facets_sync::RefusalReason::InvalidBody),
+        Some(reason) => relay_class_for_diagnostic_class(reason).map_or(
+            AttemptReport::NotPrepared(facets_sync::RetryReason::LocalPreparation),
+            |class| {
+                facets_sync::attempt_report_for_relay_failure(
+                    &facets_sync::relay_error_class_failure(class),
+                )
+            },
+        ),
+    };
+    facets_sync::settle_attempt(attempt, 0, 0).is_some_and(|settlement| match settlement.verdict {
+        RowVerdict::Retry(_) => true,
+        RowVerdict::Wait(wait) => wait.wake() == Wake::Retry,
+        RowVerdict::Refuse(_) | RowVerdict::ReasonGone(_) => false,
+    })
 }
 
 fn claimed_invite_processing_wake(

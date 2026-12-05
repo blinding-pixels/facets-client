@@ -28,7 +28,8 @@ import type {
   ProjectRailRuntimeProject,
   ProjectRouteRuntimeInput,
   ProjectSectionId,
-  ProjectRuntimeState
+  ProjectRuntimeState,
+  ProjectTimelineSources
 } from "../types";
 import { buildProjectHubState } from "./projectHubProjection";
 import { buildSpaceOperationalTimelineItems } from "./spaceOperationalTimeline";
@@ -54,6 +55,7 @@ interface UseProjectRouteRuntimeOptions extends ProjectRouteRuntimeInput {
   selectedItem?: SharedSurfaceSelectedItem | null;
   setActiveSurface: (surface: ProjectSectionId) => void;
   submitCapture: SubmitProjectScratchPadCapture;
+  timelineSources?: ProjectTimelineSources;
 }
 
 type ProjectRouteRuntime =
@@ -80,7 +82,8 @@ export const useProjectRouteRuntime = ({
   setActiveSurface,
   submitCapture,
   spaceId,
-  spacesSnapshot
+  spacesSnapshot,
+  timelineSources
 }: UseProjectRouteRuntimeOptions): ProjectRouteRuntime => {
   const {
     spacesAdapter: spacesMutationAdapter,
@@ -393,6 +396,7 @@ export const useProjectRouteRuntime = ({
         }))
     : [];
   const hubState = buildProjectHubState({
+    ...timelineSources,
     activeFilter: projectHubActivityFilter,
     members: projectHubMembers,
     notifications,

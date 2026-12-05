@@ -199,13 +199,22 @@ impl AccountRuntimeHost for FacetsRuntime {
     fn account_recovery_phrase_public_key(
         &self,
         words: &facets_crypto::RecoveryPhraseWords,
-    ) -> Result<[u8; 32], facets_crypto::VaultProviderFailure> {
+    ) -> Result<
+        [u8; facets_crypto::RECOVERY_PHRASE_PUBLIC_KEY_BYTES],
+        facets_crypto::VaultProviderFailure,
+    > {
         facets_runtime_security_engine::recovery_phrase_words_public_key(words)
     }
     fn configured_account_recovery_relay_config(
         &self,
     ) -> Result<Option<facets_sync::RelayClientConfig>, facets_sync::RelayClientError> {
         crate::cloud_session::configured_account_recovery_relay_config()
+    }
+    fn configured_relay_http_client(
+        &self,
+        config: facets_sync::RelayClientConfig,
+    ) -> Result<facets_sync::HttpRelayClient, facets_sync::RelayClientError> {
+        self.sync.configured_relay_http_client(config)
     }
     fn set_bootstrap_context(
         &self,

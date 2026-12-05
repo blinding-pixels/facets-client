@@ -6,6 +6,7 @@ interface HomeDashboardItemSummary {
   recordId: string;
   title: string;
   spaceId: string;
+  spaceName?: string | null;
   sourceProjectId: string | null;
   occurrence?: string | null;
 }
@@ -51,6 +52,7 @@ export interface HomeDailyBriefTimelineItem {
   endsAt: string | null;
   allDay?: boolean;
   spaceId: string | null;
+  spaceName?: string | null;
   sourceProjectId: string | null;
   occurrence?: string | null;
 }
@@ -63,6 +65,7 @@ export interface HomeDailyBriefBacklogItem {
   timeIso: string;
   reason: "overdue" | "untimed-today";
   spaceId: string | null;
+  spaceName?: string | null;
   sourceProjectId: string | null;
   occurrence?: string | null;
   reminder?: { recordId: string; spaceId: string; occurrence: string | null };

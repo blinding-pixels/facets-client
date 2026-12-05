@@ -148,6 +148,47 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
         );
     }
 
+    pub fn background_enqueue_invite_received_notification(&self, invite_id: &str) {
+        let Ok(mut store) = self
+            .store
+            .main_store_handle_lock_or_record_failure(self.diagnostics)
+        else {
+            self.diagnostics.record_runtime_local_failure(
+                "invite-discovery",
+                crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE,
+                crate::RuntimeDiagnosticErrorClass::STORE_UNAVAILABLE,
+                false,
+            );
+            return;
+        };
+        let inviter = match store.load_delivered_invite_relay_material(invite_id) {
+            Ok(material) => material.and_then(|material| material.inviter_display_name),
+            Err(error) => {
+                self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE, crate::RuntimeDiagnosticErrorClass::SYNC_SOURCE_AUTHORITY_INVITE_RECEIVED_NOTIFICATION_RELAY_MATERIAL_LOAD, { self.diagnostics.record_store_error_causes(crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE, &error); facets_runtime_foundation::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&error) }, false);
+                None
+            }
+        };
+        drop(store);
+        if let Err(denial) = self.host.background_enqueue_product_notification(
+            format!("space-invite-received:{invite_id}"),
+            None,
+            Some("/spaces".to_string()),
+            inviter.map_or_else(
+                || "You have a new invite".to_string(),
+                |inviter| format!("{inviter} invited you to a Space"),
+            ),
+            "Open Facets to accept or decline.".to_string(),
+            None,
+        ) {
+            self.diagnostics.record_runtime_local_failure(
+                "invite-discovery",
+                crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE,
+                denial.diagnostic_class(),
+                false,
+            );
+        }
+    }
+
     pub fn background_enqueue_invite_space_closed_notification(
         &self,
         invite_id: &str,

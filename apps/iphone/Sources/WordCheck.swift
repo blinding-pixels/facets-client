@@ -41,7 +41,7 @@ struct WordComparisonView: View {
         NavigationStack {
             FacetsList {
                 Section {
-                    Text("Compare these words with the other member.")
+                    Text("Compare these words with \(prompt.peerDisplayName).")
                 }
                 Section {
                     ForEach(Array(prompt.words.enumerated()), id: \.offset) { index, word in
@@ -53,8 +53,7 @@ struct WordComparisonView: View {
                     Text("Expires \(times.words(Instant.date(ms: prompt.expiresAtUnixMs), .clock))")
                 }
             }
-            .navigationTitle("Verifying with \(prompt.peerDisplayName)")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Compare words")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Dismiss") { answer(false) } }
                 ToolbarItem(placement: .confirmationAction) { Button("Words match") { answer(true) } }

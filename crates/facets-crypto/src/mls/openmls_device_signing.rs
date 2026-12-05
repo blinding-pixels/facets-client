@@ -1,8 +1,8 @@
 use openmls::prelude::{OpenMlsCrypto, OpenMlsProvider};
-use openmls_rust_crypto::OpenMlsRustCrypto;
 use openmls_traits::types::SignatureScheme;
 use zeroize::Zeroizing;
 
+use super::openmls_group_state::FacetsOpenMlsProvider;
 use crate::EnvelopeCryptoError;
 
 #[derive(PartialEq, Eq)]
@@ -36,7 +36,7 @@ impl std::fmt::Debug for OpenMlsDeviceSigningKeyPair {
 
 pub fn generate_openmls_device_signing_key_pair(
 ) -> Result<OpenMlsDeviceSigningKeyPair, EnvelopeCryptoError> {
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     let (private_key, public_key) = provider
         .crypto()
         .signature_key_gen(SignatureScheme::ED25519)
@@ -161,7 +161,7 @@ pub fn sign_openmls_device_authority(
     key_pair: &OpenMlsDeviceSigningKeyPair,
     message: &[u8],
 ) -> Result<Vec<u8>, EnvelopeCryptoError> {
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     provider
         .crypto()
         .sign(
@@ -181,7 +181,7 @@ pub fn verify_openmls_device_authority(
     message: &[u8],
     signature: &[u8],
 ) -> Result<(), EnvelopeCryptoError> {
-    let provider = OpenMlsRustCrypto::default();
+    let provider = FacetsOpenMlsProvider::new()?;
     provider
         .crypto()
         .verify_signature(SignatureScheme::ED25519, message, public_key, signature)

@@ -1,5 +1,6 @@
+import type { SpaceOperationalDayRequestDto } from "@facets/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { deviceTimeZone } from "../../../domains/date-time";
 import { usePlatform } from "../../../platform/context";
 import { useWallClock } from "../../../platform/runtime";
@@ -17,47 +18,41 @@ export type OperationalTodayItems =
 const countKey = (spaceId: string, sourceProjectId?: string): string =>
   sourceProjectId === undefined ? spaceId : JSON.stringify([spaceId, sourceProjectId]);
 
-export const useOperationalTodayDay = () => {
+export const useOperationalDay = (range: SpaceOperationalDayRequestDto["range"], spaceId?: string) => {
   const { sharedSurfacesAdapter: adapter } = usePlatform();
   const surfaces = useSpaceOperationalSurfacesRuntime();
   const revision = useSyncExternalStore(surfaces.subscribeAll, surfaces.allRevision, surfaces.allRevision);
-  const [changes, setChanges] = useState("");
-  const changeInstants = useMemo(() => () => (changes ? [Date.parse(changes)] : []), [changes]);
-  const now = useWallClock(changeInstants).getTime();
-  const { spaceIds, isLoading } = surfaces;
+  const now = useWallClock().getTime();
+  const { isLoading } = surfaces;
+  const spaceIds = surfaces.spaceIds.filter((id) => spaceId === undefined || id === spaceId);
   const day = useQuery({
     enabled: spaceIds.length > 0 && !isLoading,
     placeholderData: keepPreviousData,
-    queryKey: [...operationalDayQueryKeys.all, { spaceIds, revision, now }],
+    queryKey: [...operationalDayQueryKeys.all, { spaceIds, revision, now, range }],
     queryFn: async () => ({
       spaceIds: new Set(spaceIds),
-      today: await adapter.loadDay({ spaceIds: [...spaceIds], deviceTimeZone: deviceTimeZone(), range: { kind: "today" } })
+      day: await adapter.loadDay({ spaceIds, deviceTimeZone: deviceTimeZone(), range })
     })
   });
-  const nextChanges = day.data?.today.changesAt ?? "";
-  if (nextChanges !== changes) {
-    setChanges(nextChanges);
-  }
   return day;
 };
+
+export const useOperationalTodayDay = () => useOperationalDay({ kind: "today" });
 
 const useOperationalToday = (): ((spaceId: string, sourceProjectId?: string) => OperationalTodayItems) => {
   const surfaces = useSpaceOperationalSurfacesRuntime();
   const { isLoading, loadFailed, recordsForSpace, unavailableReasonForSpace } = surfaces;
   const day = useOperationalTodayDay();
-  const counts = useMemo(() => {
-    const counts = new Map<string, number>();
-    const add = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
-    for (const item of day.data?.today.days[0]?.items ?? []) {
-      if (item.open) {
-        add(countKey(item.spaceId));
-        if (item.sourceProjectId) {
-          add(countKey(item.spaceId, item.sourceProjectId));
-        }
-      }
-    }
-    return counts;
-  }, [day.data]);
+  const counts = useMemo(
+    () =>
+      new Map(
+        (day.data?.day.openToday ?? []).map((open) => [
+          countKey(open.spaceId, open.sourceProjectId ?? undefined),
+          open.count
+        ])
+      ),
+    [day.data]
+  );
   const read = day.data?.spaceIds;
   const failed = day.isError;
   return useCallback(

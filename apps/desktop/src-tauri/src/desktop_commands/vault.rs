@@ -62,6 +62,19 @@ pub(super) async fn facets_vault_set_aside(
 
 #[tauri::command]
 #[specta::specta]
+pub(super) async fn facets_vault_start_over(
+    app: tauri::AppHandle<Wry>,
+) -> Result<facets_ipc::BackendCommandDto, DesktopCommandError> {
+    recorded(
+        &app,
+        "facets-vault-start-over",
+        facets_host::facets_vault_start_over(&super::DesktopCommandHost::new(&app)),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub(super) async fn facets_vault_move_here(
     app: tauri::AppHandle<Wry>,
 ) -> Result<facets_ipc::BackendCommandDto, DesktopCommandError> {

@@ -107,6 +107,22 @@ pub(crate) fn load_space_storage_usage_from_connection(
     }))
 }
 
+pub(crate) fn load_account_pool_storage_used_from_connection(
+    connection: &Connection,
+) -> Result<Option<u64>, StoreError> {
+    connection
+        .query_row(
+            "SELECT used_bytes FROM space_storage_usage
+             WHERE pool = 'account' AND used_bytes IS NOT NULL
+             ORDER BY observed_at_unix_ms DESC LIMIT 1",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .optional()?
+        .map(|used_bytes| from_i64(used_bytes, Field::SpaceStorageUsageReadUsedBytes))
+        .transpose()
+}
+
 pub(crate) fn space_storage_usage_refresh_due_from_connection(
     connection: &Connection,
     space_id: &facets_sync::SpaceId,

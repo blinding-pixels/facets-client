@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Facets app icon">
+  <defs>
+    <linearGradient id="surface" x1="160" y1="108" x2="864" y2="916" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FCF9F2"/>
+      <stop offset="1" stop-color="#F0EEE7"/>
+    </linearGradient>
+    <filter id="softShadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="28" stdDeviation="32" flood-color="#1C1C18" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#surface)" filter="url(#softShadow)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="none" stroke="#E5E2DB" stroke-width="8"/>
+
+  <g filter="url(#softShadow)">
+    <path d="M332 240h156l-64 544H272l60-544Z" fill="#AC0023"/>
+    <path d="M424 240h360l-74 146H408l16-146Z" fill="#D22337"/>
+    <path d="M386 472h292l-70 142H370l16-142Z" fill="#82486E"/>
+    <path d="M488 240h126l-66 146H424l64-146Z" fill="#485896" opacity="0.92"/>
+    <path d="M440 472h122l-70 142H370l70-142Z" fill="#377373" opacity="0.94"/>
+    <path d="M332 240h156l-18 154H315l17-154Z" fill="#D22337"/>
+  </g>
+</svg>

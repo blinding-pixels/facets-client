@@ -37,10 +37,10 @@ struct DocumentEditorView: UIViewRepresentable {
     let boot: [String: Any]
     let authority: DocumentAuthority
 
-    func makeCoordinator() -> DocumentEditorHost { DocumentEditorHost(session: session) }
+    func makeCoordinator() -> DocumentEditorHost { session.documentEditor }
 
     func makeUIView(context: Context) -> WKWebView {
-        context.coordinator.open(boot: boot, authority: authority)
+        context.coordinator.show(boot: boot, authority: authority)
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
@@ -48,59 +48,66 @@ struct DocumentEditorView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: DocumentEditorHost) {
-        coordinator.close()
+        coordinator.empty()
     }
 }
 
 @MainActor
 final class DocumentEditorHost: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandler, WKNavigationDelegate {
-    private static let open = NSHashTable<DocumentEditorHost>.weakObjects()
-    private let session: PhoneSession
-    private var webView: WKWebView?
+    private unowned let session: PhoneSession
+    private(set) var webView: WKWebView?
     private var stopped: Set<ObjectIdentifier> = []
+    private var boot: [String: Any]?
     private var authority: DocumentAuthority?
-    private var documentId = ""
-    private var askedForDocument = false
-    private var flushWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(session: PhoneSession) { self.session = session }
 
-    func open(boot: [String: Any], authority: DocumentAuthority) -> WKWebView {
-        self.authority = authority
-        documentId = boot["documentId"] as? String ?? ""
-        let boot = boot.merging(authority.fields) { $1 }
+    var holdsDocument: Bool { boot != nil }
+
+    func start() {
+        if webView == nil { load() }
+    }
+
+    @discardableResult
+    private func load() -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(self, forURLScheme: "facets-editor")
         configuration.setURLSchemeHandler(self, forURLScheme: "facets-file")
-        let json = (try? JSONSerialization.data(withJSONObject: boot)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-        configuration.userContentController.addUserScript(WKUserScript(
-            source: "window.__facetsDocument = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "facets")
-        let view = WKWebView(frame: .zero, configuration: configuration)
+        let view = WKWebView(frame: PhoneApp.keyWindow?.bounds ?? .zero, configuration: configuration)
         view.isInspectable = false
         view.navigationDelegate = self
         view.load(URLRequest(url: URL(string: "facets-editor://app/index.html")!))
         webView = view
-        Self.open.add(self)
         return view
     }
 
-    nonisolated static func runtimeUpdated(_ json: String) {
-        DispatchQueue.main.async {
-            for editor in open.allObjects { editor.emit("facets://app-runtime-updated", json) }
-        }
+    func show(boot: [String: Any], authority: DocumentAuthority) -> WKWebView {
+        self.boot = boot
+        self.authority = authority
+        call("window.__facetsDocument && window.__facetsDocument(document)", ["document": document ?? NSNull()])
+        return webView ?? load()
+    }
+
+    func empty() {
+        boot = nil
+        authority = nil
+        call("window.__facetsDocument && window.__facetsDocument(null)", [:])
+    }
+
+    private var document: [String: Any]? {
+        guard let boot, let authority else { return nil }
+        return boot.merging(authority.fields) { $1 }
+    }
+
+    func runtimeUpdated(_ json: String) {
+        emit("facets://app-runtime-updated", json)
     }
 
     func follow(_ next: DocumentAuthority) {
         guard next != authority else { return }
         authority = next
         call("window.__facetsDocumentAuthority && window.__facetsDocumentAuthority(authority)", ["authority": next.fields])
-    }
-
-    func close() {
-        guard askedForDocument else { return finishClosing() }
-        session.closingEditors.insert(self)
-        emit("facets://flush-pending-saves", "1")
     }
 
     private func emit(_ event: String, _ payloadJson: String) {
@@ -117,32 +124,17 @@ final class DocumentEditorHost: NSObject, WKScriptMessageHandlerWithReply, WKURL
             return (nil, "The document editor is unavailable.")
         }
         switch command {
-        case "facets_window_pending_saves_flushed":
-            finishClosing()
-            return ("null", nil)
+        case "facets_editor_document":
+            let json = document.flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+            return (json.flatMap { String(data: $0, encoding: .utf8) } ?? "null", nil)
         default:
-            if command == "facets_documents_get_project_document" {
-                askedForDocument = true
-                while let earlier = session.closingEditors.first(where: { $0 !== self && $0.documentId == documentId }) {
-                    await withCheckedContinuation { earlier.flushWaiters.append($0) }
-                }
-            }
             let sent = await session.documentEditorSend(command, body["request"] as? String ?? "null")
             return (sent.value, sent.words)
         }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        askedForDocument = false
-        if session.closingEditors.contains(self) { finishClosing() } else { webView.reload() }
-    }
-
-    private func finishClosing() {
-        webView?.configuration.userContentController.removeAllScriptMessageHandlers()
-        webView = nil
-        session.closingEditors.remove(self)
-        flushWaiters.forEach { $0.resume() }
-        flushWaiters = []
+        webView.reload()
     }
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
@@ -150,7 +142,8 @@ final class DocumentEditorHost: NSObject, WKScriptMessageHandlerWithReply, WKURL
         Task {
             if url.scheme == "facets-editor" {
                 let file = Bundle.main.url(forResource: "editor", withExtension: nil)?.appendingPathComponent(url.path)
-                guard let file, let data = try? Data(contentsOf: file) else { return fail(task) }
+                let data = await Task.detached(priority: .utility) { file.flatMap { try? Data(contentsOf: $0) } }.value
+                guard let file, let data else { return fail(task) }
                 respond(task, url: url, type: FileHandoff.mimeType(ofExtension: file.pathExtension), data: data)
             } else {
                 let parts = url.path.split(separator: "/").map(String.init)

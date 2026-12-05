@@ -11,6 +11,7 @@ pub(crate) const BACKGROUND_NOTIFICATION_ROUTE_EVENT: &str =
     "facets://background-notification-route";
 pub(crate) const OPEN_FEEDBACK_EVENT: &str = "facets://open-feedback";
 pub(crate) const OPEN_LEGAL_NOTICES_EVENT: &str = "facets://open-legal-notices";
+pub(crate) const MENU_SHORTCUT_EVENT: &str = "facets://menu-shortcut";
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

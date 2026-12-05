@@ -1,0 +1,72 @@
+(* JOINER-GATE: "the relay cannot forge or fork group state" for a JOINING member (threat-model.md).
+   Claim path: Bob posts the registration token with his first artifact read, before opening any Welcome
+   (runtime_invite_join_bootstrap.rs; crates/facets-sync/src/relay/http.rs), so the relay
+   knows token -> mailbox capability (invite_admission_mailbox.rs). The mailbox seal is HPKE base
+   mode to Bob's public inbox key  and Bob's KeyPackage is public (claim bytes are in clear), so the
+   relay CAN build its own group with group_id = scope and a valid Welcome. process_joiner_welcome_artifact
+   (space_membership_mls_artifact_transport.rs) accepts it (target label, own KeyPackage state,
+   group id, epoch, own leaf key). What protects Bob is the joiner control gate:
+     MLS sender authentication: control signed by the sender leaf; leaf key == key in its Facets credential
+       (openmls.rs)
+     joiner_control_author_matches_invite_and_pin (control_admission.rs): author participant == signed
+       invite's inviter; the author device is any device the control's own authority lists for that
+       participant, so the inviter may answer from another of their devices; sender leaf == that device's
+       key; credential chain verifies under Bob's PIN of Alice's account binding key with the invite's
+       account id and that device's binding id.
+   Bob installs Space authority only after that gate (apply_relay_replay.rs).
+   Alice has two devices: da issued the invite, da2 is another device of her account in the same group,
+   and a control from either installs. The gate therefore trusts every device Alice's pinned account
+   key certified. The manifest control sibling-device-key-leaked hands the attacker da2's leaf key and
+   the relay then forks Bob; a compromised device is out of scope (threat-model.md). *)
+free sp, ep1, acct_a, pa, da, bida, da2, bida2, welinfo, mbinfo, v2, mbox_info, ctl_dom, ctl_label, auth_a: bitstring.
+free bind_a, leaf_a, inbox_b, init_b, alice_token: bitstring [private].
+free leaf_a2: bitstring [private].
+free m_bob: bitstring [private].
+event AliceAuthoredControl(bitstring, bitstring).
+event BobInstalledAuthority(bitstring, bitstring).
+
+letfun cred(acct: bitstring, dev: bitstring, bid: bitstring, leaf: bitstring, bk: bitstring) =
+  ((acct, dev, bid, pk(leaf)), sign((acct, dev, bid, pk(leaf)), bk)).
+letfun ctlkey(g: bitstring) = hkdf(g, (ctl_label, sp)).
+
+(* Alice: real group, real Welcome via mailbox, and the bootstrap control from each of her two devices *)
+let Alice =
+  new gs: bitstring; new rw: bitstring; new rm: bitstring; new n: bitstring; new n3: bitstring;
+  let cap = hkdf(alice_token, mbox_info) in
+  out(c, (cap, hpke(pk(inbox_b), mbinfo, (v2, cap), (ep1, hpke(pk(init_b), welinfo, sp, (gs, sp), rw)), rm)));
+  let authority = (auth_a, pa, da, pk(leaf_a)) in
+  event AliceAuthoredControl(gs, authority);
+  let body = (authority, cred(acct_a, da, bida, leaf_a, bind_a)) in
+  out(c, (sp, ep1, n, aead(ctlkey(gs), n, (sp, ep1), (body, pk(leaf_a), sign((ctl_dom, sp, ep1, body), leaf_a)))));
+  let authority2 = (auth_a, pa, da2, pk(leaf_a2)) in
+  event AliceAuthoredControl(gs, authority2);
+  let body2 = (authority2, cred(acct_a, da2, bida2, leaf_a2, bind_a)) in
+  out(c, (sp, ep1, n3, aead(ctlkey(gs), n3, (sp, ep1), (body2, pk(leaf_a2), sign((ctl_dom, sp, ep1, body2), leaf_a2))))).
+
+(* Bob: open a mailbox Welcome (any the relay serves at his capability), install keying, then gate control *)
+let Bob =
+  let cap = hkdf(alice_token, mbox_info) in
+  in(c, (=cap, sealed: bitstring));
+  let (=ep1, w: bitstring) = hpke_open(inbox_b, mbinfo, (v2, cap), sealed) in
+  let (g: bitstring, =sp) = hpke_open(init_b, welinfo, sp, w) in              (* group id == scope, epoch *)
+  in(c, (=sp, =ep1, n: bitstring, ct: bitstring));
+  let (((auth: bitstring, ap: bitstring, ad: bitstring, adkey: bitstring),
+        ((cacct: bitstring, cdev: bitstring, cbid: bitstring, cleaf: bitstring), csig: bitstring)),
+       sender_leaf: bitstring, msig: bitstring) = aead_open(ctlkey(g), n, (sp, ep1), ct) in
+  let body = ((auth, ap, ad, adkey), ((cacct, cdev, cbid, cleaf), csig)) in
+  if verify(msig, sender_leaf) = (ctl_dom, sp, ep1, body) && cleaf = sender_leaf then            (*@mls_sender*)
+  if ap = pa && sender_leaf = adkey then                                                         (*@author_is_inviter*)
+  if cacct = acct_a && verify(csig, pk(bind_a)) = (cacct, cdev, cbid, cleaf) then                (*@pin_chain*)
+  event BobInstalledAuthority(g, (auth, ap, ad, adkey));
+  new n2: bitstring;
+  out(c, (sp, n2, aead(hkdf(g, (sp, ep1)), n2, sp, m_bob))).             (* Bob's first edit in the Space *)
+
+query g: bitstring, a: bitstring; event(BobInstalledAuthority(g, a)) ==> event(AliceAuthoredControl(g, a)).
+query attacker(m_bob).
+query g: bitstring, a: bitstring; event(BobInstalledAuthority(g, a)).                 (* sanity *)
+query g: bitstring; event(BobInstalledAuthority(g, (auth_a, pa, da2, pk(leaf_a2)))).  (* sanity: the other device's control installs *)
+
+process
+  out(c, (alice_token, pk(inbox_b), pk(init_b), pk(bind_a), pk(leaf_a), pk(leaf_a2), (* token known after registration *)
+          cred(acct_a, da, bida, leaf_a, bind_a), cred(acct_a, da2, bida2, leaf_a2, bind_a)));  (* Alice's credentials are public *)
+  (!Alice | !Bob)

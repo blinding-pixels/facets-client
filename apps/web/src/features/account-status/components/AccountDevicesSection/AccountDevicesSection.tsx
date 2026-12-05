@@ -135,7 +135,7 @@ export const AccountDevicesSection = ({ accountAdapter }: AccountDevicesSectionP
       </h3>
       {devices.length <= 1 ? (
         <p className="m-0 text-label-sm text-text-secondary">
-          Add another Mac to use your account there too.
+          Add another device to use your account there too.
         </p>
       ) : null}
       <ul className="m-0 grid list-none gap-2xs p-0">

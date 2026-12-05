@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type {
+  BackendCommandDto,
   CaptureEditableDraftDto,
   CapturePreviewResultDto,
   CaptureSubmitResponseDto,
@@ -51,6 +52,7 @@ export interface AppShellProps {
   profile: ShellProfile;
   profileMenuLabel: string;
   retirementReason?: DeviceRetirementReasonDto | null;
+  onStartOver?: () => Promise<BackendCommandDto>;
   quickThoughts: QuickThought[];
   quickThoughtsOpen?: boolean;
   onQuickThoughtsOpenChange?: (

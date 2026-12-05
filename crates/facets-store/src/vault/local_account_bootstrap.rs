@@ -38,6 +38,29 @@ impl LocalBootstrapState {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirstRunStep {
+    Notifications,
+    FirstSpace,
+}
+
+impl FirstRunStep {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Notifications => "notifications",
+            Self::FirstSpace => "first-space",
+        }
+    }
+
+    pub(crate) fn from_str(value: &str) -> Result<Self, StoreError> {
+        match value {
+            "notifications" => Ok(Self::Notifications),
+            "first-space" => Ok(Self::FirstSpace),
+            _ => Err(StoreError::InvalidLocalAccountState),
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct NewLocalAccountBootstrapRecord {
     pub facets_account_id: String,
@@ -61,6 +84,7 @@ pub struct NewLocalAccountBootstrapRecord {
     pub account_recovery_completed_at_unix_ms: Option<u64>,
     pub device_transfer_completed_at_unix_ms: Option<u64>,
     pub device_link_completed_at_unix_ms: Option<u64>,
+    pub first_run_step: Option<FirstRunStep>,
 }
 
 fn joined_existing_account(
@@ -149,6 +173,7 @@ impl std::fmt::Debug for NewLocalAccountBootstrapRecord {
                 "device_link_completed_at_unix_ms",
                 &self.device_link_completed_at_unix_ms,
             )
+            .field("first_run_step", &self.first_run_step)
             .finish()
     }
 }
@@ -176,6 +201,7 @@ pub struct StoredLocalAccountBootstrapRecord {
     pub account_recovery_completed_at_unix_ms: Option<u64>,
     pub device_transfer_completed_at_unix_ms: Option<u64>,
     pub device_link_completed_at_unix_ms: Option<u64>,
+    pub first_run_step: Option<FirstRunStep>,
     pub created_at_unix_ms: u64,
     pub updated_at_unix_ms: u64,
 }
@@ -238,6 +264,7 @@ impl std::fmt::Debug for StoredLocalAccountBootstrapRecord {
                 "device_link_completed_at_unix_ms",
                 &self.device_link_completed_at_unix_ms,
             )
+            .field("first_run_step", &self.first_run_step)
             .field("created_at_unix_ms", &self.created_at_unix_ms)
             .field("updated_at_unix_ms", &self.updated_at_unix_ms)
             .finish()

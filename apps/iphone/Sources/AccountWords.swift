@@ -44,10 +44,11 @@ enum AccountWords {
     }
 
     static func stillSyncing(_ work: UnsentWorkCountsDto) -> String? {
-        let parts = [(work.changes, "change"), (work.invites, "invite"), (work.membershipSteps, "member update"), (work.uploads, "upload")]
-            .filter { $0.0 > 0 }.map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }
-        return parts.isEmpty ? nil : "Still syncing: \(parts.joined(separator: ", ")). Facets keeps syncing in the background."
+        work.changes + work.invites + work.membershipSteps + work.uploads > 0 ? "Facets finishes syncing in the background." : nil
     }
+
+    static let startOver = "Facets moves what’s on this iPhone aside and opens the welcome screen. There you can create a new account, link to a phone or Mac you already use, or use a recovery phrase. Facets can’t open the moved data again. Nothing changes for anyone else."
+    static let startOverFailed = "Facets couldn't start over. Try again."
 
     static func retired(_ reason: DeviceRetirementReasonDto?) -> String? {
         switch reason {
@@ -93,7 +94,7 @@ enum AccountWords {
         case .unlockRequired?: return "The backup couldn't continue. Unlock Facets and try again."
         case .opening?: return "Facets is still opening your data on this iPhone."
         case .connectionRequired?: return "Couldn't reach your cloud backups. Check your connection and try again."
-        case .recoveryWordsRequired?: return "The recovery words didn't match. Check your 12 words and try again."
+        case .recoveryWordsRequired?: return "The recovery words didn't match. Check your 24 words and try again."
         case .chooseAnotherFile?: return "This backup couldn't be read. Choose another backup file."
         case .chooseSaveLocation?: return "The backup couldn't be saved there. Choose another place to save it."
         case .freeSpaceRequired?: return "There isn't enough room for the backup. Free some space and try again."

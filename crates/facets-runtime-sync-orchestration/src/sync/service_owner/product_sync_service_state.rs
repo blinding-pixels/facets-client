@@ -54,6 +54,7 @@ struct ProductSyncServiceState {
     completed_cycles: u64,
     coalesced_reconnects: u64,
     unsent_work: crate::RuntimeUnsentWorkCounts,
+    update_required: bool,
 }
 
 impl Default for ProductSyncServiceState {
@@ -70,6 +71,7 @@ impl Default for ProductSyncServiceState {
             completed_cycles: 0,
             coalesced_reconnects: 0,
             unsent_work: crate::RuntimeUnsentWorkCounts::default(),
+            update_required: false,
         }
     }
 }
@@ -82,9 +84,17 @@ impl ProductSyncServiceState {
                 .active_cycles
                 .values()
                 .any(|cycle| cycle.pending_reconnect);
+        let (phase, unavailable_reason) = if self.update_required {
+            (
+                RuntimeSyncServicePhase::UpdateRequired,
+                RuntimeSyncServicePhase::UpdateRequired.reason(),
+            )
+        } else {
+            (self.phase, self.unavailable_reason)
+        };
         RuntimeSyncServiceStatus {
-            phase: self.phase,
-            unavailable_reason: self.unavailable_reason,
+            phase,
+            unavailable_reason,
             sync_work_active,
             pending_reconnect,
             completed_cycles: self.completed_cycles,
@@ -122,6 +132,7 @@ impl ProductSyncServiceState {
     }
 
     fn record_cycle_failure(&mut self, failure: ProductSyncCycleFailure<'_>) {
+        self.update_required |= cycle_error_requires_update(failure.error);
         if let RuntimeSyncCycleError::Start(error) = failure.error {
             self.record_start_phase(error, failure.handoff);
             return;
@@ -146,6 +157,18 @@ impl ProductSyncServiceState {
                 }
             }
         }
+    }
+}
+
+fn cycle_error_requires_update(error: &RuntimeSyncCycleError<RelayClientError>) -> bool {
+    match error {
+        RuntimeSyncCycleError::Drain(facets_sync::DrainError::Transport(transport))
+        | RuntimeSyncCycleError::Replay(facets_sync::ReplayApplyError::Transport(transport)) => {
+            transport
+                .relay_error()
+                .is_some_and(|error| error.code == facets_sync::RelayErrorCode::UpdateRequired)
+        }
+        _ => false,
     }
 }
 
@@ -303,7 +326,6 @@ impl ProductSyncService {
                     | RuntimeSyncServicePhase::LocalOnly
                     | RuntimeSyncServicePhase::Paused
                     | RuntimeSyncServicePhase::Error
-                    | RuntimeSyncServicePhase::Stopped
             )
         {
             return state.status();

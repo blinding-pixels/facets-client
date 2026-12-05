@@ -67,6 +67,7 @@ pub(super) fn runtime_cloud_session_credential_from_wire(
 
 pub(super) fn cloud_session_http_client() -> Result<reqwest::Client, RuntimeCloudSessionError> {
     reqwest::Client::builder()
+        .default_headers(facets_sync::relay_client_default_headers())
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .map_err(refresh_unavailable)

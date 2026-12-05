@@ -544,8 +544,6 @@ diagnostic_codes!(error_class_codes, RuntimeDiagnosticErrorClass, RUNTIME_SYNC_D
     STORE_INVITE_INVALID_CLASSIFY_PRE_ADMITTED_RESEND_REFUSAL2 => "store-invite-invalid-classify-pre-admitted-resend-refusal2",
     STORE_INVITE_INVALID_CLASSIFY_PRE_ADMITTED_RESEND_REFUSAL3 => "store-invite-invalid-classify-pre-admitted-resend-refusal3",
     STORE_INVITE_INVALID_SIGNED_INVITE_ISSUED_AT_UNIX_MS_REFUSAL1 => "store-invite-invalid-signed-invite-issued-at-unix-ms-refusal1",
-    STORE_INVITE_INVALID_REVERT_PRE_ADMITTED_INVITE_TO_ISSUED_IN_CONNECTION_REFUSAL1 => "store-invite-invalid-revert-pre-admitted-invite-to-issued-in-connection-refusal1",
-    STORE_INVITE_INVALID_REVERT_PRE_ADMITTED_INVITE_TO_ISSUED_IN_CONNECTION_REFUSAL2 => "store-invite-invalid-revert-pre-admitted-invite-to-issued-in-connection-refusal2",
     STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL1 => "store-invite-invalid-validate-claimed-invite-key-package-chain-in-connection-refusal1",
     STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL2 => "store-invite-invalid-validate-claimed-invite-key-package-chain-in-connection-refusal2",
     STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL3 => "store-invite-invalid-validate-claimed-invite-key-package-chain-in-connection-refusal3",
@@ -865,6 +863,7 @@ diagnostic_codes!(error_class_codes, RuntimeDiagnosticErrorClass, RUNTIME_SYNC_D
     SYNC_SOURCE_AUTHORITY_PAUSED_GRANTS_LOAD => "sync-source-authority-paused-grants-load",
     SYNC_SOURCE_AUTHORITY_INVITE_AUTHORITY_NOTIFICATION_LOAD => "sync-source-authority-invite-authority-notification-load",
     SYNC_SOURCE_AUTHORITY_INVITE_NOTIFICATION_RELAY_MATERIAL_LOAD => "sync-source-authority-invite-notification-relay-material-load",
+    SYNC_SOURCE_AUTHORITY_INVITE_RECEIVED_NOTIFICATION_RELAY_MATERIAL_LOAD => "sync-source-authority-invite-received-notification-relay-material-load",
     SYNC_SOURCE_AUTHORITY_INVITE_NOTIFICATION_SPACE_LOAD => "sync-source-authority-invite-notification-space-load",
     SYNC_SOURCE_AUTHORITY_FILES_PROVIDER_CONTEXT => "sync-source-authority-files-provider-context",
     SYNC_SOURCE_AUTHORITY_FILES_GRANT_RECORD_LOAD => "sync-source-authority-files-grant-record-load",
@@ -1042,15 +1041,7 @@ diagnostic_codes!(error_class_codes, RuntimeDiagnosticErrorClass, RUNTIME_SYNC_D
     INVITES_RECIPIENT_POOL_KEY_IDENTITY => "invites-recipient-pool-key-identity",
     INVITES_RECIPIENT_PROFILE_LOAD => "invites-recipient-profile-load",
     INVITES_RECIPIENT_SCOPE_INVITE_LOAD => "invites-recipient-scope-invite-load",
-    INVITE_UPLOAD_RESTORE_ADMISSION_JOB_LOAD => "invite-upload-restore-admission-job-load",
-    INVITE_UPLOAD_RESTORE_INVITE_PENDING_LOAD => "invite-upload-restore-invite-pending-load",
-    INVITE_UPLOAD_RESTORE_INVITE_REVERT => "invite-upload-restore-invite-revert",
     INVITES_RETURNING_MEMBER_KEY_PACKAGE => "invites-returning-member-key-package",
-    INVITES_RETURN_APPROVAL => "invites-return-approval",
-    INVITES_RETURN_APPROVAL_CLIENT_MUTATION_CONFLICT => "invites-return-approval-client-mutation-conflict",
-    INVITES_RETURN_APPROVAL_CLI_GRANT_STALE => "invites-return-approval-cli-grant-stale",
-    INVITES_RETURN_APPROVAL_REQUEST_UNAVAILABLE => "invites-return-approval-request-unavailable",
-    INVITES_RETURN_APPROVAL_WORDS_MISMATCH => "invites-return-approval-words-mismatch",
     INVITES_SETTLEMENT_ACCEPTANCE_VALIDATE => "invites-settlement-acceptance-validate",
     INVITES_SETTLEMENT_ADMISSION_INVITE_LOAD => "invites-settlement-admission-invite-load",
     INVITES_SETTLEMENT_COMPETING_CANDIDATE_LOAD => "invites-settlement-competing-candidate-load",
@@ -1897,6 +1888,10 @@ diagnostic_codes!(error_class_codes, RuntimeDiagnosticErrorClass, RUNTIME_SYNC_D
     DESKTOP_FEEDBACK_WINDOW_OPEN => "desktop-feedback-window-open",
     DESKTOP_FEEDBACK_EVENT_EMIT => "desktop-feedback-event-emit",
     DESKTOP_LEGAL_NOTICES_EVENT_EMIT => "desktop-legal-notices-event-emit",
+    DESKTOP_MENU_SHORTCUT_WINDOW_OPEN => "desktop-menu-shortcut-window-open",
+    DESKTOP_MENU_SHORTCUT_WINDOW_FOCUS => "desktop-menu-shortcut-window-focus",
+    DESKTOP_MENU_SHORTCUT_EVENT_EMIT => "desktop-menu-shortcut-event-emit",
+    DESKTOP_MENU_SHORTCUT_ENABLE => "desktop-menu-shortcut-enable",
     DESKTOP_MAIN_WINDOW_RESTORE => "desktop-main-window-restore",
     DESKTOP_OUTBOX_RESTART_RECONCILIATION => "desktop-outbox-restart-reconciliation",
     DESKTOP_BACKGROUND_RESTART_RECONCILIATION => "desktop-background-restart-reconciliation",
@@ -1976,6 +1971,7 @@ diagnostic_codes!(error_class_codes, RuntimeDiagnosticErrorClass, RUNTIME_SYNC_D
     ACCOUNT_BINDING_REQUIRED => "account-binding-required",
     ACCOUNT_BOOTSTRAP_REQUIRED => "account-bootstrap-required",
     ACCOUNT_DELETED => "account-deleted",
+    START_OVER_DEVICE_NOT_RETIRED => "start-over-device-not-retired",
     ACCOUNT_FROZEN => "account-frozen",
     ACCOUNT_MISMATCH => "account-mismatch",
     ACCOUNT_SESSION_EXPIRED => "account-session-expired",
@@ -2608,6 +2604,7 @@ diagnostic_codes!(error_class_codes, RuntimeDiagnosticErrorClass, RUNTIME_SYNC_D
     RELAY_SCOPE_DENIED => "relay-scope-denied",
     RELAY_SETTLEMENT_INVALID => "relay-settlement-invalid",
     RELAY_UNAVAILABLE => "relay-unavailable",
+    RELAY_UPDATE_REQUIRED => "relay-update-required",
     REMOVAL_CANDIDATE_AUTHORSHIP_FAILED => "removal-candidate-authorship-failed",
     REMOVAL_MANIFEST_BINDING_INVALID => "removal-manifest-binding-invalid",
     REMOVAL_MANIFEST_EPOCH_KEY_UNAVAILABLE => "removal-manifest-epoch-key-unavailable",
@@ -3315,6 +3312,7 @@ diagnostic_codes!(error_class_codes, RuntimeDiagnosticErrorClass, RUNTIME_SYNC_D
     RECOVERY_PROVIDER_PROVISION_UNSUPPORTED => "recovery-provider-provision-unsupported",
     RECOVERY_PROVIDER_SEED_UNAVAILABLE => "recovery-provider-seed-unavailable",
     RECOVERY_PHRASE_PUBLIC_KEY_UNAVAILABLE => "recovery-phrase-public-key-unavailable",
+    RECOVERY_PHRASE_XWING_KEY_UNAVAILABLE => "recovery-phrase-xwing-key-unavailable",
     RECOVERY_WRAP_BINDING_CONTEXT_INVALID => "recovery-wrap-binding-context-invalid",
     RECOVERY_WRAP_BINDING_KEY_UNAVAILABLE => "recovery-wrap-binding-key-unavailable",
     RECOVERY_WRAP_SUITE_INVALID => "recovery-wrap-suite-invalid",
@@ -3944,12 +3942,16 @@ diagnostic_codes!(error_class_codes, RuntimeDiagnosticErrorClass, RUNTIME_SYNC_D
     SECURITY_BOOTSTRAP_SET_ASIDE_DIRECTORY_CREATE => "security-bootstrap-set-aside-directory-create",
     SECURITY_BOOTSTRAP_SET_ASIDE_FILES_MOVE => "security-bootstrap-set-aside-files-move",
     SECURITY_BOOTSTRAP_SET_ASIDE_VAULT_MOVE => "security-bootstrap-set-aside-vault-move",
+    SECURITY_BOOTSTRAP_START_OVER_REQUEST_WRITE => "security-bootstrap-start-over-request-write",
+    SECURITY_BOOTSTRAP_START_OVER_REQUEST_READ => "security-bootstrap-start-over-request-read",
+    SECURITY_BOOTSTRAP_START_OVER_REQUEST_REMOVE => "security-bootstrap-start-over-request-remove",
     SECURITY_BOOTSTRAP_EARLIER_VAULT_FILES_REMOVE => "security-bootstrap-earlier-vault-files-remove",
 
     SECURITY_SYNC_HOST_WORKER_CANCELLED => "security-sync-host-worker-cancelled",
     SECURITY_SYNC_HOST_WORKER_PANICKED => "security-sync-host-worker-panicked",
     SECURITY_SYNC_HOST_RECOVERY_ROUND => "security-sync-host-recovery-round",
     SECURITY_SYNC_HOST_PRESENTATION_ROUND => "security-sync-host-presentation-round",
+    SECURITY_SYNC_HOST_READ_CHANGE_PRESENTATION => "security-sync-host-read-change-presentation",
     SECURITY_SYNC_HOST_PRODUCT_ROUND => "security-sync-host-product-round",
     SECURITY_SYNC_HOST_FILE_UPLOAD_WORKER => "security-sync-host-file-upload-worker",
     SECURITY_SYNC_HOST_JOIN_BUNDLE_WORKER => "security-sync-host-join-bundle-worker",
@@ -5036,6 +5038,7 @@ pub enum RelayClientFailure {
     ResponseEntitlementPending,
     ResponseMemberLimitExceeded,
     ResponseLimitRejected,
+    ResponseUpdateRequired,
     RelayTransportBody,
     RelayTransportConnect,
     RelayTransportDecode,
@@ -5091,6 +5094,7 @@ impl From<facets_sync::RelayClientDiagnosticClass> for RelayClientFailure {
                 Response::EntitlementPending => Self::ResponseEntitlementPending,
                 Response::MemberLimitExceeded => Self::ResponseMemberLimitExceeded,
                 Response::LimitRejected => Self::ResponseLimitRejected,
+                Response::UpdateRequired => Self::ResponseUpdateRequired,
             },
             Class::RelayTransportBody | Class::SourceHttpBoundedBodyRead(..) => {
                 Self::RelayTransportBody
@@ -5160,6 +5164,7 @@ failure_sites!(RelayClientFailureSite, RelayClientFailure, {
     RelayClientFailure::ResponseEntitlementPending => "response-entitlement-pending",
     RelayClientFailure::ResponseMemberLimitExceeded => "response-member-limit-exceeded",
     RelayClientFailure::ResponseLimitRejected => "response-limit-rejected",
+    RelayClientFailure::ResponseUpdateRequired => "response-update-required",
     RelayClientFailure::RelayTransportBody => "relay-transport-body",
     RelayClientFailure::RelayTransportConnect => "relay-transport-connect",
     RelayClientFailure::RelayTransportDecode => "relay-transport-decode",
@@ -6003,6 +6008,9 @@ pub fn runtime_relay_response_diagnostic_class(
         facets_sync::RelayErrorClass::LimitRejected => {
             RuntimeDiagnosticErrorClass::RELAY_LIMIT_REJECTED
         }
+        facets_sync::RelayErrorClass::UpdateRequired => {
+            RuntimeDiagnosticErrorClass::RELAY_UPDATE_REQUIRED
+        }
     }
 }
 
@@ -6391,6 +6399,9 @@ pub fn runtime_vault_provider_diagnostic_class(
         }
         facets_crypto::VaultProviderDiagnosticClass::RecoveryPhrasePublicKeyUnavailable => {
             RuntimeDiagnosticErrorClass::RECOVERY_PHRASE_PUBLIC_KEY_UNAVAILABLE
+        }
+        facets_crypto::VaultProviderDiagnosticClass::RecoveryPhraseXWingKeyUnavailable => {
+            RuntimeDiagnosticErrorClass::RECOVERY_PHRASE_XWING_KEY_UNAVAILABLE
         }
         facets_crypto::VaultProviderDiagnosticClass::ProviderUnavailable => {
             RuntimeDiagnosticErrorClass::PROVIDER_UNAVAILABLE
@@ -7379,11 +7390,7 @@ pub const RUNTIME_DIAGNOSTIC_OPERATIONS: &[&str] = &[
     RuntimeDiagnosticErrorClass::INVITES_RECIPIENT_POOL_KEY_IDENTITY.as_str(),
     RuntimeDiagnosticErrorClass::INVITES_RECIPIENT_PROFILE_LOAD.as_str(),
     RuntimeDiagnosticErrorClass::INVITES_RECIPIENT_SCOPE_INVITE_LOAD.as_str(),
-    RuntimeDiagnosticErrorClass::INVITE_UPLOAD_RESTORE_ADMISSION_JOB_LOAD.as_str(),
-    RuntimeDiagnosticErrorClass::INVITE_UPLOAD_RESTORE_INVITE_PENDING_LOAD.as_str(),
-    RuntimeDiagnosticErrorClass::INVITE_UPLOAD_RESTORE_INVITE_REVERT.as_str(),
     RuntimeDiagnosticErrorClass::INVITES_RETURNING_MEMBER_KEY_PACKAGE.as_str(),
-    RuntimeDiagnosticErrorClass::INVITES_RETURN_APPROVAL.as_str(),
     RuntimeDiagnosticErrorClass::INVITES_SETTLEMENT_ACCEPTANCE_VALIDATE.as_str(),
     RuntimeDiagnosticErrorClass::INVITES_SETTLEMENT_ADMISSION_INVITE_LOAD.as_str(),
     RuntimeDiagnosticErrorClass::INVITES_SETTLEMENT_COMPETING_CANDIDATE_LOAD.as_str(),
@@ -7679,6 +7686,10 @@ pub const RUNTIME_DIAGNOSTIC_OPERATIONS: &[&str] = &[
     RuntimeDiagnosticErrorClass::DESKTOP_FEEDBACK_WINDOW_OPEN.as_str(),
     RuntimeDiagnosticErrorClass::DESKTOP_FEEDBACK_EVENT_EMIT.as_str(),
     RuntimeDiagnosticErrorClass::DESKTOP_LEGAL_NOTICES_EVENT_EMIT.as_str(),
+    RuntimeDiagnosticErrorClass::DESKTOP_MENU_SHORTCUT_WINDOW_OPEN.as_str(),
+    RuntimeDiagnosticErrorClass::DESKTOP_MENU_SHORTCUT_WINDOW_FOCUS.as_str(),
+    RuntimeDiagnosticErrorClass::DESKTOP_MENU_SHORTCUT_EVENT_EMIT.as_str(),
+    RuntimeDiagnosticErrorClass::DESKTOP_MENU_SHORTCUT_ENABLE.as_str(),
     RuntimeDiagnosticErrorClass::DESKTOP_MAIN_WINDOW_RESTORE.as_str(),
     RuntimeDiagnosticErrorClass::DESKTOP_OUTBOX_RESTART_RECONCILIATION.as_str(),
     RuntimeDiagnosticErrorClass::DESKTOP_BACKGROUND_RESTART_RECONCILIATION.as_str(),
@@ -8588,10 +8599,14 @@ pub const RUNTIME_DIAGNOSTIC_OPERATIONS: &[&str] = &[
     RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_SET_ASIDE_DIRECTORY_CREATE.as_str(),
     RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_SET_ASIDE_FILES_MOVE.as_str(),
     RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_SET_ASIDE_VAULT_MOVE.as_str(),
+    RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_START_OVER_REQUEST_WRITE.as_str(),
+    RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_START_OVER_REQUEST_READ.as_str(),
+    RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_START_OVER_REQUEST_REMOVE.as_str(),
     RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_EARLIER_VAULT_FILES_REMOVE.as_str(),
 
     RuntimeDiagnosticErrorClass::SECURITY_SYNC_HOST_RECOVERY_ROUND.as_str(),
     RuntimeDiagnosticErrorClass::SECURITY_SYNC_HOST_PRESENTATION_ROUND.as_str(),
+    RuntimeDiagnosticErrorClass::SECURITY_SYNC_HOST_READ_CHANGE_PRESENTATION.as_str(),
     RuntimeDiagnosticErrorClass::SECURITY_SYNC_HOST_PRODUCT_ROUND.as_str(),
     RuntimeDiagnosticErrorClass::SECURITY_SYNC_HOST_FILE_UPLOAD_WORKER.as_str(),
     RuntimeDiagnosticErrorClass::SECURITY_SYNC_HOST_JOIN_BUNDLE_WORKER.as_str(),
@@ -9266,7 +9281,7 @@ pub fn invite_admission_error_diagnostic_retryable(
 fn runtime_invite_invalid_cause_class(
     cause: &facets_store::InviteInvalidCause,
 ) -> crate::RuntimeDiagnosticErrorClass {
-    match cause { facets_store::InviteInvalidCause::Direct => crate::RuntimeDiagnosticErrorClass::INVITE_INVALID,facets_store::InviteInvalidCause::CanonicalPayloadEncode(category) => crate::JsonFailureSite::StoreInviteCanonicalPayloadEncode.class(*category),facets_store::InviteInvalidCause::ClaimEpoch(cause) => match cause {facets_store::AuthorityClaimEpochRejection::AuthorityUnavailable => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_CLAIM_EPOCH_AUTHORITY_UNAVAILABLE,facets_store::AuthorityClaimEpochRejection::EpochRejected => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_CLAIM_EPOCH_EPOCH_REJECTED,facets_store::AuthorityClaimEpochRejection::RequestedDeviceRevoked => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_CLAIM_EPOCH_REQUESTED_DEVICE_REVOKED,},facets_store::InviteInvalidCause::ValidateClaimantIdentityForInviteRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMANT_IDENTITY_FOR_INVITE_REFUSAL1,facets_store::InviteInvalidCause::ValidateVerifiedDeliveredInviteRecordRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_VERIFIED_DELIVERED_INVITE_RECORD_REFUSAL1,facets_store::InviteInvalidCause::ValidateVerifiedDeliveredInviteRecordRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_VERIFIED_DELIVERED_INVITE_RECORD_REFUSAL2,facets_store::InviteInvalidCause::SaveInviteAuthorityRecordWithRelayPackageUploadToConnectionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_INVITE_AUTHORITY_RECORD_WITH_RELAY_PACKAGE_UPLOAD_TO_CONNECTION_REFUSAL1,facets_store::InviteInvalidCause::SaveInviteAuthorityRecordWithRelayPackageUploadToConnectionRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_INVITE_AUTHORITY_RECORD_WITH_RELAY_PACKAGE_UPLOAD_TO_CONNECTION_REFUSAL2,facets_store::InviteInvalidCause::RecordVerifiedDeliveredInviteAcceptanceIntentToConnectionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_RECORD_VERIFIED_DELIVERED_INVITE_ACCEPTANCE_INTENT_TO_CONNECTION_REFUSAL1,facets_store::InviteInvalidCause::RecordVerifiedDeliveredInviteAcceptanceIntentToConnectionRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_RECORD_VERIFIED_DELIVERED_INVITE_ACCEPTANCE_INTENT_TO_CONNECTION_REFUSAL2,facets_store::InviteInvalidCause::SaveVerifiedDeliveredInviteAuthorityRecordWithRelayMaterialToConnectionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_VERIFIED_DELIVERED_INVITE_AUTHORITY_RECORD_WITH_RELAY_MATERIAL_TO_CONNECTION_REFUSAL1,facets_store::InviteInvalidCause::SaveInviteAuthorityRecordInConnectionWithAuthorizationRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_INVITE_AUTHORITY_RECORD_IN_CONNECTION_WITH_AUTHORIZATION_REFUSAL1,facets_store::InviteInvalidCause::SaveInviteAuthorityRecordInConnectionWithAuthorizationRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_INVITE_AUTHORITY_RECORD_IN_CONNECTION_WITH_AUTHORIZATION_REFUSAL2,facets_store::InviteInvalidCause::ClassifyPreAdmittedResendRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_CLASSIFY_PRE_ADMITTED_RESEND_REFUSAL1,facets_store::InviteInvalidCause::ClassifyPreAdmittedResendRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_CLASSIFY_PRE_ADMITTED_RESEND_REFUSAL2,facets_store::InviteInvalidCause::ClassifyPreAdmittedResendRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_CLASSIFY_PRE_ADMITTED_RESEND_REFUSAL3,facets_store::InviteInvalidCause::SignedInviteIssuedAtUnixMsRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SIGNED_INVITE_ISSUED_AT_UNIX_MS_REFUSAL1,facets_store::InviteInvalidCause::RevertPreAdmittedInviteToIssuedInConnectionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_REVERT_PRE_ADMITTED_INVITE_TO_ISSUED_IN_CONNECTION_REFUSAL1,facets_store::InviteInvalidCause::RevertPreAdmittedInviteToIssuedInConnectionRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_REVERT_PRE_ADMITTED_INVITE_TO_ISSUED_IN_CONNECTION_REFUSAL2,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL1,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL2,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL3,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal4 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL4,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal5 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL5,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal6 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL6,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal7 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL7,facets_store::InviteInvalidCause::ClaimInviteAuthorityInTransactionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_CLAIM_INVITE_AUTHORITY_IN_TRANSACTION_REFUSAL1,facets_store::InviteInvalidCause::InviteClaimAuthorizationForRecipientAdmissionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_INVITE_CLAIM_AUTHORIZATION_FOR_RECIPIENT_ADMISSION_REFUSAL1,facets_store::InviteInvalidCause::ValidateVerifiedDeliveredInviteAcceptanceIntentRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_VERIFIED_DELIVERED_INVITE_ACCEPTANCE_INTENT_REFUSAL1,facets_store::InviteInvalidCause::BindInviteCanonicalPayloadRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_BIND_INVITE_CANONICAL_PAYLOAD_REFUSAL1,facets_store::InviteInvalidCause::BindInviteCanonicalPayloadRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_BIND_INVITE_CANONICAL_PAYLOAD_REFUSAL2,facets_store::InviteInvalidCause::BindInviteCanonicalPayloadRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_BIND_INVITE_CANONICAL_PAYLOAD_REFUSAL3,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL1,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL2,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL3,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal4 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL4,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal5 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL5,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL1,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL2,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL3,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal4 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL4,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal5 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL5,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal6 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL6,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal7 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL7,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal8 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL8,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal9 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL9,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal10 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL10,facets_store::InviteInvalidCause::ValidateSpaceSnapshotForInviteRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_SPACE_SNAPSHOT_FOR_INVITE_REFUSAL1,facets_store::InviteInvalidCause::ValidateSpaceSnapshotForInviteRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_SPACE_SNAPSHOT_FOR_INVITE_REFUSAL3,facets_store::InviteInvalidCause::ValidateSpaceSnapshotForInviteRefusal4 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_SPACE_SNAPSHOT_FOR_INVITE_REFUSAL4,facets_store::InviteInvalidCause::MapInviteTerminalRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_MAP_INVITE_TERMINAL_REFUSAL1, }
+    match cause { facets_store::InviteInvalidCause::Direct => crate::RuntimeDiagnosticErrorClass::INVITE_INVALID,facets_store::InviteInvalidCause::CanonicalPayloadEncode(category) => crate::JsonFailureSite::StoreInviteCanonicalPayloadEncode.class(*category),facets_store::InviteInvalidCause::ClaimEpoch(cause) => match cause {facets_store::AuthorityClaimEpochRejection::AuthorityUnavailable => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_CLAIM_EPOCH_AUTHORITY_UNAVAILABLE,facets_store::AuthorityClaimEpochRejection::EpochRejected => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_CLAIM_EPOCH_EPOCH_REJECTED,facets_store::AuthorityClaimEpochRejection::RequestedDeviceRevoked => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_CLAIM_EPOCH_REQUESTED_DEVICE_REVOKED,},facets_store::InviteInvalidCause::ValidateClaimantIdentityForInviteRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMANT_IDENTITY_FOR_INVITE_REFUSAL1,facets_store::InviteInvalidCause::ValidateVerifiedDeliveredInviteRecordRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_VERIFIED_DELIVERED_INVITE_RECORD_REFUSAL1,facets_store::InviteInvalidCause::ValidateVerifiedDeliveredInviteRecordRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_VERIFIED_DELIVERED_INVITE_RECORD_REFUSAL2,facets_store::InviteInvalidCause::SaveInviteAuthorityRecordWithRelayPackageUploadToConnectionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_INVITE_AUTHORITY_RECORD_WITH_RELAY_PACKAGE_UPLOAD_TO_CONNECTION_REFUSAL1,facets_store::InviteInvalidCause::SaveInviteAuthorityRecordWithRelayPackageUploadToConnectionRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_INVITE_AUTHORITY_RECORD_WITH_RELAY_PACKAGE_UPLOAD_TO_CONNECTION_REFUSAL2,facets_store::InviteInvalidCause::RecordVerifiedDeliveredInviteAcceptanceIntentToConnectionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_RECORD_VERIFIED_DELIVERED_INVITE_ACCEPTANCE_INTENT_TO_CONNECTION_REFUSAL1,facets_store::InviteInvalidCause::RecordVerifiedDeliveredInviteAcceptanceIntentToConnectionRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_RECORD_VERIFIED_DELIVERED_INVITE_ACCEPTANCE_INTENT_TO_CONNECTION_REFUSAL2,facets_store::InviteInvalidCause::SaveVerifiedDeliveredInviteAuthorityRecordWithRelayMaterialToConnectionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_VERIFIED_DELIVERED_INVITE_AUTHORITY_RECORD_WITH_RELAY_MATERIAL_TO_CONNECTION_REFUSAL1,facets_store::InviteInvalidCause::SaveInviteAuthorityRecordInConnectionWithAuthorizationRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_INVITE_AUTHORITY_RECORD_IN_CONNECTION_WITH_AUTHORIZATION_REFUSAL1,facets_store::InviteInvalidCause::SaveInviteAuthorityRecordInConnectionWithAuthorizationRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SAVE_INVITE_AUTHORITY_RECORD_IN_CONNECTION_WITH_AUTHORIZATION_REFUSAL2,facets_store::InviteInvalidCause::ClassifyPreAdmittedResendRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_CLASSIFY_PRE_ADMITTED_RESEND_REFUSAL1,facets_store::InviteInvalidCause::ClassifyPreAdmittedResendRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_CLASSIFY_PRE_ADMITTED_RESEND_REFUSAL2,facets_store::InviteInvalidCause::ClassifyPreAdmittedResendRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_CLASSIFY_PRE_ADMITTED_RESEND_REFUSAL3,facets_store::InviteInvalidCause::SignedInviteIssuedAtUnixMsRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_SIGNED_INVITE_ISSUED_AT_UNIX_MS_REFUSAL1,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL1,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL2,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL3,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal4 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL4,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal5 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL5,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal6 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL6,facets_store::InviteInvalidCause::ValidateClaimedInviteKeyPackageChainInConnectionRefusal7 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_CLAIMED_INVITE_KEY_PACKAGE_CHAIN_IN_CONNECTION_REFUSAL7,facets_store::InviteInvalidCause::ClaimInviteAuthorityInTransactionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_CLAIM_INVITE_AUTHORITY_IN_TRANSACTION_REFUSAL1,facets_store::InviteInvalidCause::InviteClaimAuthorizationForRecipientAdmissionRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_INVITE_CLAIM_AUTHORIZATION_FOR_RECIPIENT_ADMISSION_REFUSAL1,facets_store::InviteInvalidCause::ValidateVerifiedDeliveredInviteAcceptanceIntentRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_VERIFIED_DELIVERED_INVITE_ACCEPTANCE_INTENT_REFUSAL1,facets_store::InviteInvalidCause::BindInviteCanonicalPayloadRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_BIND_INVITE_CANONICAL_PAYLOAD_REFUSAL1,facets_store::InviteInvalidCause::BindInviteCanonicalPayloadRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_BIND_INVITE_CANONICAL_PAYLOAD_REFUSAL2,facets_store::InviteInvalidCause::BindInviteCanonicalPayloadRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_BIND_INVITE_CANONICAL_PAYLOAD_REFUSAL3,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL1,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL2,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL3,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal4 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL4,facets_store::InviteInvalidCause::NormalizeOptionalClaimHandleRefusal5 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_NORMALIZE_OPTIONAL_CLAIM_HANDLE_REFUSAL5,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL1,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal2 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL2,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL3,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal4 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL4,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal5 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL5,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal6 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL6,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal7 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL7,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal8 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL8,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal9 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL9,facets_store::InviteInvalidCause::ValidateInviteRecordRefusal10 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_INVITE_RECORD_REFUSAL10,facets_store::InviteInvalidCause::ValidateSpaceSnapshotForInviteRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_SPACE_SNAPSHOT_FOR_INVITE_REFUSAL1,facets_store::InviteInvalidCause::ValidateSpaceSnapshotForInviteRefusal3 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_SPACE_SNAPSHOT_FOR_INVITE_REFUSAL3,facets_store::InviteInvalidCause::ValidateSpaceSnapshotForInviteRefusal4 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_VALIDATE_SPACE_SNAPSHOT_FOR_INVITE_REFUSAL4,facets_store::InviteInvalidCause::MapInviteTerminalRefusal1 => crate::RuntimeDiagnosticErrorClass::STORE_INVITE_INVALID_MAP_INVITE_TERMINAL_REFUSAL1, }
 }
 fn runtime_invite_admin_cause_class(
     cause: &facets_store::InviteAdminAuthorityCause,

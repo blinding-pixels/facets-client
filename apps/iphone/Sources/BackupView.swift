@@ -29,11 +29,11 @@ struct BackupView: View {
                     message = await session.backUpNow()
                 }
                 action("Save encrypted copy…", busy: "Saving…") {
-                    message = "Choose where to save the encrypted backup, then enter your 12 recovery words."
+                    message = "Choose where to save the encrypted backup, then enter your 24 recovery words."
                     message = await session.saveEncryptedCopy()
                 }
                 action("Restore encrypted copy…", busy: "Restoring…") {
-                    message = "Choose an encrypted Facets backup, then enter your 12 recovery words."
+                    message = "Choose an encrypted Facets backup, then enter your 24 recovery words."
                     message = await session.restoreEncryptedCopy()
                 }
                 if let armed {
@@ -68,7 +68,7 @@ struct BackupView: View {
                 Section { Text(message).accessibilityIdentifier("backup-status") }
             }
             Section {
-                Text("Local copies require your 12 recovery words to save or restore. Restoring creates fresh solo Spaces, Projects, and documents without deleting existing Spaces.")
+                Text("Local copies require your 24 recovery words to save or restore. Restoring creates fresh solo Spaces, Projects, and documents without deleting existing Spaces.")
                     .font(Tokens.Typeface.status)
                 DisclosureGroup("What this backup includes") {
                     Text("Included: Solo Spaces and Projects; Documents and operational data; File contents.")

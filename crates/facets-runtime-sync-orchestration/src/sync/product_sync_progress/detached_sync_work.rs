@@ -163,6 +163,16 @@ impl<K: Ord, T> DetachedSyncTasks<K, T> {
         );
     }
 
+    pub fn start_detached_sync_work_woken_on_finish(
+        &self,
+        key: K,
+        task: DetachedSyncTask<T>,
+    ) -> bool {
+        let finished = task.completion.stop_awaiting();
+        self.start_detached_sync_work(key, task);
+        finished
+    }
+
     pub async fn await_detached_sync_work_until(
         &self,
         key: &K,

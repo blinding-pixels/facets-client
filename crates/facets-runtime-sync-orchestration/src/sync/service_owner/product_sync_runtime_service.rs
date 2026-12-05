@@ -16,8 +16,7 @@ pub struct SyncRuntime {
     product_sync_attention:
         std::sync::Mutex<crate::sync::product_sync_progress::ProductSyncAttentionState>,
     relay_http_connection_pool: std::sync::Mutex<Option<facets_sync::HttpRelayConnectionPool>>,
-    invite_relay_http_connection_pool:
-        std::sync::Mutex<Option<std::sync::Arc<reqwest::blocking::Client>>>,
+    relay_blocking_http_client: std::sync::Mutex<Option<std::sync::Arc<reqwest::blocking::Client>>>,
     completed_invite_acknowledgement_cursor: std::sync::Mutex<Option<String>>,
     remote_change_pending_presentation: std::sync::atomic::AtomicBool,
     account_settings_pending_presentation: std::sync::atomic::AtomicBool,
@@ -53,7 +52,7 @@ impl SyncRuntime {
             sync_progress_reconstructible_attention: std::sync::Mutex::new(Default::default()),
             product_sync_attention: std::sync::Mutex::new(Default::default()),
             relay_http_connection_pool: std::sync::Mutex::new(None),
-            invite_relay_http_connection_pool: std::sync::Mutex::new(None),
+            relay_blocking_http_client: std::sync::Mutex::new(None),
             completed_invite_acknowledgement_cursor: std::sync::Mutex::new(None),
             remote_change_pending_presentation: std::sync::atomic::AtomicBool::new(false),
             account_settings_pending_presentation: std::sync::atomic::AtomicBool::new(false),
@@ -287,31 +286,37 @@ impl SyncRuntime {
         Ok(self.configured_relay_http_client_factory(config)?.client())
     }
 
+    pub fn relay_blocking_http_client(
+        &self,
+    ) -> Result<std::sync::Arc<reqwest::blocking::Client>, facets_sync::RelayClientError> {
+        let mut client = self
+            .relay_blocking_http_client
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if client.is_none() {
+            let built = facets_sync::run_blocking_in_place(|| {
+                reqwest::blocking::Client::builder()
+                    .default_headers(facets_sync::relay_client_default_headers())
+                    .timeout(facets_sync::RelayClientConfig::DEFAULT_TIMEOUT)
+                    .build()
+            })
+            .map_err(facets_sync::RelayClientError::from_reqwest_transport)?;
+            *client = Some(std::sync::Arc::new(built));
+        }
+        Ok(std::sync::Arc::clone(client.as_ref().expect(
+            "initialized blocking relay HTTP client must exist",
+        )))
+    }
+
     pub fn configured_invite_relay_http_client(
         &self,
         config: facets_sync::RelayClientConfig,
         jwks_fetch: std::sync::Arc<dyn crate::sync::InviteRelayJwksFetch>,
         diagnostics: std::sync::Arc<crate::RuntimeDiagnosticsRecorder>,
     ) -> Result<crate::HttpInvitePackageRelayClient, facets_sync::RelayClientError> {
-        let mut pool = self
-            .invite_relay_http_connection_pool
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if pool.is_none() {
-            let client = facets_sync::run_blocking_in_place(|| {
-                reqwest::blocking::Client::builder()
-                    .timeout(config.timeout)
-                    .build()
-            })
-            .map_err(facets_sync::RelayClientError::from_reqwest_transport)?;
-            *pool = Some(std::sync::Arc::new(client));
-        }
-        crate::HttpInvitePackageRelayClient::with_connection_pool(
+        crate::HttpInvitePackageRelayClient::new(
             config,
-            std::sync::Arc::clone(
-                pool.as_ref()
-                    .expect("initialized invite relay HTTP pool must exist"),
-            ),
+            self.relay_blocking_http_client()?,
             jwks_fetch,
             diagnostics,
         )

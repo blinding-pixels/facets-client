@@ -201,7 +201,7 @@ struct StorageSection: View {
         }
     }
 
-    static func bytes(_ count: UInt64) -> String { ByteCountFormatter.string(fromByteCount: Int64(count), countStyle: .file) }
+    static func bytes(_ count: UInt64) -> String { ByteCountFormatter.string(fromByteCount: Int64(count), countStyle: .binary) }
 }
 
 struct AttentionSection: View {

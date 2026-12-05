@@ -17,7 +17,7 @@ use facets_ipc::{
     AccountHolidayRegionDto, AccountHolidaysDto, AccountSettingDeniedReasonDto, AccountSettingDto,
     AccountSettingKeyDto, AccountSettingKindDto, AccountSettingMutationStatusDto,
     AccountSettingValueDto, AccountSettingsDto, AccountSettingsSectionDto,
-    AccountSettingsStatusDto, AccountWeekdayDto, CancelSpaceInviteRequestDto,
+    AccountSettingsStatusDto, AccountStorageDto, AccountWeekdayDto, CancelSpaceInviteRequestDto,
     CreateProjectPresentationDefaultsDto, CreateProjectRequestDto, CreateProjectResponseDto,
     CreateSpacePresentationDefaultsDto, CreateSpaceRequestDto, CreateSpaceResponseDto,
     DeleteAccountRequestDto, DeleteAccountResponseDto, DeleteSpaceRequestDto,
@@ -26,7 +26,7 @@ use facets_ipc::{
     ForgetSpaceRequestDto, ForgetSpaceResponseDto, InviteSpaceMemberRequestDto,
     OpenAccountBillingRequestDto, OpenSpaceBillingRequestDto, OpenSpaceBillingResponseDto,
     OpenSpaceBillingStatusDto, OpenSpaceBillingUnavailableReasonDto, OpenSpaceRequestDto,
-    QueryAccountDevicesRequestDto, QueryAccountSettingsRequestDto,
+    QueryAccountDevicesRequestDto, QueryAccountSettingsRequestDto, QueryAccountStorageRequestDto,
     QueryPendingSpaceInvitesRequestDto, QueryPendingSpaceInvitesResponseDto,
     QuerySpaceDetailRequestDto, QuerySpaceStorageRequestDto, QuerySpaceStorageResponseDto,
     QuerySpacesReadModelResponseDto, RecipientClaimedInviteProcessingDto,
@@ -55,11 +55,11 @@ use facets_ipc::{
     BeginManualVerificationResponseDto, CancelProfileAvatarEditRequestDto,
     CommitProfileAvatarRequestDto, ConfirmManualVerificationRequestDto,
     ConfirmManualVerificationResponseDto, CreateSyncLinkChallengeRequestDto,
-    IdentityAssertionPublicationStatusDto, LocalAccountSummaryDto, ManualVerificationFlowStatusDto,
-    PollSyncLinkOutcomeRequestDto, PollSyncLinkOutcomeResultDto, ProfileAvatarCropDto,
-    ProfileAvatarEditResultDto, ProfileAvatarEditStatusDto, ProfileAvatarStateDto,
-    ProfileAvatarStatusDto, ProfileMetadataDto, RecoveryPhraseConfirmationStatusDto,
-    RecoveryPhraseFlowResultDto, RecoveryPhraseWordSlotDto,
+    FinishFirstRunStepRequestDto, FirstRunStepDto, IdentityAssertionPublicationStatusDto,
+    LocalAccountSummaryDto, ManualVerificationFlowStatusDto, PollSyncLinkOutcomeRequestDto,
+    PollSyncLinkOutcomeResultDto, ProfileAvatarCropDto, ProfileAvatarEditResultDto,
+    ProfileAvatarEditStatusDto, ProfileAvatarStateDto, ProfileAvatarStatusDto, ProfileMetadataDto,
+    RecoveryPhraseConfirmationStatusDto, RecoveryPhraseFlowResultDto, RecoveryPhraseWordSlotDto,
     SaveProfileRegistrationIntentRequestDto, SyncLinkChallengeDto, SyncLinkChallengeResultDto,
     SyncLinkUnavailableReasonDto, UpdateProfileNameRequestDto,
 };
@@ -126,10 +126,11 @@ use facets_ipc::{
 };
 use facets_ipc::{
     DismissShellQuickThoughtRequestDto, LegalPageKindDto, MarkShellNotificationReadRequestDto,
-    QuerySearchContextDto, QuerySearchRequestDto, QuerySearchResponseDto,
-    QueryShellProfileRequestDto, QueryShellProfileResponseDto, SearchResultDto,
-    SearchResultSnippetDto, SearchResultSnippetRangeDto, SearchResultTargetDto,
-    ShellMutationResultDto, ShellMutationStatusDto, ShellProfileDto, ShellStateMutationEnvelopeDto,
+    NotificationSoundDto, NotificationSoundSaveRequestDto, QuerySearchContextDto,
+    QuerySearchRequestDto, QuerySearchResponseDto, QueryShellProfileRequestDto,
+    QueryShellProfileResponseDto, SearchResultDto, SearchResultSnippetDto,
+    SearchResultSnippetRangeDto, SearchResultTargetDto, ShellMutationResultDto,
+    ShellMutationStatusDto, ShellProfileDto, ShellStateMutationEnvelopeDto,
 };
 use facets_ipc::{HostMutationGenerationDto, OpaqueStoreErrorDto};
 use specta::Types;
@@ -490,6 +491,8 @@ fn register_app_runtime(types: &mut Types) {
 fn register_shell_search(types: &mut Types) {
     types
         .register_mut::<LegalPageKindDto>()
+        .register_mut::<NotificationSoundSaveRequestDto>()
+        .register_mut::<NotificationSoundDto>()
         .register_mut::<QueryShellProfileRequestDto>()
         .register_mut::<ShellProfileDto>()
         .register_mut::<QueryShellProfileResponseDto>()
@@ -541,6 +544,8 @@ fn register_account_sync_link(types: &mut Types) {
         .register_mut::<CommitProfileAvatarRequestDto>()
         .register_mut::<CancelProfileAvatarEditRequestDto>()
         .register_mut::<UpdateProfileNameRequestDto>()
+        .register_mut::<FinishFirstRunStepRequestDto>()
+        .register_mut::<FirstRunStepDto>()
         .register_mut::<IdentityAssertionPublicationStatusDto>()
         .register_mut::<AccountLinkStatusDto>()
         .register_mut::<LocalAccountSummaryDto>()
@@ -592,6 +597,8 @@ fn register_account_settings(types: &mut Types) {
         .register_mut::<QueryAccountDevicesRequestDto>()
         .register_mut::<AccountDeviceDto>()
         .register_mut::<AccountDevicesDto>()
+        .register_mut::<QueryAccountStorageRequestDto>()
+        .register_mut::<AccountStorageDto>()
         .register_mut::<RemoveAccountDeviceRequestDto>()
         .register_mut::<AccountDeviceRefusalDto>()
         .register_mut::<AccountDeviceMutationResultDto>();

@@ -32,8 +32,9 @@ enum FilesWords {
         }
     }
 
-    static func storage(_ state: FilesManifestMaterializationStateDto) -> String {
-        switch state {
+    static func storage(_ file: FilesManifestSummaryDto) -> String? {
+        guard file.uploadState == .durable else { return nil }
+        return switch file.materializationState {
         case .materialized: "On this iPhone"
         case .evictionPending: "Removing from this iPhone"
         case .revoked: "No longer shared"
@@ -105,7 +106,7 @@ struct FilesScreen: View {
                 }
             }
         }
-        .navigationTitle("\(scope.name) Files")
+        .navigationTitle("Files")
         .toolbar {
             if !readOnly {
                 Button(adding ? "Preparing…" : "Add file") { Task { await add() } }
@@ -143,7 +144,7 @@ struct FileRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(file.displayName).font(Tokens.Typeface.emphasis)
             Text(FilesWords.size(file.plaintextSizeBytes))
-            Text("\(FilesWords.storage(file.materializationState)) · Updated \(FilesWords.updated(file.updatedAt, times))")
+            Text([FilesWords.storage(file), "Updated \(FilesWords.updated(file.updatedAt, times))"].compactMap { $0 }.joined(separator: " · "))
                 .foregroundStyle(Tokens.Tint.secondary)
             Text(FilesWords.upload(file)).foregroundStyle(Tokens.Tint.secondary)
             switch file.uploadState {
@@ -202,7 +203,7 @@ struct FileDetailScreen: View {
     @ViewBuilder private func details(_ file: FilesManifestSummaryDto) -> some View {
         Section {
             LabeledContent("Size", value: FilesWords.size(file.plaintextSizeBytes))
-            LabeledContent("Storage", value: FilesWords.storage(file.materializationState))
+            if let storage = FilesWords.storage(file) { LabeledContent("Storage", value: storage) }
             LabeledContent("Upload", value: FilesWords.upload(file))
             LabeledContent("Media type", value: file.declaredMediaType ?? file.extensionHint ?? "Unknown")
             LabeledContent("Updated", value: FilesWords.updated(file.updatedAt, times))

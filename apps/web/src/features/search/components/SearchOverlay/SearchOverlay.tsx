@@ -54,7 +54,7 @@ export const SearchOverlay = ({ id, onClose, onSelectResult, runtime }: SearchOv
 
         {runtime.phase === "empty" ? (
           <p role="status" className="m-0 text-text-secondary">
-            Start typing to search across Home, Spaces, and Projects.
+            Start typing to search across your Spaces and Projects.
           </p>
         ) : null}
         {runtime.phase === "unavailable" ? (

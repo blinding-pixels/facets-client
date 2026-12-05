@@ -1,14 +1,14 @@
-use openmls_traits::crypto::OpenMlsCrypto;
-use openmls_traits::types::{HpkeAeadType, HpkeCiphertext, HpkeConfig, HpkeKdfType, HpkeKemType};
+use openmls_traits::types::HpkeCiphertext;
 
 use crate::digest::{hkdf_sha256_32, lowercase_hex};
-use crate::vault::LocalRootDerivation;
+use crate::mls::openmls_group_state::{
+    facets_hpke_open, facets_hpke_seal, FACETS_HPKE_KEM_OUTPUT_BYTES, FACETS_HPKE_PUBLIC_KEY_BYTES,
+};
 use crate::{EnvelopeCryptoError, LocalRootSecret};
 
 const INVITE_ADMISSION_MAILBOX_CAPABILITY_INFO: &[u8] = b"facets.invite-admission-mailbox.v1";
 const INVITE_ADMISSION_WELCOME_HPKE_INFO: &[u8] = b"facets-invite-admission-welcome-hpke-v1";
-const INVITE_ADMISSION_MAILBOX_WELCOME_VERSION: u8 = 2;
-const INVITE_ADMISSION_MAILBOX_KEM_OUTPUT_BYTES: usize = 32;
+const INVITE_ADMISSION_MAILBOX_WELCOME_VERSION: u8 = 3;
 const INVITE_ADMISSION_MAILBOX_EPOCH_BYTES: usize = 8;
 
 #[derive(Clone, PartialEq, Eq)]
@@ -46,14 +46,6 @@ impl InviteAdmissionMailboxError {
     }
 }
 
-fn invite_admission_welcome_hpke_config() -> HpkeConfig {
-    HpkeConfig(
-        HpkeKemType::DhKem25519,
-        HpkeKdfType::HkdfSha256,
-        HpkeAeadType::AesGcm256,
-    )
-}
-
 fn invite_admission_welcome_aad(
     mailbox_capability: &str,
 ) -> Result<Vec<u8>, InviteAdmissionMailboxError> {
@@ -77,7 +69,7 @@ pub fn seal_invite_admission_mailbox_welcome(
     if welcome.epoch == 0 || welcome.welcome_bytes.is_empty() {
         return Err(InviteAdmissionMailboxError::InvalidWelcome);
     }
-    if recipient_invite_inbox_public_key.len() != INVITE_ADMISSION_MAILBOX_KEM_OUTPUT_BYTES {
+    if recipient_invite_inbox_public_key.len() != FACETS_HPKE_PUBLIC_KEY_BYTES {
         return Err(InviteAdmissionMailboxError::InvalidRecipientKey);
     }
     let aad = invite_admission_welcome_aad(mailbox_capability)?;
@@ -86,17 +78,15 @@ pub fn seal_invite_admission_mailbox_welcome(
     ));
     plaintext.extend_from_slice(&welcome.epoch.to_be_bytes());
     plaintext.extend_from_slice(&welcome.welcome_bytes);
-    let sealed = openmls_rust_crypto::RustCrypto::default()
-        .hpke_seal(
-            invite_admission_welcome_hpke_config(),
-            recipient_invite_inbox_public_key,
-            INVITE_ADMISSION_WELCOME_HPKE_INFO,
-            &aad,
-            plaintext.as_slice(),
-        )
-        .map_err(InviteAdmissionMailboxError::hpke_seal_failed)?;
+    let sealed = facets_hpke_seal(
+        recipient_invite_inbox_public_key,
+        INVITE_ADMISSION_WELCOME_HPKE_INFO,
+        &aad,
+        plaintext.as_slice(),
+    )
+    .map_err(InviteAdmissionMailboxError::hpke_seal_failed)?;
     let kem_output = sealed.kem_output.as_slice();
-    if kem_output.len() != INVITE_ADMISSION_MAILBOX_KEM_OUTPUT_BYTES {
+    if kem_output.len() != FACETS_HPKE_KEM_OUTPUT_BYTES {
         return Err(InviteAdmissionMailboxError::InvalidRecipientKey);
     }
     let ciphertext = sealed.ciphertext.as_slice();
@@ -116,27 +106,25 @@ pub fn open_invite_admission_mailbox_welcome(
         return Err(InviteAdmissionMailboxError::Malformed);
     };
     if version != INVITE_ADMISSION_MAILBOX_WELCOME_VERSION
-        || rest.len() <= INVITE_ADMISSION_MAILBOX_KEM_OUTPUT_BYTES
+        || rest.len() <= FACETS_HPKE_KEM_OUTPUT_BYTES
     {
         return Err(InviteAdmissionMailboxError::Malformed);
     }
     let aad = invite_admission_welcome_aad(mailbox_capability)?;
-    let (kem_output, ciphertext) = rest.split_at(INVITE_ADMISSION_MAILBOX_KEM_OUTPUT_BYTES);
-    let private_key =
-        zeroize::Zeroizing::new(*local_root.derive(LocalRootDerivation::InviteInboxPrivateKey));
+    let (kem_output, ciphertext) = rest.split_at(FACETS_HPKE_KEM_OUTPUT_BYTES);
+    let key_pair = crate::invites::invite_inbox::invite_inbox_key_pair(local_root)
+        .map_err(InviteAdmissionMailboxError::hpke_open_failed)?;
     let plaintext = zeroize::Zeroizing::new(
-        openmls_rust_crypto::RustCrypto::default()
-            .hpke_open(
-                invite_admission_welcome_hpke_config(),
-                &HpkeCiphertext {
-                    kem_output: kem_output.to_vec().into(),
-                    ciphertext: ciphertext.to_vec().into(),
-                },
-                private_key.as_slice(),
-                INVITE_ADMISSION_WELCOME_HPKE_INFO,
-                &aad,
-            )
-            .map_err(InviteAdmissionMailboxError::hpke_open_failed)?,
+        facets_hpke_open(
+            &HpkeCiphertext {
+                kem_output: kem_output.to_vec().into(),
+                ciphertext: ciphertext.to_vec().into(),
+            },
+            key_pair.private.as_ref(),
+            INVITE_ADMISSION_WELCOME_HPKE_INFO,
+            &aad,
+        )
+        .map_err(InviteAdmissionMailboxError::hpke_open_failed)?,
     );
     let Some((epoch, welcome_bytes)) =
         plaintext.split_first_chunk::<INVITE_ADMISSION_MAILBOX_EPOCH_BYTES>()
@@ -246,7 +234,7 @@ mod tests {
     fn a_mailbox_welcome_opens_only_with_the_recipient_inbox_key_and_its_own_capability() {
         let bob = root(9);
         let sealed = seal_invite_admission_mailbox_welcome(
-            &crate::invite_inbox_public_key_bytes(&bob),
+            &crate::invite_inbox_public_key_bytes(&bob).expect("invite inbox key"),
             &capability(5),
             &welcome(),
         )
@@ -282,7 +270,7 @@ mod tests {
 
     #[test]
     fn a_mailbox_welcome_carries_only_a_version_an_hpke_encapsulation_and_ciphertext() {
-        let recipient = crate::invite_inbox_public_key_bytes(&root(9));
+        let recipient = crate::invite_inbox_public_key_bytes(&root(9)).expect("invite inbox key");
         let sealed = seal_invite_admission_mailbox_welcome(&recipient, &capability(5), &welcome())
             .expect("seals");
         let again = seal_invite_admission_mailbox_welcome(&recipient, &capability(5), &welcome())
@@ -290,7 +278,7 @@ mod tests {
         assert_eq!(sealed[0], INVITE_ADMISSION_MAILBOX_WELCOME_VERSION);
         assert_eq!(
             sealed.len(),
-            1 + INVITE_ADMISSION_MAILBOX_KEM_OUTPUT_BYTES
+            1 + FACETS_HPKE_KEM_OUTPUT_BYTES
                 + INVITE_ADMISSION_MAILBOX_EPOCH_BYTES
                 + welcome().welcome_bytes.len()
                 + 16
@@ -325,7 +313,7 @@ mod tests {
     #[test]
     fn a_registration_token_used_as_a_root_opens_no_mailbox_welcome() {
         let sealed = seal_invite_admission_mailbox_welcome(
-            &crate::invite_inbox_public_key_bytes(&root(9)),
+            &crate::invite_inbox_public_key_bytes(&root(9)).expect("invite inbox key"),
             &capability(5),
             &welcome(),
         )

@@ -1,8 +1,8 @@
 import { QueryObserver, type QueryClient } from "@tanstack/react-query";
 import type {
-  EmbedFileResponseDto,
   EmbedNativeFilesResponseDto,
   FileEmbedDto,
+  FilesUnavailableReasonDto,
   ProjectDocumentScopeDto
 } from "@facets/contracts";
 import { Plugin, PluginKey } from "prosemirror-state";
@@ -22,7 +22,7 @@ export interface DocumentFileEmbedsBinding {
   documentTitle: () => string;
   openEmbed: (embed: FileEmbedDto) => void;
   onEmbedRemoved: (fileId: string) => void;
-  onEmbedRefused: (response: EmbedFileResponseDto) => void;
+  onEmbedNotAdded: (unavailableReason: FilesUnavailableReasonDto | null) => void;
 }
 
 export type FileEmbedRendition = "preview" | "original";
@@ -237,24 +237,29 @@ const insertEmbeds = async (
   const { from, to } = dropped === null ? view.state.selection : { from: dropped, to: dropped };
   const id = crypto.randomUUID();
   view.dispatch(view.state.tr.setMeta(pendingFileEmbedsKey, { add: { id, from, to } } satisfies PendingFileEmbedChange));
-  const { results } = await send({
-    scope: binding.scope,
-    clientMutationId: crypto.randomUUID(),
-    documentTitle: binding.documentTitle()
-  });
-  for (const response of results) {
-    if (!response.embed) {
-      binding.onEmbedRefused(response);
-      continue;
+  try {
+    const { results } = await send({
+      scope: binding.scope,
+      clientMutationId: crypto.randomUUID(),
+      documentTitle: binding.documentTitle()
+    });
+    for (const response of results) {
+      if (!response.embed) {
+        binding.onEmbedNotAdded(response.unavailableReason);
+        continue;
+      }
+      const range = view.isDestroyed ? undefined : pendingFileEmbedsKey.getState(view.state)?.get(id);
+      if (range === undefined) return;
+      const transaction = view.state.tr.replaceWith(range.from, range.to, documentSchema.nodes.file_embed.create({ fileId: response.embed.fileId }));
+      const after = transaction.mapping.map(range.to);
+      view.dispatch(transaction.setMeta(pendingFileEmbedsKey, { add: { id, from: after, to: after } } satisfies PendingFileEmbedChange));
     }
-    const range = view.isDestroyed ? undefined : pendingFileEmbedsKey.getState(view.state)?.get(id);
-    if (range === undefined) return;
-    const transaction = view.state.tr.replaceWith(range.from, range.to, documentSchema.nodes.file_embed.create({ fileId: response.embed.fileId }));
-    const after = transaction.mapping.map(range.to);
-    view.dispatch(transaction.setMeta(pendingFileEmbedsKey, { add: { id, from: after, to: after } } satisfies PendingFileEmbedChange));
-  }
-  if (!view.isDestroyed) {
-    view.dispatch(view.state.tr.setMeta(pendingFileEmbedsKey, { remove: id } satisfies PendingFileEmbedChange));
+  } catch {
+    binding.onEmbedNotAdded(null);
+  } finally {
+    if (!view.isDestroyed) {
+      view.dispatch(view.state.tr.setMeta(pendingFileEmbedsKey, { remove: id } satisfies PendingFileEmbedChange));
+    }
   }
 };
 

@@ -800,10 +800,10 @@ export const useProjectDocumentRuntime = ({
             })
             .catch(() => undefined);
         },
-        onEmbedRefused: (response) =>
+        onEmbedNotAdded: (unavailableReason) =>
           reportFileFailure(
-            response.unavailableReason
-              ? filesUnavailableMeaning(response.unavailableReason)
+            unavailableReason
+              ? filesUnavailableMeaning(unavailableReason)
               : unreasonedFailure("The file couldn't be added."),
           ),
       }

@@ -26,7 +26,7 @@ export const SharedReminderRow = ({ busy = false, disabled = false, selected = f
       <div className="grid gap-2xs">
         <p className="m-0 text-body-sm font-semibold text-text">{reminder.title}</p>
         <p className="m-0 text-label-sm text-text-secondary">
-          {reminder.contextLabel} • {reminder.reminderTimeLabel}
+          {[reminder.contextLabel, reminder.reminderTimeLabel].filter(Boolean).join(" • ")}
         </p>
         {reminder.locationLabel ? (
           <p className="m-0 text-label-sm text-text-secondary">{reminder.locationLabel}</p>

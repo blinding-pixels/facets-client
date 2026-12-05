@@ -34,8 +34,11 @@ struct MembersScreen: View {
                 Section("Invited, not joined yet") {
                     ForEach(invites, id: \.inviteId) { invite in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("New Facets Member").font(Tokens.Typeface.emphasis)
-                            if let email = invite.email { Text(email) }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("New Facets Member").font(Tokens.Typeface.emphasis)
+                                if let email = invite.email { Text(email) }
+                            }
+                            .accessibilityElement(children: .combine)
                             Text(Self.delivery(invite))
                                 .font(Tokens.Typeface.status).foregroundStyle(Tokens.Tint.secondary)
                             RowStack {
@@ -101,6 +104,7 @@ struct MembersScreen: View {
                 Text(member.name).font(Tokens.Typeface.emphasis)
                 if let email = member.email { Text(email) }
             }
+            .accessibilityElement(children: .combine)
             if member.canRemove {
                 Picker("Role", selection: Binding(
                     get: { drafts[member.memberId] ?? Self.inviteRole(member.role) },

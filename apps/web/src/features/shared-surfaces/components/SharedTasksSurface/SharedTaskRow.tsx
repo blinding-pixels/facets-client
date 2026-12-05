@@ -25,8 +25,7 @@ export const SharedTaskRow = ({ busy = false, disabled = false, selected = false
         <p className="m-0 text-body-sm font-semibold text-text">{task.title}</p>
         {task.recurrenceText ? <p className="m-0 text-label-sm text-text-secondary">{task.recurrenceText}</p> : null}
         <p className="m-0 text-label-sm text-text-secondary">
-          {task.contextLabel}
-          {task.dueLabel ? ` • ${task.dueLabel}` : ""}
+          {[task.contextLabel, task.dueLabel].filter(Boolean).join(" • ")}
         </p>
       </div>
       <div className="grid justify-items-end gap-2xs text-right">

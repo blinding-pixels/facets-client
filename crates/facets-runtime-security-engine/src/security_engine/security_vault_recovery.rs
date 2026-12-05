@@ -40,7 +40,7 @@ struct ValidatedRecoveryBootstrap {
 
 enum JoinedBy {
     Phrase {
-        phrase_public_key: [u8; 32],
+        phrase_public_key: [u8; facets_crypto::RECOVERY_PHRASE_PUBLIC_KEY_BYTES],
         device_name: String,
     },
     Link {
@@ -936,6 +936,7 @@ fn validate_recovery_bootstrap_record(
                 account_recovery_completed_at_unix_ms: None,
                 device_transfer_completed_at_unix_ms: None,
                 device_link_completed_at_unix_ms: None,
+                first_run_step: None,
                 created_at_unix_ms: now,
                 updated_at_unix_ms: now,
             },
@@ -996,7 +997,10 @@ fn validate_recovery_bootstrap_record(
 
 pub fn recovery_phrase_words_public_key(
     words: &RecoveryPhraseWords,
-) -> Result<[u8; 32], facets_crypto::VaultProviderFailure> {
+) -> Result<
+    [u8; facets_crypto::RECOVERY_PHRASE_PUBLIC_KEY_BYTES],
+    facets_crypto::VaultProviderFailure,
+> {
     facets_crypto::recovery_phrase_public_key(words)
 }
 
@@ -1245,6 +1249,9 @@ fn persist_recovered_unlock_key_binding(
             account_record.account_recovery_completed_at_unix_ms = Some(binding_created_at_unix_ms);
         }
         facets_store::AccountJoin::Recovery { .. } => {}
+    }
+    if account_record.joined_existing_account() {
+        account_record.first_run_step = Some(facets_store::FirstRunStep::Notifications);
     }
     host.set_unlock_key_binding_fields(
         &mut account_record,

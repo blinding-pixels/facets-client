@@ -117,6 +117,7 @@ struct AddForm: Equatable {
     var read: AddDraft
     var draft: AddDraft
     var spaceId: String?
+    var projectId: String?
     var newSpaceName = ""
     var clientMutationId = "iphone-add-\(UUID().uuidString)"
     var refusal: String?
@@ -301,9 +302,24 @@ struct AddSheet: View {
                     ForEach(session.today.publishableSpaces, id: \.spaceId) { Text($0.name).tag(Optional($0.spaceId)) }
                 }
                 .pickerStyle(.navigationLink)
+                if let space = session.today.captureSpace(picked: form.spaceId), !projects(in: space).isEmpty {
+                    Picker("Project", selection: Binding(get: { project(in: space)?.sourceProjectId }, set: { form.projectId = $0 })) {
+                        Text("No Project").tag(String?.none)
+                        ForEach(projects(in: space), id: \.sourceProjectId) { Text($0.name).tag(Optional($0.sourceProjectId)) }
+                    }
+                    .pickerStyle(.navigationLink)
+                }
             }
             Button("New Space…") { naming = true }
         }
+    }
+
+    private func projects(in space: SpacesReadModelSpaceDto) -> [SpacesReadModelProjectDto] {
+        session.detail(space.spaceId).projects.filter(\.isAccessible)
+    }
+
+    private func project(in space: SpacesReadModelSpaceDto) -> SpacesReadModelProjectDto? {
+        projects(in: space).first { $0.sourceProjectId == form.projectId }
     }
 
     private func read() async {
@@ -328,7 +344,8 @@ struct AddSheet: View {
         if form.kind == .thought {
             saved = await session.saveThought(form.sentence, clientMutationId: form.clientMutationId)
         } else if let space = session.today.captureSpace(picked: form.spaceId) {
-            form.refusal = await session.saveCapture(form.capture(in: session.today.zone), from: form.sentence, in: space, clientMutationId: form.clientMutationId)
+            form.refusal = await session.saveCapture(form.capture(in: session.today.zone), from: form.sentence, in: space,
+                                                     project: project(in: space), clientMutationId: form.clientMutationId)
             saved = form.refusal == nil
         } else {
             form.refusal = "Choose a Space you can add to."

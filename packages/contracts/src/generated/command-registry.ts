@@ -5,6 +5,7 @@ import type {
   AccountDevicesDto,
   AccountSettingsDto,
   AccountStatusDto,
+  AccountStorageDto,
   AppRuntimeSnapshotDto,
   ApplySpaceOperationalMutationRequestDto,
   ApproveSpaceMemberReturnRequestDto,
@@ -54,6 +55,7 @@ import type {
   FilesFileIdentityDto,
   FilesMaterializeResponseDto,
   FilesPreviewDecisionResponseDto,
+  FinishFirstRunStepRequestDto,
   ForgetSpaceRequestDto,
   ForgetSpaceResponseDto,
   InviteSpaceMemberRequestDto,
@@ -61,6 +63,8 @@ import type {
   MarkShellNotificationReadRequestDto,
   MoveFileNodeRequestDto,
   MoveFileNodeToTrashRequestDto,
+  NotificationSoundDto,
+  NotificationSoundSaveRequestDto,
   OpenAccountBillingRequestDto,
   OpenSpaceBillingRequestDto,
   OpenSpaceBillingResponseDto,
@@ -72,6 +76,7 @@ import type {
   ProfileAvatarEditResultDto,
   QueryAccountDevicesRequestDto,
   QueryAccountSettingsRequestDto,
+  QueryAccountStorageRequestDto,
   QueryFileEmbedsRequestDto,
   QueryFileEmbedsResponseDto,
   QueryFileTreeRequestDto,
@@ -233,6 +238,10 @@ export type ImportDocumentMarkdownResponseDto = {
 	unavailableReason: DocumentMarkdownUnavailableReasonDto | null,
 };
 
+export type MenuShortcutsRequestDto = {
+	enabled: string[],
+};
+
 export type ProblemReportBundleDto = {
 	bundleBytes: number[],
 	previewLines: string[],
@@ -273,6 +282,7 @@ export type SpaceOperationalDayItemDto = {
 	open: boolean,
 	upcoming: boolean,
 	overdue: boolean,
+	backlog: boolean,
 	priority: string | null,
 	location: string | null,
 	repeats: string | null,
@@ -295,6 +305,7 @@ export type SpaceOperationalDaysDto = {
 	days: SpaceOperationalDateDto[],
 	undated: SpaceOperationalDayItemDto[],
 	overdue: SpaceOperationalDateDto[],
+	openToday: SpaceOperationalOpenTodayDto[],
 	previous: string,
 	next: string,
 	unreadableSpaces: number,
@@ -304,6 +315,12 @@ export type SpaceOperationalDaysDto = {
 };
 
 export type SpaceOperationalItemStateDto = "todo" | "done" | "scheduled" | "fired" | "dismissed";
+
+export type SpaceOperationalOpenTodayDto = {
+	spaceId: string,
+	sourceProjectId: string | null,
+	count: number,
+};
 
 export type SpaceOperationalRelativeDayDto = "yesterday" | "today" | "tomorrow" | "other";
 
@@ -373,6 +390,10 @@ export interface FacetsIpcCommandMap {
     request: { request: QueryAccountDevicesRequestDto };
     response: AccountDevicesDto;
   };
+  facets_account_query_storage: {
+    request: { request: QueryAccountStorageRequestDto };
+    response: AccountStorageDto;
+  };
   facets_account_remove_device: {
     request: { request: RemoveAccountDeviceRequestDto };
     response: AccountDeviceMutationResultDto;
@@ -433,6 +454,10 @@ export interface FacetsIpcCommandMap {
     request: { request: UpdateProfileNameRequestDto };
     response: BackendCommandDto;
   };
+  facets_account_finish_first_run_step: {
+    request: { request: FinishFirstRunStepRequestDto };
+    response: BackendCommandDto;
+  };
   facets_account_remove_profile_avatar: {
     request: undefined;
     response: BackendCommandDto;
@@ -481,6 +506,10 @@ export interface FacetsIpcCommandMap {
     request: undefined;
     response: BackendCommandDto;
   };
+  facets_vault_start_over: {
+    request: undefined;
+    response: BackendCommandDto;
+  };
   facets_vault_move_here: {
     request: undefined;
     response: BackendCommandDto;
@@ -491,6 +520,10 @@ export interface FacetsIpcCommandMap {
   };
   facets_window_pending_saves_flushed: {
     request: { requestId: number };
+    response: undefined;
+  };
+  facets_window_set_menu_shortcuts: {
+    request: { request: MenuShortcutsRequestDto };
     response: undefined;
   };
   facets_sync_status: {
@@ -508,6 +541,10 @@ export interface FacetsIpcCommandMap {
   facets_preview_capture: {
     request: { request: CapturePreviewRequestDto };
     response: CapturePreviewResultDto;
+  };
+  facets_warm_capture_parser: {
+    request: undefined;
+    response: undefined;
   };
   facets_event_end_after_start_moves: {
     request: { request: CaptureEventEndRequestDto };
@@ -544,6 +581,10 @@ export interface FacetsIpcCommandMap {
   facets_shell_open_legal_page: {
     request: { page: LegalPageKindDto };
     response: boolean;
+  };
+  facets_notification_sound_save: {
+    request: { request: NotificationSoundSaveRequestDto };
+    response: NotificationSoundDto;
   };
   facets_shell_query_profile: {
     request: { request: QueryShellProfileRequestDto };

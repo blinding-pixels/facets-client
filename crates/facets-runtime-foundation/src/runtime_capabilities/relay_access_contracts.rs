@@ -38,6 +38,13 @@ pub trait RuntimeRelayAccess {
         stage: crate::RuntimeDiagnosticStage,
         error: &impl crate::InvitePackageRelayFailure,
     );
+    fn configured_relay_http_client(
+        &self,
+        config: facets_sync::RelayClientConfig,
+    ) -> Result<facets_sync::HttpRelayClient, facets_sync::RelayClientError>;
+    fn relay_blocking_http_client(
+        &self,
+    ) -> Result<std::sync::Arc<reqwest::blocking::Client>, facets_sync::RelayClientError>;
 }
 
 pub trait RuntimeLocalOpaquePublicationAccess {

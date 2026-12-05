@@ -7,15 +7,21 @@ extension PhoneSession {
         let fallback = switch action {
         case .moveHere: "Facets couldn't start moving your account here. Try again."
         case .setAside: "Facets couldn't move this data aside. Try again."
+        case .startOver: AccountWords.startOverFailed
         case .recover: AccountWords.recoveryFailure(nil)
         }
-        let done = await read(or: fallback, refusal: {
-            $0.status == .applied ? nil
-                : action == .recover ? AccountWords.recoveryFailure($0.unavailableReason) : AccountWords.unavailable($0.unavailableReason)
+        let done = await read(or: fallback, refusal: { (command: BackendCommandDto) -> String? in
+            switch (command.status, action) {
+            case (.applied, _): nil
+            case (_, .recover): AccountWords.recoveryFailure(command.unavailableReason)
+            case (_, .startOver): fallback
+            default: AccountWords.unavailable(command.unavailableReason)
+            }
         }) {
             switch action {
             case .moveHere: try await host.facetsVaultMoveHere()
             case .setAside: try await host.facetsVaultSetAside()
+            case .startOver: try await host.facetsVaultStartOver()
             case .recover: try await host.facetsVaultRecoverBootstrap()
             }
         }
@@ -45,12 +51,14 @@ extension PhoneSession {
     }
 
     func setSetting(_ setting: AccountSettingKeyDto, _ value: AccountSettingValueDto?) async -> String? {
-        await read(or: AccountWords.setting(nil, unavailable: nil), onScreen: true, refusal: {
+        let words = await read(or: AccountWords.setting(nil, unavailable: nil), onScreen: true, refusal: {
             $0.status == .applied || $0.status == .replayed ? nil : AccountWords.setting($0.denialReason, unavailable: $0.unavailableReason)
         }) {
             try await host.facetsAccountSetSetting(request: .init(
                 setting: setting, value: value, clientMutationId: "account-setting:\(UUID().uuidString.lowercased())"))
         }.words
+        if setting == .sounds { await loadSounds() }
+        return words
     }
 
     func beginAvatarEdit(recrop: Bool) async -> Result<ProfileAvatarEditResultDto?, Unavailable> {
@@ -195,6 +203,10 @@ extension PhoneSession {
 extension PhoneSession {
     func devices() async -> AccountDevicesDto? {
         await read { try await host.facetsAccountQueryDevices(request: .init()) }.value
+    }
+
+    func accountStorage() async -> AccountStorageDto? {
+        await read { try await host.facetsAccountQueryStorage(request: .init()) }.value
     }
 
     func removeDevice(_ deviceId: String) async -> AccountDeviceMutationResultDto? {

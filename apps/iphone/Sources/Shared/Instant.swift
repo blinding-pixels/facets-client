@@ -84,14 +84,3 @@ extension TimePicker {
                   parts: .hourAndMinute, zone: .gmt)
     }
 }
-
-extension View {
-    func rereads(at changesAt: String?, _ reread: @escaping () async -> Void) -> some View {
-        let at = changesAt.flatMap(Instant.date)
-        return background(TimelineView(.explicit(at.map { [$0] } ?? [])) { context in
-            Color.clear.onChange(of: context.date) { _, date in
-                if let at, date >= at { Task { await reread() } }
-            }
-        })
-    }
-}

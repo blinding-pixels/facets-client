@@ -1,6 +1,4 @@
-use facets_sync::{
-    relay::transport::account_recovery::AccountRecoveryConfirmationRequest, HttpRelayClient,
-};
+use facets_sync::relay::transport::account_recovery::AccountRecoveryConfirmationRequest;
 
 use crate::RuntimeAccountRecoveryFailure;
 
@@ -56,7 +54,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 );
             }
         };
-        let client = match HttpRelayClient::new(config) {
+        let client = match self.host.configured_relay_http_client(config) {
             Ok(client) => client,
             Err(error) => {
                 let failure = RuntimeAccountRecoveryFailure::from_relay_awaiting_account_authority(
@@ -124,12 +122,15 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             .await
             .map_err(|error| RuntimeAccountRecoveryFailure::Cloud(error.diagnostic_class()))?;
         let fence = configured.cloud_session_fence.clone();
-        let client = HttpRelayClient::new(configured.relay_config).map_err(|error| {
-            RuntimeAccountRecoveryFailure::from_relay_awaiting_account_authority(
-                self.diagnostics,
-                &error,
-            )
-        })?;
+        let client = self
+            .host
+            .configured_relay_http_client(configured.relay_config)
+            .map_err(|error| {
+                RuntimeAccountRecoveryFailure::from_relay_awaiting_account_authority(
+                    self.diagnostics,
+                    &error,
+                )
+            })?;
         let mut notices = Vec::new();
         let mut before_notice_id = None;
         let mut seen_cursors = std::collections::BTreeSet::new();

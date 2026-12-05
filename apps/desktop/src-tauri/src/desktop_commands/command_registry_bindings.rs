@@ -182,6 +182,7 @@ fn desktop_owned_types() -> Types {
         .register_mut::<facets_ipc::SpaceOperationalItemStateDto>()
         .register_mut::<facets_ipc::SpaceOperationalRelativeDayDto>()
         .register_mut::<super::capture_apply::CaptureApplyResultResponseDto>()
+        .register_mut::<super::shell_search::MenuShortcutsRequestDto>()
         .register_mut::<facets_ipc::DiagnosticsStatusDto>()
         .register_mut::<facets_ipc::WebDiagnosticEventDto>()
         .register_mut::<facets_ipc::ProblemReportRequestDto>()

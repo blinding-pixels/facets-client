@@ -67,7 +67,7 @@ export type RelayReadinessDto = {
 
 export type RelayReadinessStateDto = "ready" | "unconfigured" | "unavailable";
 
-export type RelayUnavailableReasonDto = "facets-relay-url-not-configured" | "local-unlock-required" | "account-binding-required" | "account-verification-required" | "workspace-grant-required" | "runtime-material-required" | "sync-reconnecting" | "runtime-paused" | "sync-service-disabled" | "sync-service-stopped" | "sync-service-error";
+export type RelayUnavailableReasonDto = "facets-relay-url-not-configured" | "local-unlock-required" | "account-binding-required" | "account-verification-required" | "workspace-grant-required" | "runtime-material-required" | "sync-reconnecting" | "runtime-paused" | "sync-service-disabled" | "sync-service-stopped" | "sync-service-error" | "app-update-required";
 
 export type SyncActivityDto = {
 	items: SyncActivityItemDto[],
@@ -78,7 +78,7 @@ export type SyncActivityItemDto = { kind: "changes"; count: number } | { kind: "
 
 export type SyncHistoryStopReasonDto = "relay-history-behind" | "relay-history-forked";
 
-export type SyncServicePhaseDto = "disabled" | "local-only" | "waiting-for-unlock" | "waiting-for-account" | "waiting-for-verification" | "waiting-for-grant" | "waiting-for-runtime-material" | "waiting-for-relay" | "connecting" | "online" | "paused" | "backoff" | "error" | "stopped";
+export type SyncServicePhaseDto = "disabled" | "local-only" | "waiting-for-unlock" | "waiting-for-account" | "waiting-for-verification" | "waiting-for-grant" | "waiting-for-runtime-material" | "waiting-for-relay" | "connecting" | "online" | "paused" | "backoff" | "error" | "stopped" | "update-required";
 
 export type SyncStateDto = "offline" | "online" | "error";
 

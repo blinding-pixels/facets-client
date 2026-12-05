@@ -1,3 +1,4 @@
+import type { SpaceOperationalDayItemDto, SpaceOperationalDaysDto } from "@facets/contracts";
 import { formatDisplayDateTime } from "../date-time";
 import { calendarAllDayLabel, type CalendarEventDraft } from "../calendar";
 import { isReminderPending, type ReminderRecord } from "../reminder";
@@ -5,10 +6,10 @@ import { isTaskOpen, taskDueSortInstant, type TaskRecord } from "../task";
 import type { BuildSpaceRollupInput, SpaceRollupHighlight, SpaceRollupProjection } from "./types";
 
 export const buildSpaceRollupProjection = ({
-  now,
   projects,
   tasks,
   events,
+  records,
   reminders,
   unreadReason
 }: BuildSpaceRollupInput): SpaceRollupProjection => {
@@ -27,7 +28,10 @@ export const buildSpaceRollupProjection = ({
   }
 
   const openTasks = tasks.filter((task) => isTaskOpen(task.status));
-  const upcomingEvents = events.filter((event) => new Date(event.start).getTime() >= now.getTime());
+  const drafts = new Map(events.map((event) => [event.id, event]));
+  const upcomingEvents = (records?.days ?? []).flatMap((day) =>
+    day.items.filter((item) => item.kind === "event" && item.upcoming).map((item) => ({ item, day, event: drafts.get(item.recordId) }))
+  );
   const pendingReminders = reminders.filter((reminder) => isReminderPending(reminder.status));
   const highlights = [
     ...taskHighlights(openTasks),
@@ -45,12 +49,7 @@ export const buildSpaceRollupProjection = ({
     }));
 
   return {
-    summary:
-      projects.length === 0
-        ? "No Projects in this Space yet."
-        : `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"} across ${projects.length} Project${
-            projects.length === 1 ? "" : "s"
-          }.`,
+    summary: openTaskSummary(openTasks),
     metrics: [
       projectsMetric,
       {
@@ -74,8 +73,17 @@ export const buildSpaceRollupProjection = ({
   };
 };
 
-export const spaceRollupChangeInstants = (events: CalendarEventDraft[]): number[] =>
-  events.map((event) => new Date(event.start).getTime()).filter(Number.isFinite);
+const count = (amount: number, noun: string): string => `${amount} ${noun}${amount === 1 ? "" : "s"}`;
+
+const openTaskSummary = (openTasks: TaskRecord[]): string => {
+  const inProjects = openTasks.filter((task) => task.projectId);
+  const inSpace = openTasks.length - inProjects.length;
+  const projects = `in ${count(new Set(inProjects.map((task) => task.projectId)).size, "Project")}`;
+  if (openTasks.length === 0) return "No open tasks.";
+  if (inProjects.length === 0) return `${count(inSpace, "open task")} in this Space.`;
+  if (inSpace === 0) return `${count(inProjects.length, "open task")} ${projects}.`;
+  return `${count(openTasks.length, "open task")}: ${inSpace} in this Space, ${inProjects.length} ${projects}.`;
+};
 
 interface SortableHighlight extends SpaceRollupHighlight {
   sortAt: number;
@@ -93,18 +101,20 @@ const taskHighlights = (tasks: TaskRecord[]): SortableHighlight[] =>
     sortAt: (task.due ? taskDueSortInstant(task.due)?.getTime() : undefined) ?? Number.MAX_SAFE_INTEGER
   }));
 
-const eventHighlights = (events: CalendarEventDraft[]): SortableHighlight[] =>
-  events.map((event) => ({
-    id: event.id,
+const eventHighlights = (
+  events: { item: SpaceOperationalDayItemDto; day: SpaceOperationalDaysDto["days"][number]; event?: CalendarEventDraft }[]
+): SortableHighlight[] =>
+  events.map(({ item, day, event }) => ({
+    id: item.id,
     kind: "event",
-    title: event.title || "Untitled event",
-    projectName: event.projectName ?? "Space calendar",
+    title: item.title || "Untitled event",
+    projectName: event?.projectName ?? "Space calendar",
     detail: `${
-      event.allDay
-        ? `${formatDate(event.allDay.startDate)} • ${calendarAllDayLabel(event.allDay)}`
-        : formatDateTime(event.start)
-    }${event.location ? ` • ${event.location}` : ""}`,
-    sortAt: new Date(event.start).getTime()
+      item.at
+        ? formatDateTime(item.at)
+        : `${formatDate(day.date)} • ${event?.allDay && !item.repeats ? calendarAllDayLabel(event.allDay) : "All day"}`
+    }${item.location ? ` • ${item.location}` : ""}`,
+    sortAt: new Date(item.at ?? day.startsAt).getTime()
   }));
 
 const reminderHighlights = (reminders: ReminderRecord[]): SortableHighlight[] =>

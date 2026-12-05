@@ -605,6 +605,9 @@ async fn run_websocket_loop(
             )?,
         );
     }
+    request
+        .headers_mut()
+        .extend(crate::relay_client_default_headers());
     if let Some(headers) = connection.control_plane_headers.as_ref() {
         insert_control_plane_header(
             request.headers_mut(),

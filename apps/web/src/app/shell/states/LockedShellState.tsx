@@ -26,11 +26,6 @@ export const LockedShellState = ({
   return (
     <ShellStateFrame
       heading="Facets is locked"
-      description={
-        recoveryAvailable
-          ? "Unlock Facets to continue. If you can't, use your recovery phrase."
-          : "Unlock Facets with Touch ID or your password to continue."
-      }
       actions={
         <div className="grid gap-xs">
           <div className="flex flex-wrap gap-xs">
@@ -40,6 +35,7 @@ export const LockedShellState = ({
               className="button-primary"
               busy={isUnlocking || isRecovering}
               aria-busy={isUnlocking || isRecovering}
+              aria-describedby="unlock-hint"
               onClick={onUnlock}
             >
               {isUnlocking ? "Unlocking Facets…" : "Unlock Facets"}
@@ -56,6 +52,7 @@ export const LockedShellState = ({
               </BusyButton>
             ) : null}
           </div>
+          <span id="unlock-hint" hidden>Uses Touch ID or your password.</span>
           {stillSyncing ? <p className="m-0 text-body-sm text-text-secondary">{stillSyncing}</p> : null}
           <p
             className={`m-0 text-label-sm ${feedback ? "text-text-secondary" : "sr-only"}`}

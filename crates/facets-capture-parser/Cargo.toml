@@ -10,8 +10,8 @@ path = "src/lib.rs"
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 facets-sync = { path = "../facets-sync" }
-kalandar = { git = "https://github.com/blinding-pixels/kalandar", rev = "fd3eac4bfed135d2bff8008a3e3621488826bcdd", default-features = false }
-kalandar-dates = { git = "https://github.com/blinding-pixels/kalandar", rev = "fd3eac4bfed135d2bff8008a3e3621488826bcdd" }
+kalandar = { git = "https://github.com/blinding-pixels/kalandar", rev = "a8947ed97431a28e46cb048e4e228b15b138f6ea", default-features = false }
+kalandar-dates = { git = "https://github.com/blinding-pixels/kalandar", rev = "a8947ed97431a28e46cb048e4e228b15b138f6ea" }
 
 [features]
 onnx = ["kalandar/onnx"]

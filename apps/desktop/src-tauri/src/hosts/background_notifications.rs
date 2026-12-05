@@ -155,6 +155,17 @@ impl BackgroundNotificationHost {
         self.sync_runtime_actions(app);
     }
 
+    pub(crate) fn ask_permission(&self, app: &DesktopAppHandle) {
+        let (app, bridge) = (app.clone(), Arc::clone(&self.inner.bridge));
+        tauri::async_runtime::spawn_blocking(move || {
+            authorize_notification(
+                &app.state::<FacetsRuntime>(),
+                bridge.as_ref(),
+                authorization_recorder(&app),
+            );
+        });
+    }
+
     fn wake_worker<R: tauri::Runtime>(&self, app: &AppHandle<R>) {
         let mut sender = self.inner.wakeups.lock().unwrap_or_else(|poisoned| {
             app.state::<FacetsRuntime>()
@@ -555,7 +566,7 @@ mod macos {
         UNNotificationActionOptions, UNNotificationCategory, UNNotificationCategoryOptions,
         UNNotificationDefaultActionIdentifier, UNNotificationDismissActionIdentifier,
         UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
-        UNUserNotificationCenter, UNUserNotificationCenterDelegate,
+        UNNotificationSound, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
     };
     use tauri::Manager;
 
@@ -687,6 +698,11 @@ mod macos {
         let content = UNMutableNotificationContent::new();
         content.setTitle(&NSString::from_str(title));
         content.setBody(&NSString::from_str(body));
+        let sound = match facets_host::notification_sound() {
+            Some(name) => UNNotificationSound::soundNamed(&NSString::from_str(name)),
+            None => UNNotificationSound::defaultSound(),
+        };
+        content.setSound(Some(&sound));
         content.setCategoryIdentifier(&NSString::from_str(
             if notification_id.starts_with(facets_runtime::REMINDER_NOTIFICATION_PREFIX) {
                 REMINDER_NOTIFICATION_CATEGORY_ID

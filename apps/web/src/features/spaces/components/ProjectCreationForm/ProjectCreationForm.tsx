@@ -4,7 +4,8 @@ import { BusyButton } from "../../../../ui/BusyButton";
 import { focusIfUnmoved } from "../../../../ui/deferredFocus";
 
 interface ProjectCreationFormProps {
-  onCreateProject: (name: string) => Promise<SpaceProjectMutationViewResult>;
+  firstProject: boolean;
+  onCreateProject: (name: string, pinned: boolean) => Promise<SpaceProjectMutationViewResult>;
   onOpenRequestConsumed?: () => void;
   openRequested?: boolean;
 }
@@ -16,12 +17,14 @@ const inputId = "project-creation-name";
 const statusId = "project-creation-status";
 
 export const ProjectCreationForm = ({
+  firstProject,
   onCreateProject,
   onOpenRequestConsumed,
   openRequested
 }: ProjectCreationFormProps) => {
   const [draftName, setDraftName] = useState("");
   const [isOpen, setIsOpen] = useState(false);
+  const [pinned, setPinned] = useState(firstProject);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -58,9 +61,10 @@ export const ProjectCreationForm = ({
 
   const openForm = useCallback(() => {
     setIsOpen(true);
+    setPinned(firstProject);
     setStatusMessage("Project name field ready.");
     focusProjectNameInput();
-  }, [focusProjectNameInput]);
+  }, [firstProject, focusProjectNameInput]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -127,7 +131,7 @@ export const ProjectCreationForm = ({
     setIsSubmitting(true);
     setStatusMessage("Creating Project…");
     try {
-      const result = await onCreateProject(name);
+      const result = await onCreateProject(name, pinned);
       if (mountedRef.current) {
         setStatusMessage(result.message);
       }
@@ -171,9 +175,22 @@ export const ProjectCreationForm = ({
         className="min-h-[var(--control-height)] rounded-control border border-border-muted bg-surface px-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         readOnly={isSubmitting}
         value={draftName}
-        onChange={(event) => setDraftName(event.target.value)}
+        onChange={(event) => {
+          setDraftName(event.target.value);
+          setStatusMessage(null);
+        }}
         onKeyDown={closeFormOnEscape}
       />
+      <label className="flex items-center gap-xs text-body-sm text-text">
+        <input
+          type="checkbox"
+          checked={pinned}
+          disabled={isSubmitting}
+          onChange={(event) => setPinned(event.target.checked)}
+          onKeyDown={closeFormOnEscape}
+        />
+        Pin this Project
+      </label>
       <div className="flex flex-wrap justify-end gap-xs">
         <button
           type="button"
@@ -194,7 +211,7 @@ export const ProjectCreationForm = ({
         </BusyButton>
       </div>
       <p id={statusId} className="m-0 text-label-sm text-text-secondary" role="status" aria-live="polite">
-        {statusMessage ?? "Enter a Project name before creating it."}
+        {statusMessage ?? (draftName.trim() ? null : "Enter a Project name before creating it.")}
       </p>
     </form>
   );

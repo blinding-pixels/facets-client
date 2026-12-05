@@ -179,8 +179,8 @@ mod tests {
             "67fb2f83234db5e3dfade8ac2f6c9900ec1b228e8b4d3f47353bda8c2d84acd2"
         );
         assert_eq!(
-            crate::space_member_key_id(&public_key),
-            "spacekey-c070110fd308f75fd33ab5b3f9a30cdc"
+            crate::space_member_key_id(&public_key).strip_prefix("spacekey-"),
+            Some("c070110fd308f75fd33ab5b3f9a30cdc")
         );
         assert_ne!(
             public_key,

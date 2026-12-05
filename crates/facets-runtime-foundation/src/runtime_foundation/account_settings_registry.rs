@@ -39,6 +39,7 @@ pub enum AccountSetting {
     Dinner,
     Drinks,
     Holidays,
+    Sounds,
     DeleteAccount,
 }
 
@@ -49,6 +50,7 @@ pub enum AccountSettingsSection {
     TimesOfDay,
     MealTimes,
     Holidays,
+    Sounds,
     Account,
 }
 
@@ -61,6 +63,7 @@ pub enum AccountSettingKind {
     TimeOfDay,
     Minutes { min: u32, max: u32, step: u32 },
     Holidays,
+    OnOff,
     Action,
 }
 
@@ -114,6 +117,7 @@ pub enum AccountSettingValue {
     TimeOfDay(AccountTimeOfDay),
     Minutes(u32),
     Holidays(AccountHolidays),
+    OnOff(bool),
     Action,
 }
 
@@ -128,7 +132,7 @@ pub enum AccountSettingValueRefusal {
 }
 
 impl AccountSetting {
-    pub const ALL: [AccountSetting; 20] = [
+    pub const ALL: [AccountSetting; 21] = [
         AccountSetting::TimeZone,
         AccountSetting::Clock,
         AccountSetting::WeekStart,
@@ -148,6 +152,7 @@ impl AccountSetting {
         AccountSetting::Dinner,
         AccountSetting::Drinks,
         AccountSetting::Holidays,
+        AccountSetting::Sounds,
         AccountSetting::DeleteAccount,
     ];
 
@@ -172,6 +177,7 @@ impl AccountSetting {
             AccountSetting::Dinner => "dinner",
             AccountSetting::Drinks => "drinks",
             AccountSetting::Holidays => "holidays",
+            AccountSetting::Sounds => "sounds",
             AccountSetting::DeleteAccount => "delete-account",
         }
     }
@@ -212,6 +218,7 @@ impl AccountSetting {
             | AccountSetting::Dinner
             | AccountSetting::Drinks => (Section::MealTimes, Kind::TimeOfDay),
             AccountSetting::Holidays => (Section::Holidays, Kind::Holidays),
+            AccountSetting::Sounds => (Section::Sounds, Kind::OnOff),
             AccountSetting::DeleteAccount => (Section::Account, Kind::Action),
         };
         AccountSettingDefinition { section, kind }
@@ -246,6 +253,7 @@ impl AccountSetting {
             AccountSetting::Dinner => time(18),
             AccountSetting::Drinks => time(21),
             AccountSetting::Holidays => AccountSettingValue::Holidays(AccountHolidays::Automatic),
+            AccountSetting::Sounds => AccountSettingValue::OnOff(true),
             AccountSetting::DeleteAccount => AccountSettingValue::Action,
         }
     }
@@ -265,7 +273,9 @@ impl AccountSetting {
                     Err(AccountSettingValueRefusal::TimeZoneUnknown)
                 }
             }
-            (Kind::Clock, Value::Clock(_)) | (Kind::Weekday, Value::Weekday(_)) => Ok(()),
+            (Kind::Clock, Value::Clock(_))
+            | (Kind::Weekday, Value::Weekday(_))
+            | (Kind::OnOff, Value::OnOff(_)) => Ok(()),
             (Kind::Weekdays, Value::Weekdays(days)) => {
                 let mut seen = days.iter().map(|day| *day as u8).collect::<Vec<_>>();
                 seen.sort_unstable();

@@ -1,6 +1,6 @@
 import type { HomeDailyBriefBacklogItem } from "../../../../domains/home-dashboard";
 import { ReminderTimeActions, type SharedReminderSurfaceState } from "../../../shared-surfaces";
-import { DailyBriefMovableRow } from "./DailyBriefMovableRow";
+import { DailyBriefItemTitle, DailyBriefMovableRow } from "./DailyBriefMovableRow";
 import { isMovable, type DailyBriefDrag, type DailyBriefMovable } from "./dailyBriefMove";
 
 interface DailyBriefBacklogListProps {
@@ -28,14 +28,14 @@ export const DailyBriefBacklogList = ({ items, reminders, canMove, drag, onPickU
         {items.map((item) => {
           const row = (
             <>
-              <span className="truncate font-bold">{item.title}</span>
+              <DailyBriefItemTitle title={item.title} spaceName={item.spaceName} />
               <span className="justify-self-end text-label-sm text-text-secondary">{reasonLabel(item.reason)}</span>
             </>
           );
           return (
             <li key={item.id} className="rounded-control border border-border-muted bg-surface">
               {canMove && isMovable(item) ? (
-                <DailyBriefMovableRow item={item} label={`${item.title}, ${reasonLabel(item.reason)}`} className={ROW} drag={drag} onPickUp={onPickUp}>
+                <DailyBriefMovableRow item={item} label={[item.title, item.spaceName, reasonLabel(item.reason)].filter(Boolean).join(", ")} className={ROW} drag={drag} onPickUp={onPickUp}>
                   {row}
                 </DailyBriefMovableRow>
               ) : (

@@ -57,6 +57,7 @@ pub struct HttpRelayConnectionPool {
 impl HttpRelayConnectionPool {
     pub fn new() -> Result<Self, RelayClientError> {
         let async_client = AsyncClient::builder()
+            .default_headers(crate::relay_client_default_headers())
             .build()
             .map_err(RelayClientError::from_reqwest_transport)?;
         Ok(Self {
@@ -998,6 +999,7 @@ impl HttpRelayClient {
         config: &RelayClientConfig,
     ) -> Result<BlockingClient, RelayClientError> {
         BlockingClient::builder()
+            .default_headers(crate::relay_client_default_headers())
             .timeout(config.timeout)
             .build()
             .map_err(RelayClientError::from_reqwest_transport)

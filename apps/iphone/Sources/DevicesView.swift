@@ -17,7 +17,7 @@ struct DevicesView: View {
                 Text("Your devices can't be shown on this device right now.")
             } else if let listed {
                 if listed.devices.count <= 1 {
-                    Text("Link this iPhone to your Mac to use your account on both.")
+                    Text("Add another device to use your account there too.")
                 }
                 ForEach(listed.devices, id: \.deviceId) { device in
                     VStack(alignment: .leading, spacing: 4) {

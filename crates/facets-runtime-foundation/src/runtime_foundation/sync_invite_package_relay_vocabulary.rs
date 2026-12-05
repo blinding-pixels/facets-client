@@ -110,6 +110,7 @@ impl InvitePackageRelayFailure for RelayClientError {
             | Class::Response(facets_sync::RelayErrorClass::EntitlementUnavailable)
             | Class::Response(facets_sync::RelayErrorClass::EntitlementPending)
             | Class::Response(facets_sync::RelayErrorClass::LimitRejected)
+            | Class::Response(facets_sync::RelayErrorClass::UpdateRequired)
             | Class::RelayTransportBody
             | Class::SourceHttpBoundedBodyRead(..)
             | Class::RelayTransportConnect

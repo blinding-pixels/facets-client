@@ -1,7 +1,5 @@
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-use facets_sync::{
-    relay::transport::account_recovery::AccountRecoveryWrapUploadRequest, HttpRelayClient,
-};
+use facets_sync::relay::transport::account_recovery::AccountRecoveryWrapUploadRequest;
 
 use crate::RuntimeAccountRecoveryFailure;
 
@@ -84,7 +82,10 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             }
         };
         let fence = configured.cloud_session_fence.clone();
-        let client = match HttpRelayClient::new(configured.relay_config) {
+        let client = match self
+            .host
+            .configured_relay_http_client(configured.relay_config)
+        {
             Ok(client) => client,
             Err(error) => {
                 let failure = RuntimeAccountRecoveryFailure::from_relay_awaiting_account_authority(

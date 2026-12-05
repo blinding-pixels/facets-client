@@ -17,6 +17,7 @@ import type {
   CaptureSurfaceScopeDto,
 } from "@facets/contracts";
 import { BusyButton } from "../../../ui/BusyButton";
+import { NO_SPACE_TO_ADD_TO } from "../../../features/shared-surfaces";
 
 interface CaptureBarProps {
   className?: string;
@@ -43,9 +44,8 @@ export const CaptureBar = ({
   onCaptureSubmit,
 }: CaptureBarProps) => {
   const [sourceText, setSourceText] = useCaptureDraft();
-  const [selectedScopeKey, setSelectedScopeKey] = useState(
-    captureScopeKey(currentScope),
-  );
+  const currentScopeKey = captureScopeKey(currentScope);
+  const [selectedScopeKey, setSelectedScopeKey] = useState(currentScopeKey);
   const [preview, setPreview] = useState<CapturePreviewResultDto | null>(null);
   const [editableDraft, setEditableDraft] =
     useState<CaptureEditableDraftDto | null>(null);
@@ -66,8 +66,8 @@ export const CaptureBar = ({
     currentScope;
 
   useEffect(() => {
-    setSelectedScopeKey(captureScopeKey(currentScope));
-  }, [currentScope]);
+    setSelectedScopeKey(currentScopeKey);
+  }, [currentScopeKey]);
 
   useEffect(() => {
     dirtyFieldsRef.current = dirtyFields;
@@ -169,6 +169,19 @@ export const CaptureBar = ({
     setPreviewStatus("idle");
   };
 
+  const detailsOpen = Boolean(editableDraft || preview || previewStatus === "unavailable");
+  const kind = editableDraft?.kind ?? "thought";
+  const saveButton = (
+    <BusyButton
+      type="submit"
+      aria-label="Save capture"
+      busy={isSubmitting}
+      className="h-[var(--control-height)] min-w-[var(--control-height)] rounded-control border border-border-muted bg-surface px-xs text-text hover:bg-(--color-row-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+    >
+      Save
+    </BusyButton>
+  );
+
   const previewLabel = useMemo(
     () => previewCopy(preview, previewStatus),
     [preview, previewStatus],
@@ -179,104 +192,98 @@ export const CaptureBar = ({
       className={`relative min-w-[min(100%,46rem)] ${className}`.trim()}
       aria-label="Quick capture"
     >
-      <form
-        className="flex min-h-[calc(var(--space-xl)+var(--space-lg))] items-center gap-sm rounded-control border border-border-muted bg-surface-low px-sm py-xs focus-within:ring-2 focus-within:ring-focus-ring"
-        aria-busy={isSubmitting}
-        onSubmit={handleSubmit}
-      >
-        <span
-          aria-hidden="true"
-          className="inline-flex h-[var(--control-height)] w-[var(--control-height)] items-center justify-center rounded-control bg-surface text-text-secondary"
-        >
-          <FacetsIcon name="plus" />
-        </span>
-        <label className="sr-only" htmlFor={inputId}>
-          Capture
-        </label>
-        <input
-          id={inputId}
-          type="text"
-          className="min-w-0 flex-1 border-0 bg-transparent text-text focus:outline-none"
-          value={sourceText}
-          aria-autocomplete="list"
-          aria-controls={
-            editableDraft || preview || previewStatus === "unavailable"
-              ? previewId
-              : undefined
-          }
-          aria-describedby={hintId}
-          placeholder="Capture a task, reminder, event, or thought."
-          onChange={(event) => handleSourceChange(event.target.value)}
-        />
-        <BusyButton
-          type="submit"
-          aria-label="Save capture"
-          busy={isSubmitting}
-          className="h-[var(--control-height)] min-w-[var(--control-height)] rounded-control border border-border-muted bg-surface px-xs text-text hover:bg-(--color-row-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          Save
-        </BusyButton>
+      <form aria-busy={isSubmitting} onSubmit={handleSubmit}>
+        <div className="flex min-h-[calc(var(--space-xl)+var(--space-lg))] items-center gap-sm rounded-control border border-border-muted bg-surface-low px-sm py-xs focus-within:ring-2 focus-within:ring-focus-ring">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-[var(--control-height)] w-[var(--control-height)] items-center justify-center rounded-control bg-surface text-text-secondary"
+          >
+            <FacetsIcon name="plus" />
+          </span>
+          <label className="sr-only" htmlFor={inputId}>
+            Capture
+          </label>
+          <input
+            id={inputId}
+            data-shell-capture-input="true"
+            type="text"
+            className="min-w-0 flex-1 border-0 bg-transparent text-text focus:outline-none"
+            value={sourceText}
+            aria-autocomplete="list"
+            aria-controls={detailsOpen ? previewId : undefined}
+            aria-describedby={hintId}
+            placeholder="Capture a task, reminder, event, or thought."
+            onChange={(event) => handleSourceChange(event.target.value)}
+          />
+          {detailsOpen ? null : saveButton}
+        </div>
+        {detailsOpen ? (
+          <div
+            id={previewId}
+            className="absolute left-0 right-0 top-[calc(100%+var(--space-xs))] z-30 grid w-full max-w-[46rem] gap-sm rounded-panel border border-border-muted bg-surface p-sm shadow-soft"
+          >
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] items-end gap-sm">
+              <label className="grid gap-2xs text-label-sm text-text-secondary">
+                Type
+                <select
+                  className="h-xl rounded-control border border-border-muted bg-surface px-xs text-text"
+                  value={kind}
+                  onChange={(event) =>
+                    handleKindChange(
+                      event.target.value as CaptureEditableDraftDto["kind"],
+                    )
+                  }
+                >
+                  <option value="task">Task</option>
+                  <option value="calendar-event">Event</option>
+                  <option value="reminder">Reminder</option>
+                  <option value="thought">Thought</option>
+                </select>
+              </label>
+              {kind === "thought" ? (
+                <p className="m-0 text-label-sm text-text-secondary">Goes to your quick thoughts</p>
+              ) : scopeOptions.length > 0 ? (
+                <label className="grid gap-2xs text-label-sm text-text-secondary">
+                  Put it in
+                  <select
+                    className="h-xl min-w-0 rounded-control border border-border-muted bg-surface px-xs text-text"
+                    value={captureScopeKey(selectedScope)}
+                    onChange={(event) => setSelectedScopeKey(event.target.value)}
+                  >
+                    {scopeOptions.map((scope) => (
+                      <option key={captureScopeKey(scope)} value={captureScopeKey(scope)}>
+                        {scope.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p className="m-0 text-label-sm text-text-secondary">
+                  {currentScope.kind === "home" ? NO_SPACE_TO_ADD_TO : `You can't add to ${currentScope.label}.`}
+                </p>
+              )}
+              <p
+                className="m-0 text-label-sm text-text-secondary"
+                role="status"
+                aria-live="polite"
+              >
+                {previewLabel}
+              </p>
+            </div>
+            {editableDraft ? (
+              <DraftEditor
+                draft={editableDraft}
+                onFieldChange={handleFieldChange}
+              />
+            ) : null}
+            <div className="flex justify-end">{saveButton}</div>
+          </div>
+        ) : null}
       </form>
       <span id={hintId} className="sr-only">
         A task, reminder, event or thought. A preview opens as you type; press
-        Return to save.
+        Return in any field to save.
       </span>
-      {editableDraft || preview || previewStatus === "unavailable" ? (
-        <div
-          id={previewId}
-          className="absolute left-0 right-0 top-[calc(100%+var(--space-xs))] z-30 w-full max-w-[46rem] rounded-panel border border-border-muted bg-surface p-sm shadow-soft"
-        >
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_minmax(9rem,12rem)] items-end gap-sm">
-            <label className="grid gap-2xs text-label-sm text-text-secondary">
-              Type
-              <select
-                className="h-xl rounded-control border border-border-muted bg-surface px-xs text-text"
-                value={editableDraft?.kind ?? "thought"}
-                onChange={(event) =>
-                  handleKindChange(
-                    event.target.value as CaptureEditableDraftDto["kind"],
-                  )
-                }
-              >
-                <option value="task">Task</option>
-                <option value="calendar-event">Event</option>
-                <option value="reminder">Reminder</option>
-                <option value="thought">Thought</option>
-              </select>
-            </label>
-            <label className="grid gap-2xs text-label-sm text-text-secondary">
-              Destination
-              <select
-                className="h-xl rounded-control border border-border-muted bg-surface px-xs text-text"
-                value={selectedScopeKey}
-                onChange={(event) => setSelectedScopeKey(event.target.value)}
-              >
-                {scopeOptions.map((scope) => (
-                  <option
-                    key={captureScopeKey(scope)}
-                    value={captureScopeKey(scope)}
-                  >
-                    {captureScopeLabel(scope)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p
-              className="m-0 text-label-sm text-text-secondary"
-              role="status"
-              aria-live="polite"
-            >
-              {previewLabel}
-            </p>
-          </div>
-          {editableDraft ? (
-            <DraftEditor
-              draft={editableDraft}
-              onFieldChange={handleFieldChange}
-            />
-          ) : null}
-        </div>
-      ) : null}
       <p
         className={`mt-2xs mb-0 text-label-sm text-text-secondary ${resultLabel ? "" : "sr-only"}`}
         role="status"
@@ -328,12 +335,15 @@ const SCHEDULE_TEXT_PIN_EDITS: Partial<Record<string, (fields: DraftFields) => D
   remindAtText: () => ({ remindAt: null }),
 };
 
+const draftFieldsClassName = "mt-sm grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-sm";
+
 const DraftEditor = ({ draft, onFieldChange }: DraftEditorProps) => {
   switch (draft.kind) {
     case "task":
       return (
-        <div className="mt-sm grid grid-cols-[minmax(0,1fr)_9rem_9rem_8rem] gap-sm">
+        <div className={draftFieldsClassName}>
           <TextField
+            wide
             label="Title"
             value={draft.title}
             onChange={(value) => onFieldChange("title", value)}
@@ -367,8 +377,9 @@ const DraftEditor = ({ draft, onFieldChange }: DraftEditorProps) => {
       );
     case "calendar-event":
       return (
-        <div className="mt-sm grid grid-cols-[minmax(0,1fr)_9rem_8rem_8rem_10rem] gap-sm">
+        <div className={draftFieldsClassName}>
           <TextField
+            wide
             label="Title"
             value={draft.title}
             onChange={(value) => onFieldChange("title", value)}
@@ -397,8 +408,9 @@ const DraftEditor = ({ draft, onFieldChange }: DraftEditorProps) => {
       );
     case "reminder":
       return (
-        <div className="mt-sm grid grid-cols-[minmax(0,1fr)_12rem_10rem] gap-sm">
+        <div className={draftFieldsClassName}>
           <TextField
+            wide
             label="Title"
             value={draft.title}
             onChange={(value) => onFieldChange("title", value)}
@@ -429,13 +441,14 @@ const DraftEditor = ({ draft, onFieldChange }: DraftEditorProps) => {
 };
 
 interface TextFieldProps {
+  wide?: boolean;
   label: string;
   value: string;
   onChange: (value: string) => void;
 }
 
-const TextField = ({ label, value, onChange }: TextFieldProps) => (
-  <label className="grid gap-2xs text-label-sm text-text-secondary">
+const TextField = ({ wide, label, value, onChange }: TextFieldProps) => (
+  <label className={`grid gap-2xs text-label-sm text-text-secondary ${wide ? "col-span-full" : ""}`}>
     {label}
     <input
       className="h-xl min-w-0 rounded-control border border-border-muted bg-surface px-xs text-text"
@@ -549,7 +562,7 @@ const previewCopy = (
   return preview ? `Parsed as ${preview.kind.replace("-", " ")}` : "";
 };
 
-const captureScopeKey = (scope: CaptureSurfaceScopeDto): string => {
+export const captureScopeKey = (scope: CaptureSurfaceScopeDto): string => {
   switch (scope.kind) {
     case "home":
       return "home";
@@ -557,16 +570,5 @@ const captureScopeKey = (scope: CaptureSurfaceScopeDto): string => {
       return `space:${scope.spaceId}`;
     case "project":
       return `project:${scope.spaceId}:${scope.projectId}`;
-  }
-};
-
-const captureScopeLabel = (scope: CaptureSurfaceScopeDto): string => {
-  switch (scope.kind) {
-    case "home":
-      return scope.label;
-    case "space":
-      return `Space: ${scope.label}`;
-    case "project":
-      return `Project: ${scope.label}`;
   }
 };

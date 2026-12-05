@@ -27,7 +27,7 @@ struct SearchScreen: View {
             FacetsList {
                 switch results {
                 case nil:
-                    Text("Start typing to search across Home, Spaces, and Projects.")
+                    Text("Start typing to search across your Spaces and Projects.")
                 case let .failure(unavailable)?:
                     Text(unavailable.words)
                 case let .success(found)? where found.isEmpty:

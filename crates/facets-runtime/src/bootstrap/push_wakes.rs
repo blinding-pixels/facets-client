@@ -259,7 +259,10 @@ impl FacetsRuntime {
         apns_token: String,
         environment: ApnsEnvironment,
     ) -> bool {
-        if !matches!(self.account().account_remote_authority_linked(), Ok(true))
+        if self
+            .kept_push_registration()
+            .is_some_and(|kept| kept.owed_removal)
+            || !matches!(self.account().account_remote_authority_linked(), Ok(true))
             || self
                 .cloud_session()
                 .configured_cloud_relay_config_with_fence()

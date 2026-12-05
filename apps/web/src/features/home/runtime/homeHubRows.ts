@@ -1,6 +1,8 @@
 import type { QueryHomeReadModelResponseDto, QuerySpacesReadModelResponseDto } from "@facets/contracts";
 import type { HomeHubRow } from "../types";
 
+export const INBOX_ROW_ID = "inbox";
+
 export const buildHomeHubRows = (
   snapshot: Pick<QueryHomeReadModelResponseDto, "quickThoughts">,
   spacesSnapshot?: Pick<QuerySpacesReadModelResponseDto, "spaces"> | null
@@ -13,7 +15,7 @@ export const buildHomeHubRows = (
   }));
 
   return [
-    ...(hasInboxThoughts ? [{ id: "inbox", label: "Inbox & Unassigned", colorTone: "muted" as const }] : []),
+    ...(hasInboxThoughts ? [{ id: INBOX_ROW_ID, label: "Inbox & Unassigned", colorTone: "muted" as const }] : []),
     ...spaceRows
   ];
 };

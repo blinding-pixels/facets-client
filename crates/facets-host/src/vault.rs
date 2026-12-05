@@ -53,6 +53,17 @@ pub async fn facets_vault_set_aside(host: &impl CommandHost) -> facets_ipc::Back
         .await
 }
 
+pub async fn facets_vault_start_over(host: &impl CommandHost) -> facets_ipc::BackendCommandDto {
+    let runtime = host.runtime();
+    let report = runtime.request_start_over();
+    let requested = report.status == facets_runtime::RuntimeCommandStatus::Applied;
+    let response = facets_ipc::command_from_report("vault-start-over", runtime, report);
+    if requested {
+        host.restart();
+    }
+    response
+}
+
 pub async fn facets_vault_move_here(host: &impl CommandHost) -> facets_ipc::BackendCommandDto {
     host.unlock_orchestrator()
         .move_kept_local_vault_here(host)
@@ -73,14 +84,6 @@ pub(crate) struct UnopenableLocalVault(DeviceStoreConfig);
 impl UnopenableLocalVault {
     fn config(&self) -> facets_runtime::PersistedRuntimeBootstrapConfig {
         (self.0)()
-    }
-
-    fn kept_vaults_root(&self) -> Option<std::path::PathBuf> {
-        self.config()
-            .vault_bootstrap_store_path
-            .parent()
-            .and_then(std::path::Path::parent)
-            .map(|app_data| app_data.join("kept-vaults"))
     }
 }
 
@@ -125,6 +128,7 @@ impl crate::UnlockOrchestrator {
     ) -> facets_ipc::BackendCommandDto {
         self.change_unopenable_local_vault(host, "vault-set-aside", |local_vault| {
             let root = local_vault
+                .config()
                 .kept_vaults_root()
                 .ok_or(KeptVaultRefusal::Unavailable("local-store-path-invalid"))?;
             facets_runtime::FacetsRuntime::set_aside_kept_local_vault(local_vault.config(), &root)?;
@@ -139,6 +143,7 @@ impl crate::UnlockOrchestrator {
     ) -> facets_ipc::BackendCommandDto {
         self.change_unopenable_local_vault(host, "vault-move-here", |local_vault| {
             let root = local_vault
+                .config()
                 .kept_vaults_root()
                 .ok_or(KeptVaultRefusal::Unavailable("local-store-path-invalid"))?;
             Ok(

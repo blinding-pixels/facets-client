@@ -48,6 +48,15 @@ const hostFailure = (error: unknown): unknown => {
   }
 };
 
+const nativeHost = (): NativeMessageHandler => {
+  const host = window.webkit?.messageHandlers?.facets;
+  if (!host) throw new Error("The Facets host is unavailable.");
+  return host;
+};
+
+export const requestNativeDocument = async (): Promise<unknown> =>
+  parseReply(await nativeHost().postMessage({ command: "facets_editor_document", request: "null" }));
+
 export const createNativeIpcTransport = (): FacetsIpcTransport => {
   const handlers = new Map<string, Set<EventHandler>>();
   window.__facetsNative = {
@@ -62,8 +71,7 @@ export const createNativeIpcTransport = (): FacetsIpcTransport => {
       command: Name,
       request: FacetsIpcRequest<Name>
     ): Promise<FacetsIpcResponse<Name>> => {
-      const host = window.webkit?.messageHandlers?.facets;
-      if (!host) throw new Error("The Facets host is unavailable.");
+      const host = nativeHost();
       let reply: unknown;
       try {
         reply = await host.postMessage({ command, request: JSON.stringify(request ?? null) });

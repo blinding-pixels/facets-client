@@ -1,0 +1,111 @@
+(* Account recovery and data backup.
+   Source: origin/main 34f5d71e4 (written at backup stack tip 9a71d9f05,
+   re-audited 2026-10-07: restore hardening 985e20406 and memory-only
+   phrases f1eeaca21 leave the modelled steps unchanged). Re-cut 2026-11-05:
+   the relay is the attacker, as the threat model puts it in scope.
+
+   Keys (wrap_cipher.rs, backup_envelope.rs):
+   - localRoot: random vault root, never leaves Rust.
+   - recovery wrap RW = AEAD(localRoot) under a key derived only from the
+     24-word phrase (derive_wrap_key, wrap_local_root); stored locally and on
+     the relay.
+   - account signing key and backup key K_B are HKDF(localRoot, label)
+     (derive_vault_backup_root); K_B is deterministic, so every generation
+     uses the same root key.
+   - a backup record is AEAD under K_B, signed by the generating device, and
+     carries the device certificate signed by the account key
+     (sign_vault_backup_artifact, verify_vault_backup_artifact).
+   Clean-device recovery: the relay is attacker-controlled, so it hands RW to
+   anyone; its Clerk-verified link acknowledgement
+   (AccountRecoveryRepository::fetch_wrap_for_clerk_user) is not a boundary
+   here. The owner's device unwraps RW with the phrase (unwrap_local_root),
+   derives K_B and the account key, then restores the backup the relay
+   serves, walking generations newest first until one validates
+   (RuntimeBackup::restore_cloud_data_backup; the relay chooses what it
+   serves, so a stale restore stays reachable: finding B1, mitigated in the
+   UI by confirming the generation before restore). The reader's generation
+   floor is the artifact's own generation (open_record).
+
+   leakPhrase() is the control switch: the manifest's phrase control sets it
+   to true. preciseActions lets ProVerif reconstruct the traces for the
+   restore queries once the phrase leaks. *)
+
+set preciseActions = true.
+
+free c: channel.
+free deviceLink: channel [private].
+
+type key.
+type skey.
+type pkey.
+
+fun senc(bitstring, key): bitstring.
+reduc forall m: bitstring, k: key; sdec(senc(m, k), k) = m.
+fun kdf(bitstring, bitstring): key.
+fun phraseKey(bitstring): key.
+fun spk(skey): pkey.
+fun pk2b(pkey): bitstring [data].
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), spk(k)) = m.
+fun accountSk(bitstring): skey.
+fun deviceSk(bitstring): skey.
+
+const infoBackup: bitstring.
+const gen1: bitstring.
+const gen2: bitstring.
+
+free localRoot: bitstring [private].
+free phrase: bitstring [private].
+free deviceSeed: bitstring [private].
+free data1: bitstring [private].
+free data2: bitstring [private].
+
+letfun leakPhrase() = false.
+
+event Backed(bitstring, bitstring).
+event Restored(bitstring, bitstring).
+event RestoredStale().
+
+query attacker(localRoot).
+query attacker(data2).
+query g: bitstring, d: bitstring; event(Restored(g, d)) ==> event(Backed(g, d)).
+query event(RestoredStale()).
+query g: bitstring, d: bitstring; event(Restored(g, d)).
+
+(* One backup generation, uploaded to the relay/B2 (the attacker's channel). *)
+let Backup(g: bitstring, d: bitstring) =
+  let kb = kdf(localRoot, infoBackup) in
+  let dsk = deviceSk(deviceSeed) in
+  let cert = sign(pk2b(spk(dsk)), accountSk(localRoot)) in
+  let ct = senc((g, d), kb) in
+  event Backed(g, d);
+  out(c, (g, ct, sign((g, ct), dsk), spk(dsk), cert)).
+
+(* The relay holds RW and, attacker-controlled, serves it to anyone; the
+   owner's device fetches it in phase 1. *)
+let RecoveryWrapRelay =
+  let rw = senc(localRoot, phraseKey(phrase)) in
+  out(c, rw) | (phase 1; out(deviceLink, rw)).
+
+(* Clean device held by the real owner (knows the phrase). *)
+let CleanDeviceRestore =
+  phase 1;
+  in(deviceLink, rw: bitstring);
+  let lr = sdec(rw, phraseKey(phrase)) in
+  let kb = kdf(lr, infoBackup) in
+  let accountPk = spk(accountSk(lr)) in
+  in(c, (g: bitstring, ct: bitstring, sig: bitstring, dpk: pkey, cert: bitstring));
+  if checksign(cert, accountPk) = pk2b(dpk) then
+  if checksign(sig, dpk) = (g, ct) then
+  let (g2: bitstring, d: bitstring) = sdec(ct, kb) in
+  if g2 = g then (
+    event Restored(g, d);
+    if d = data1 then event RestoredStale()
+  ).
+
+let Leaks =
+  if leakPhrase() then out(c, phrase).
+
+process
+  Backup(gen1, data1) | (phase 1; Backup(gen2, data2)) |
+  RecoveryWrapRelay | CleanDeviceRestore | Leaks

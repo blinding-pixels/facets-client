@@ -13,6 +13,7 @@ struct SettingsView: View {
         (.timesOfDay, "Times of day", "What these words mean when you capture something like “tomorrow evening”."),
         (.mealTimes, "Meal times", "Used when you capture something like “lunch with Sam on Friday”."),
         (.holidays, "Holidays", "Used when you capture something like “the next working day”."),
+        (.sounds, "Sounds", "Facets’ own quiet sounds when it unlocks, locks, saves a capture or can’t do what you asked, and for its notifications. Off uses the system sound for notifications."),
         (.account, "Account", "Your Facets account and the backups kept with it."),
     ]
 
@@ -124,6 +125,8 @@ struct SettingRow: View {
             }
         case let .holidays(holidays):
             HolidayPicker(label: label, holidays: holidays, snapshot: snapshot, save: { save(.holidays($0)) })
+        case let .onOff(on):
+            Toggle(label, isOn: Binding(get: { on }, set: { save(.onOff($0)) }))
         case let .accountDeletion(state):
             AccountDeletionSection(session: session, state: state)
         }
@@ -205,6 +208,7 @@ enum SettingWords {
         case .dinner: "Dinner"
         case .drinks: "Drinks"
         case .holidays: "Holiday calendar"
+        case .sounds: "Sounds"
         case .deleteAccount: "Delete account"
         }
     }
@@ -219,7 +223,7 @@ enum SettingWords {
         case .defaultNotificationTime: "When you are reminded about something that has a date but no time."
         case .defaultEventLength: "How long an event lasts when you do not give an end."
         case .holidays: "Holidays from this calendar count as days off."
-        case .deleteAccount: "Deletes your Facets account and backups, and signs out all your devices. What’s on this iPhone stays readable here."
+        case .deleteAccount: "Deletes your Facets account and backups, and signs out all your devices. What’s on this iPhone stays readable here until you start over."
         default: nil
         }
     }

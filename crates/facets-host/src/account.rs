@@ -112,6 +112,13 @@ pub fn facets_account_query_devices(
     facets_ipc::ipc_query_account_devices(host.runtime(), request)
 }
 
+pub fn facets_account_query_storage(
+    host: &impl CommandHost,
+    request: facets_ipc::QueryAccountStorageRequestDto,
+) -> facets_ipc::AccountStorageDto {
+    facets_ipc::ipc_query_account_storage(host.runtime(), request)
+}
+
 pub async fn facets_account_remove_device(
     host: &impl CommandHost,
     request: facets_ipc::RemoveAccountDeviceRequestDto,
@@ -128,6 +135,18 @@ pub fn facets_account_update_profile_name(
     request: facets_ipc::UpdateProfileNameRequestDto,
 ) -> facets_ipc::BackendCommandDto {
     let response = facets_ipc::update_profile_name(host.runtime(), request);
+    present_and_sync(host, ALL_RUNTIME_SURFACES);
+    response
+}
+
+pub fn facets_account_finish_first_run_step(
+    host: &impl CommandHost,
+    request: facets_ipc::FinishFirstRunStepRequestDto,
+) -> facets_ipc::BackendCommandDto {
+    if request.step == facets_ipc::FirstRunStepDto::Notifications {
+        host.ask_notification_permission();
+    }
+    let response = facets_ipc::finish_first_run_step(host.runtime(), request);
     present_and_sync(host, ALL_RUNTIME_SURFACES);
     response
 }

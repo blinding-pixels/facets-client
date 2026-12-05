@@ -8,7 +8,7 @@ pub(crate) fn save_recovery_phrase_public_key_in_connection(
     public_key: &[u8],
 ) -> Result<(), StoreError> {
     crate::validation::validate_text(crate::StoreValidationField::AccountSubject, account_subject)?;
-    if public_key.len() != 32 {
+    if public_key.len() != facets_crypto::RECOVERY_PHRASE_PUBLIC_KEY_BYTES {
         return Err(StoreError::InvalidLocalAccountState);
     }
     connection.execute(

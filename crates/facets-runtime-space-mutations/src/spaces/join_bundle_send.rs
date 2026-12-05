@@ -18,7 +18,7 @@ use crate::RuntimeStoreAccessError;
 use facets_runtime_foundation::cloud_session::types::RuntimeCloudRelayConfig;
 use facets_runtime_foundation::membership_policy::MembershipLifecycle;
 
-pub(crate) const JOIN_BUNDLE_SEND_WORKERS: usize = 4;
+pub const JOIN_BUNDLE_SEND_WORKERS: usize = 4;
 
 pub(crate) const EPOCH_PUBLICATION_TAKEOVER_SPACING_MS: u64 =
     facets_store::JOIN_BUNDLE_SEND_REVERIFY_SPACING_MS;
@@ -80,8 +80,8 @@ enum ListedJoinBundlePublication {
     },
 }
 
-enum JoinBundleDocumentSend {
-    Delivered,
+enum JoinBundleGroupSend {
+    Delivered(u64),
     Ended(JoinBundleSendEnd),
 }
 
@@ -856,16 +856,28 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
         let total = u64::try_from(context.entries.len()).map_err(|std::num::TryFromIntError { .. }| StoreError::NumericRange { field: facets_store::StoreNumericField::SpacesJoinBundleSendSendJoinBundlesCheckContextEntriesLen, prior_cause: None })?;
         sends.record_progress(&work.key, 0, total);
         let uploaded = JoinBundleUploadedParts::default();
-        let mut first_parallel_entry = 0;
-        if let Some(structure @ JoinBundleEntrySource::Structure) = context.entries.first() {
-            match self.send_one_join_bundle(&work.key, &context, structure, uploader, &uploaded)? {
-                JoinBundleDocumentSend::Delivered => sends.record_progress(&work.key, 1, total),
-                JoinBundleDocumentSend::Ended(end) => return Ok(end),
+        let next_index = AtomicUsize::new(0);
+        let next_entry = || {
+            context
+                .entries
+                .get(next_index.fetch_add(1, Ordering::AcqRel))
+        };
+        let sent_entries = AtomicU64::new(0);
+        if let Some(JoinBundleEntrySource::Structure) = context.entries.first() {
+            match self.send_join_bundle_group(
+                &work.key,
+                &context,
+                &next_entry,
+                uploader,
+                &uploaded,
+            )? {
+                JoinBundleGroupSend::Delivered(sent) => {
+                    sent_entries.store(sent, Ordering::Release);
+                    sends.record_progress(&work.key, sent, total);
+                }
+                JoinBundleGroupSend::Ended(end) => return Ok(end),
             }
-            first_parallel_entry = 1;
         }
-        let next_entry = AtomicUsize::new(first_parallel_entry);
-        let sent_entries = AtomicU64::new(first_parallel_entry as u64);
         let abort = AtomicBool::new(false);
         let ended = Mutex::new(None::<JoinBundleSendEnd>);
         let failure = Mutex::new(None::<JoinBundleSendFailure>);
@@ -883,19 +895,19 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                             .get_or_insert(JoinBundleSendFailure::SpaceSyncHalted);
                         return;
                     }
-                    let Some(entry) = context
-                        .entries
-                        .get(next_entry.fetch_add(1, Ordering::AcqRel))
-                    else {
-                        return;
-                    };
-                    match self.send_one_join_bundle(&work.key, &context, entry, uploader, &uploaded)
-                    {
-                        Ok(JoinBundleDocumentSend::Delivered) => {
-                            let sent = sent_entries.fetch_add(1, Ordering::AcqRel) + 1;
+                    match self.send_join_bundle_group(
+                        &work.key,
+                        &context,
+                        &next_entry,
+                        uploader,
+                        &uploaded,
+                    ) {
+                        Ok(JoinBundleGroupSend::Delivered(0)) => return,
+                        Ok(JoinBundleGroupSend::Delivered(count)) => {
+                            let sent = sent_entries.fetch_add(count, Ordering::AcqRel) + count;
                             sends.record_progress(&work.key, sent, total);
                         }
-                        Ok(JoinBundleDocumentSend::Ended(end)) => {
+                        Ok(JoinBundleGroupSend::Ended(end)) => {
                             ended
                                 .lock()
                                 .unwrap_or_else(PoisonError::into_inner)
@@ -1304,58 +1316,67 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
         Ok(sealer)
     }
 
-    fn send_one_join_bundle(
+    fn send_join_bundle_group<'c>(
         &self,
         key: &JoinBundleSendKey,
-        context: &JoinBundleSendContext,
-        entry: &JoinBundleEntrySource,
+        context: &'c JoinBundleSendContext,
+        next_entry: &impl Fn() -> Option<&'c JoinBundleEntrySource>,
         uploader: &impl JoinBundlePartUpload,
         uploaded: &JoinBundleUploadedParts,
-    ) -> Result<JoinBundleDocumentSend, JoinBundleSendFailure> {
-        let stream_id = entry.entry_stream_id(&key.space_id);
+    ) -> Result<JoinBundleGroupSend, JoinBundleSendFailure> {
+        const PARTS_PER_REQUEST: usize =
+            facets_sync::RELAY_MAX_ADMISSION_DOCUMENT_PARTS_PER_REQUEST;
+        let mut group = Vec::new();
         'seal: loop {
             let seal_epoch = match self.join_bundle_seal_epoch(context)? {
                 JoinBundleSealing::At(seal_epoch) => seal_epoch,
-                JoinBundleSealing::Ended(end) => return Ok(JoinBundleDocumentSend::Ended(end)),
+                JoinBundleSealing::Ended(end) => return Ok(JoinBundleGroupSend::Ended(end)),
             };
-            let mut entry_parts = Vec::new();
             let sealer = self.join_bundle_sealer_at(key, context, seal_epoch)?;
-            let full_state = self.join_bundle_entry_state(key, context, entry, seal_epoch)?;
-            let mut encoded = sealer
-                .seal_encoded_parts(&stream_id, full_state)
-                .inspect_err(|error| {
-                    self.diagnostics.record_store_error_causes(
-                        facets_runtime_foundation::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
-                        error,
-                    );
-                })?
-                .into_iter()
-                .map(|sealed_part| SpaceAdmissionDocumentPart { sealed_part });
-            loop {
-                let batch = encoded
-                    .by_ref()
-                    .take(facets_sync::RELAY_MAX_ADMISSION_DOCUMENT_PARTS_PER_REQUEST)
-                    .collect::<Vec<_>>();
-                if batch.is_empty() {
-                    uploaded.record_uploaded_batch(&entry_parts);
-                    return Ok(JoinBundleDocumentSend::Delivered);
-                }
+            let seal = |entry: &JoinBundleEntrySource| {
+                let full_state = self.join_bundle_entry_state(key, context, entry, seal_epoch)?;
+                Ok::<_, JoinBundleSendFailure>(
+                    sealer
+                        .seal_encoded_parts(&entry.entry_stream_id(&key.space_id), full_state)
+                        .inspect_err(|error| {
+                            self.diagnostics.record_store_error_causes(
+                                facets_runtime_foundation::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                                error,
+                            );
+                        })?
+                        .into_iter()
+                        .map(|sealed_part| SpaceAdmissionDocumentPart { sealed_part }),
+                )
+            };
+            let mut parts = Vec::new();
+            for &entry in &group {
+                parts.extend(seal(entry)?);
+            }
+            while parts.len() < PARTS_PER_REQUEST {
+                let Some(entry) = next_entry() else { break };
+                parts.extend(seal(entry)?);
+                group.push(entry);
+            }
+            for batch in parts.chunks(PARTS_PER_REQUEST) {
                 if !matches!(
                     self.join_bundle_seal_epoch(context)?,
                     JoinBundleSealing::At(current) if current == seal_epoch
                 ) {
                     continue 'seal;
                 }
-                let request = SpaceAdmissionDocumentPartsUploadRequest {
-                    target_epoch: key.target_epoch,
-                    parts: batch,
-                    completes_publication: None,
-                };
                 uploader
-                    .upload_parts(&key.space_id, &request)
+                    .upload_parts(
+                        &key.space_id,
+                        &SpaceAdmissionDocumentPartsUploadRequest {
+                            target_epoch: key.target_epoch,
+                            parts: batch.to_vec(),
+                            completes_publication: None,
+                        },
+                    )
                     .map_err(JoinBundleSendFailure::Relay)?;
-                entry_parts.extend(request.parts);
             }
+            uploaded.record_uploaded_batch(&parts);
+            return Ok(JoinBundleGroupSend::Delivered(group.len() as u64));
         }
     }
 }

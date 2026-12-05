@@ -11,6 +11,8 @@ import {
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePlatform } from "../../platform/context";
+import { facetsSounds } from "../../ui/sounds/facetsSounds";
+import { blossomCornersMs } from "../shell/blossom/blossomFrame";
 import {
   mapBackendStatusDto,
   LocalReminderStatesContext,
@@ -55,6 +57,7 @@ interface RuntimeStatusContextValue {
   requestBootstrapRecovery: () => Promise<BackendCommandDto>;
   requestLinkThisDevice?: () => Promise<AccountDeviceMutationResultDto | undefined>;
   requestSetAside: () => Promise<BackendCommandDto>;
+  requestStartOver: () => Promise<BackendCommandDto>;
   requestMoveHere: () => Promise<BackendCommandDto>;
   relayStatus: RelayReadinessDto | null;
   runtimeStatus: RuntimeStatus | null;
@@ -141,6 +144,15 @@ export const RuntimeStatusProvider = ({ children, waitForEverySave = false }: { 
       applyAuthorityBoundary(backendQuery.data);
     }
   }, [applyAuthorityBoundary, backendQuery.data]);
+
+  const locked = backendQuery.data?.locked;
+  const wasLocked = useRef(locked);
+  useEffect(() => facetsSounds.prepare(blossomCornersMs), []);
+  useEffect(() => {
+    if (locked === undefined) return;
+    if (wasLocked.current !== undefined && wasLocked.current !== locked) facetsSounds.play(locked ? "lock" : "unlock");
+    wasLocked.current = locked;
+  }, [locked]);
 
   const refreshStatus = useCallback(async () => {
     await Promise.allSettled([
@@ -281,6 +293,9 @@ export const RuntimeStatusProvider = ({ children, waitForEverySave = false }: { 
   const setAsideMutation = useMutation({
     mutationFn: () => runtimeAdapter.setAside(),
   });
+  const startOverMutation = useMutation({
+    mutationFn: () => runtimeAdapter.startOver(),
+  });
   const moveHereMutation = useMutation({
     mutationFn: () => runtimeAdapter.moveHere(),
   });
@@ -337,6 +352,7 @@ export const RuntimeStatusProvider = ({ children, waitForEverySave = false }: { 
       requestBootstrapRecovery: () => recoveryMutation.mutateAsync(),
       requestLinkThisDevice: () => linkThisDeviceMutation.mutateAsync(),
       requestSetAside: () => setAsideMutation.mutateAsync(),
+      requestStartOver: () => startOverMutation.mutateAsync(),
       requestMoveHere: () => moveHereMutation.mutateAsync(),
       relayStatus,
       runtimeStatus,
@@ -355,6 +371,7 @@ export const RuntimeStatusProvider = ({ children, waitForEverySave = false }: { 
       recoveryMutation,
       refreshStatus,
       setAsideMutation,
+      startOverMutation,
       moveHereMutation,
       relayStatus,
       runtimeStatus,

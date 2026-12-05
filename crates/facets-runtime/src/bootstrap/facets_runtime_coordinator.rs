@@ -50,6 +50,7 @@ pub struct FacetsRuntime {
     pub(crate) account_provider: AccountProviderHandle,
     pub(crate) platform_unlock_staging: crate::RuntimePlatformUnlockStaging,
     pub(crate) device_secret_port: Option<Arc<dyn crate::RuntimeBootstrapSecretPort + Send + Sync>>,
+    pub(crate) local_vault: Option<crate::bootstrap::vault_bootstrap_secret::LocalVault>,
     pub(crate) identity_assertion_source: IdentityAssertionSourceHandle,
     pub(crate) unix_clock:
         facets_runtime_foundation::runtime_foundation::runtime_unix_clock::RuntimeUnixClockHandle,

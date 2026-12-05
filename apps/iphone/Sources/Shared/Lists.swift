@@ -24,11 +24,11 @@ struct RowStack<Content: View>: View {
 }
 
 extension View {
-    func facetsGround() -> some View {
+    func facetsGround(_ ground: AnyShapeStyle = AnyShapeStyle(Tokens.Tint.ground)) -> some View {
         listStyle(.grouped)
             .contentMargins(.horizontal, Tokens.Spacing.regular, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(Tokens.Tint.ground, ignoresSafeAreaEdges: .all)
+            .background(ground, ignoresSafeAreaEdges: .all)
     }
 
     func inlineTitle(_ title: String) -> some View {

@@ -37,6 +37,7 @@ export const createFacetsRuntimeAdapter = (ipc: FacetsIpcTransport): FacetsRunti
   recoverBootstrap: () => invokeCommand(ipc, FACETS_RUNTIME_COMMANDS.vaultRecoverBootstrap),
   linkThisDevice: () => ipc.send(FACETS_RUNTIME_COMMANDS.vaultLinkThisDevice, undefined),
   setAside: () => invokeCommand(ipc, FACETS_RUNTIME_COMMANDS.vaultSetAside),
+  startOver: () => invokeCommand(ipc, FACETS_RUNTIME_COMMANDS.vaultStartOver),
   moveHere: () => invokeCommand(ipc, FACETS_RUNTIME_COMMANDS.vaultMoveHere),
   lock: () => invokeCommand(ipc, FACETS_RUNTIME_COMMANDS.vaultLock)
 });
@@ -47,6 +48,7 @@ const invokeCommand = (
     | typeof FACETS_RUNTIME_COMMANDS.vaultUnlock
     | typeof FACETS_RUNTIME_COMMANDS.vaultRecoverBootstrap
     | typeof FACETS_RUNTIME_COMMANDS.vaultSetAside
+    | typeof FACETS_RUNTIME_COMMANDS.vaultStartOver
     | typeof FACETS_RUNTIME_COMMANDS.vaultMoveHere
     | typeof FACETS_RUNTIME_COMMANDS.vaultLock
 ): Promise<BackendCommandDto> => ipc.send(command, undefined);

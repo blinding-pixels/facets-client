@@ -164,7 +164,7 @@ pub use invites::invite_envelope_owner::{
 pub use invites::invite_inbox::{
     invite_inbox_public_key_bytes, open_invite_capsule, seal_invite_capsule, InviteCapsuleRouting,
     InviteInboxCryptoError, OpenInviteCapsuleRequest, SealInviteCapsuleRequest,
-    FACETS_INVITE_INBOX_KEY_SUITE, FACETS_SEALED_INVITE_CAPSULE_SCHEMA_VERSION,
+    FACETS_SEALED_INVITE_CAPSULE_SCHEMA_VERSION,
 };
 pub use invites::signed_invite_envelope::{
     claim_secret_commitment_sha256, generate_invite_claim_secret_preimage,
@@ -325,13 +325,14 @@ pub use vault::backup_envelope::{
 pub use vault::device_link::{
     DeviceLinkAccount, DeviceLinkClerkKey, DeviceLinkCode, DeviceLinkError, DeviceLinkKeys,
     DeviceLinkPayload, DeviceLinkRecoveryWrap, DeviceLinkVaultProvider, DEVICE_LINK_CLERK_KEYS_MAX,
-    DEVICE_LINK_PHRASE_PUBLIC_KEY_BYTES,
 };
 pub use vault::push_wake::{
     base64url_digest_is_valid, push_wake_address_is_valid, PushWakeSecret, PUSH_WAKE_SECRET_BYTES,
 };
-pub use vault::recovery::recovery_phrase_public_key;
-pub use vault::recovery_phrase::{generate_recovery_phrase, RecoveryPhraseWords};
+pub use vault::recovery::{recovery_phrase_public_key, RECOVERY_PHRASE_PUBLIC_KEY_BYTES};
+pub use vault::recovery_phrase::{
+    generate_recovery_phrase, RecoveryPhraseWords, RECOVERY_PHRASE_WORD_COUNT,
+};
 #[cfg(feature = "test-support")]
 pub use vault::TestVaultProvider;
 pub use vault::{

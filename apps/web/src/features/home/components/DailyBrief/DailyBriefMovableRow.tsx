@@ -25,3 +25,10 @@ export const DailyBriefMovableRow = ({ item, label, className, drag, onPickUp, c
     {children}
   </button>
 );
+
+export const DailyBriefItemTitle = ({ title, spaceName }: { title: string; spaceName?: string | null }) => (
+  <span className="grid min-w-0">
+    <span className="truncate font-bold">{title}</span>
+    {spaceName ? <span className="truncate text-label-sm text-text-secondary">{spaceName}</span> : null}
+  </span>
+);

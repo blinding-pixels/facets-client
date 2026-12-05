@@ -1,0 +1,102 @@
+(* RM-HONEST: "a removed member loses access the moment the removal is recorded" (threat-model.md)
+   with an HONEST relay. Attacker = removed member Mallory + network. HTTPS is the real secret channel
+   between honest devices and the relay (tls_alice, tls_carol); Mallory talks to the relay on c.
+   Phase 0: before the removal is recorded at the relay. Phase 1: after the removal reconcile committed
+   (roster Mallory revoked_at e2, accepted_epoch e2, frozen head recorded; membership.rs).
+   Relay processes implement, in code order:
+     Space request auth: roster row by member_key_id, Ed25519 over (space,label,method,path,sha256(body))
+       (control_plane/authorization/space_member.rs)
+     durable device check: label active+owned, roster state active (or expired frozen), role<>viewer
+       (control_plane/repository/membership/authorization.rs)
+     write guard: epoch > accepted -> FutureEpoch (envelopes.rs); epoch < accepted -> StaleEpoch
+       (envelopes/write_guards.rs)
+     removed read window: revoked member replays only [granted_at_epoch, revoked_at_epoch)
+       (removed_device_read_window.rs; sync_envelopes.rs; envelopes.rs)
+   Receiver (Carol, at e2 in phase 1) checks as in rm_epoch_keys_collude plus the removed-device row
+   line against the frozen head (removed_device_row_line.rs). *)
+free sc, lane, e1, e2, alice_p, alice_dev, carol_p, mal_p, mal_dev, frontier1, frontier2, doc1, upd,
+     profile_doc, sigdom, bodydom, aaddom, noncedom, v4, exp_label, aead_salt, nonce_salt, method_post,
+     path_publish, path_replay, nobody, st_active, st_revoked, pos_pre, pos_post, alice_label, mal_label: bitstring.
+free es1, es2, alice_leaf, mal_leaf, alice_mkey, mal_mkey: bitstring [private].
+free m_after: bitstring [private].
+free tls_alice, tls_carol: channel [private].
+table authority(bitstring, bitstring, bitstring, bitstring).
+table stored(bitstring, bitstring).                         (* relay facets_sync_envelopes: (envelope, epoch) *)
+event Applied(bitstring, bitstring, bitstring, bitstring).
+event Served(bitstring, bitstring).
+
+letfun exporter(es: bitstring) = hkdf(es, (exp_label, sc)).
+letfun dockey(es: bitstring, e: bitstring) = hkdf((aead_salt, exporter(es)), (sc, e)).
+letfun noncekey(es: bitstring, e: bitstring) = hkdf((nonce_salt, exporter(es)), (sc, e)).
+letfun coords(e: bitstring, p: bitstring, d: bitstring, fr: bitstring, seq: bitstring) = (sc, lane, e, p, d, fr, e, seq).
+letfun sigmsg(e: bitstring, seq: bitstring, p: bitstring, d: bitstring, fr: bitstring, bdy: bitstring) =
+  (sigdom, sc, lane, e, seq, profile_doc, upd, p, d, fr, e, hash(bdy)).
+letfun docenv(es: bitstring, e: bitstring, fr: bitstring, seq: bitstring, m: bitstring, p: bitstring, d: bitstring, leaf: bitstring) =
+  let unsigned = (bodydom, v4, upd, doc1, m) in
+  let bdy = (unsigned, sign(sigmsg(e, seq, p, d, fr, unsigned), leaf)) in
+  let co = coords(e, p, d, fr, seq) in
+  let n = hmac(noncekey(es, e), (noncedom, co, hash(bdy))) in
+  (sc, lane, e, seq, profile_doc, upd, n, aead(dockey(es, e), n, (aaddom, co), bdy), (p, d, e, seq, profile_doc, fr, e)).
+
+(* ---- relay publish handler; acc = accepted epoch; revoked_key = roster key whose row is revoked ---- *)
+let RelayPublish(ch: channel, acc: bitstring, revoked_key: bitstring, pos: bitstring) =
+  in(ch, (mk: bitstring, label: bitstring, sg: bitstring, env: bitstring));
+  if mk = pk(alice_mkey) || mk = pk(mal_mkey) then                          (* roster row by key id *)
+  if verify(sg, mk) = (sc, label, method_post, path_publish, hash(env)) then  (* Space request signature *)
+  if (mk = pk(alice_mkey) && label = alice_label) || (mk = pk(mal_mkey) && label = mal_label) then  (* label owned *)
+  if mk <> revoked_key then                                                  (*@roster_active*)
+  let (=sc, =lane, e: bitstring, seq: bitstring, =profile_doc, =upd, n: bitstring, ct: bitstring, hdr: bitstring) = env in
+  if e = acc then                                                            (*@write_guard*)
+  insert stored(env, e);
+  out(tls_carol, (env, pos)).
+
+(* ---- relay replay for a REVOKED member (active authorization fails -> read window) ---- *)
+let RelayReplayRevoked(win_lo: bitstring, win_hi_excl: bitstring) =
+  in(c, (mk: bitstring, label: bitstring, sg: bitstring, req: bitstring));
+  if mk = pk(mal_mkey) then
+  if verify(sg, mk) = (sc, label, method_post, path_replay, hash(req)) then
+  get stored(env, e) in
+  if e = win_lo then                                                        (*@read_window*)
+  event Served(mk, e);
+  out(c, env).
+
+(* ---- Carol's receive (accepted epoch acc, retained frontiers) ---- *)
+let CarolRecv(acc: bitstring) =
+  in(tls_carol, (env: bitstring, pos: bitstring));
+  let (=sc, =lane, e: bitstring, seq: bitstring, =profile_doc, =upd, n: bitstring, ct: bitstring,
+       (p: bitstring, d: bitstring, se: bitstring, hseq: bitstring, hprof: bitstring, fr: bitstring, fe: bitstring)) = env in
+  if se = e && hseq = seq && hprof = profile_doc && fe = e then
+  if (e = e2 && acc = e2 && fr = frontier2) || (e = e1 && fr = frontier1) then
+  let es = if e = e2 then es2 else es1 in
+  let co = coords(e, p, d, fr, seq) in
+  let bdy = aead_open(dockey(es, e), n, (aaddom, co), ct) in
+  if n = hmac(noncekey(es, e), (noncedom, co, hash(bdy))) then
+  let ((=bodydom, =v4, =upd, =doc1, m: bitstring), sgn: bitstring) = bdy in
+  get authority(=p, =d, dk, =e) in
+  if verify(sgn, dk) = sigmsg(e, seq, p, d, fr, (bodydom, v4, upd, doc1, m)) then
+  if acc = e2 && p = mal_p && e = e1 && pos <> pos_pre then 0 else          (*@cutoff*)
+  event Applied(p, e, m, pos).
+
+query m: bitstring; event(Applied(mal_p, e1, m, pos_post)).      (* removed member's write after removal recorded *)
+query event(Served(pk(mal_mkey), e2)).                            (* removed member served a post-removal row *)
+(* m_after secrecy is not queried here: with an honest relay it rests only on MLS key secrecy, which
+   rm_epoch_keys_collude checks against the stronger colluding attacker (with negative controls). *)
+(* sanity *)
+query event(Applied(alice_p, e2, m_after, pos_post)).
+query m: bitstring; event(Applied(mal_p, e1, m, pos_pre)).
+query event(Served(pk(mal_mkey), e1)).
+
+process
+  out(c, (es1, mal_leaf, mal_mkey, pk(alice_leaf), pk(alice_mkey)));
+  insert authority(alice_p, alice_dev, pk(alice_leaf), e1);
+  insert authority(alice_p, alice_dev, pk(alice_leaf), e2);
+  insert authority(mal_p, mal_dev, pk(mal_leaf), e1);
+  (  (!RelayPublish(c, e1, nobody (* no roster row is revoked before the removal *), pos_pre))
+   | CarolRecv(e1) | CarolRecv(e1)
+   | phase 1;
+     ( (!RelayPublish(c, e2, pk(mal_mkey), pos_post))
+     | RelayPublish(tls_alice, e2, pk(mal_mkey), pos_post)
+     | (let env = docenv(es2, e2, frontier2, frontier2, m_after, alice_p, alice_dev, alice_leaf) in
+        out(tls_alice, (pk(alice_mkey), alice_label, sign((sc, alice_label, method_post, path_publish, hash(env)), alice_mkey), env)))
+     | (!RelayReplayRevoked(e1, e2))
+     | CarolRecv(e2) | CarolRecv(e2) | CarolRecv(e2) ) )

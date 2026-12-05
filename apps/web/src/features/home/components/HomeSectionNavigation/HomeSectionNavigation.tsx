@@ -17,7 +17,7 @@ const sectionIconNames: Record<ShellSectionId, FacetsIconName> = {
   calendar: "calendar",
   hub: "home-line",
   reminders: "alarm",
-  stream: "activity",
+  timeline: "activity",
   tasks: "tasks",
 };
 

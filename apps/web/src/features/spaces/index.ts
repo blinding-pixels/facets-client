@@ -23,12 +23,14 @@ export * from "./runtime/spaceProjectsRuntime";
 export * from "./runtime/spaceOverviewRuntime";
 export * from "./runtime/spacesRouteRuntime";
 export * from "./runtime/useDeleteSpaceDialog";
+export * from "./components/DestinationPickerDialog";
 export { spacesQueryKeys } from "./runtime/queryKeys";
 export type {
   ProjectRouteRuntimeInput,
   ProjectRouteSectionTargetId,
   ProjectSectionId,
   ProjectRuntimeState,
+  ProjectTimelineSources,
   SharedSurfaceState,
   SpaceProjectsRuntimeState,
   SpaceOverviewRuntimeState,

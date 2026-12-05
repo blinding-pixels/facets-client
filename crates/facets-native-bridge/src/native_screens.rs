@@ -160,7 +160,7 @@ impl ForeignRecoveryPhraseScreen {
             Class::NATIVE_RECOVERY_REVEAL_REQUEST_SERIALIZATION,
             &EnterRequest {
                 purpose,
-                word_count: 12,
+                word_count: facets_runtime::RECOVERY_PHRASE_WORD_COUNT,
             },
         )?;
         self.answer(self.screen.enter(request), "entered")

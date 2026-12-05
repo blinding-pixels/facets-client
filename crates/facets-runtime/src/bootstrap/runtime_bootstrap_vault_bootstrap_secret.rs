@@ -257,15 +257,6 @@ impl crate::FacetsRuntime {
         kept_vaults_root: &Path,
     ) -> Result<std::path::PathBuf, PersistedRuntimeBootstrapError> {
         let port = config.bootstrap_secret_port.as_ref();
-        let vault_dir = config
-            .vault_bootstrap_store_path
-            .parent()
-            .filter(|vault_dir| config.store_path.parent() == Some(*vault_dir))
-            .ok_or(facets_store::StoreError::StoreUnavailable {
-                cause: facets_store::StoreUnavailableCause::Direct,
-                prior_cause: None,
-            })?
-            .to_path_buf();
         let lease = facets_store::LocalVaultExclusiveLease::acquire(
             &config.store_path,
             &config.vault_bootstrap_store_path,
@@ -280,42 +271,36 @@ impl crate::FacetsRuntime {
             return Err(refusal);
         }
         port.delete(RuntimeBootstrapSecretSlot::BackgroundOpenKey)?;
-        let destination = kept_vault_destination(&config, kept_vaults_root)?;
-        std::fs::create_dir_all(&destination).map_err(|error| {
-            crate::PersistedRuntimeBootstrapError::store_open_failed_with_diagnostic(
-                facets_store::StoreError::StoreUnavailable {
-                    cause: facets_store::StoreUnavailableCause::Direct,
-                    prior_cause: None,
-                },
-                crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_SET_ASIDE_DIRECTORY_CREATE,
-                crate::IoFailureSite::SecurityVaultRecoveryIo.class(error.kind()),
-            )
-        })?;
-        let kept_files = destination.join("files");
-        if config.files_root.exists() && !kept_files.exists() {
-            std::fs::rename(&config.files_root, &kept_files).map_err(|error| {
-                crate::PersistedRuntimeBootstrapError::store_open_failed_with_diagnostic(
-                    facets_store::StoreError::StoreUnavailable {
-                        cause: facets_store::StoreUnavailableCause::Direct,
-                        prior_cause: None,
-                    },
-                    crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_SET_ASIDE_FILES_MOVE,
-                    crate::IoFailureSite::SecurityVaultRecoveryIo.class(error.kind()),
-                )
-            })?;
-        }
-        std::fs::rename(&vault_dir, destination.join("vault")).map_err(|error| {
-            crate::PersistedRuntimeBootstrapError::store_open_failed_with_diagnostic(
-                facets_store::StoreError::StoreUnavailable {
-                    cause: facets_store::StoreUnavailableCause::Direct,
-                    prior_cause: None,
-                },
-                crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_SET_ASIDE_VAULT_MOVE,
-                crate::IoFailureSite::SecurityVaultRecoveryIo.class(error.kind()),
-            )
-        })?;
+        let destination = move_local_vault_aside(&config, kept_vaults_root)?;
         drop(lease);
         Ok(destination)
+    }
+
+    pub fn request_start_over(&self) -> crate::RuntimeCommandReport {
+        let state = self.authority().state();
+        let unavailable = |reason| crate::RuntimeCommandReport::unavailable(state, reason);
+        match self.account().query_device_retirement() {
+            Ok(Some(_)) => {}
+            Ok(None) if state == crate::LocalRuntimeState::Locked => {
+                return unavailable(crate::RuntimeDiagnosticErrorClass::LOCAL_STORE_LOCKED)
+            }
+            Ok(None) => {
+                return unavailable(
+                    crate::RuntimeDiagnosticErrorClass::START_OVER_DEVICE_NOT_RETIRED,
+                )
+            }
+            Err(report) => return report,
+        }
+        let Some(vault) = &self.local_vault else {
+            return unavailable(crate::RuntimeDiagnosticErrorClass::STORE_UNAVAILABLE);
+        };
+        match vault.request_start_over() {
+            Ok(()) => crate::RuntimeCommandReport::applied(state),
+            Err(error) => {
+                error.record_local_cause(&self.runtime_diagnostics_recorder());
+                unavailable(error.diagnostic_class())
+            }
+        }
     }
 
     pub fn begin_kept_local_vault_transfer(
@@ -348,7 +333,8 @@ impl crate::FacetsRuntime {
         if !config.store_path.exists() {
             return Err(PersistedRuntimeBootstrapError::StorePairInconsistent);
         }
-        let kept_bootstrap = kept_vault_destination(&config, kept_vaults_root)?.join("vault");
+        let kept_bootstrap =
+            kept_vault_destination(&config.local_vault(), kept_vaults_root)?.join("vault");
         std::fs::create_dir_all(&kept_bootstrap).map_err(|error| {
             crate::PersistedRuntimeBootstrapError::store_open_failed_with_diagnostic(
                 facets_store::StoreError::StoreUnavailable {
@@ -417,43 +403,172 @@ impl crate::FacetsRuntime {
     }
 }
 
-fn kept_vault_destination(
-    config: &PersistedRuntimeBootstrapConfig,
-    kept_vaults_root: &Path,
-) -> Result<std::path::PathBuf, PersistedRuntimeBootstrapError> {
-    let identity_source = if config.vault_bootstrap_store_path.exists() {
-        &config.vault_bootstrap_store_path
-    } else {
-        &config.store_path
-    };
-    let mut header = [0_u8; 16];
-    std::io::Read::read_exact(
-        &mut std::fs::File::open(identity_source).map_err(|error| {
-            crate::PersistedRuntimeBootstrapError::store_open_failed_with_diagnostic(
-                facets_store::StoreError::StoreUnavailable {
-                    cause: facets_store::StoreUnavailableCause::Direct,
-                    prior_cause: None,
-                },
+const VAULT_SIDECARS: [&str; 4] = ["-wal", "-shm", "-journal", ""];
+
+#[derive(Debug, Clone)]
+pub(crate) struct LocalVault {
+    store_path: std::path::PathBuf,
+    vault_bootstrap_store_path: std::path::PathBuf,
+}
+
+impl LocalVault {
+    fn identity_file(&self) -> Option<&Path> {
+        [&self.vault_bootstrap_store_path, &self.store_path]
+            .into_iter()
+            .find(|path| path.exists())
+            .map(std::path::PathBuf::as_path)
+    }
+
+    fn header_salt(&self) -> Result<Option<String>, PersistedRuntimeBootstrapError> {
+        let Some(identity) = self.identity_file() else {
+            return Ok(None);
+        };
+        let mut header = [0_u8; 16];
+        std::io::Read::read_exact(
+            &mut std::fs::File::open(identity).map_err(vault_io(
                 crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_KEPT_VAULT_HEADER_OPEN,
-                crate::IoFailureSite::SecurityVaultRecoveryIo.class(error.kind()),
-            )
-        })?,
-        &mut header,
-    )
-    .map_err(|error| {
-        crate::PersistedRuntimeBootstrapError::store_open_failed_with_diagnostic(
+            ))?,
+            &mut header,
+        )
+        .map_err(vault_io(
+            crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_KEPT_VAULT_HEADER_READ,
+        ))?;
+        Ok(Some(
+            header.iter().map(|byte| format!("{byte:02x}")).collect(),
+        ))
+    }
+
+    fn start_over_request(&self) -> std::path::PathBuf {
+        suffixed(&self.store_path, ".start-over")
+    }
+
+    pub(crate) fn request_start_over(&self) -> Result<(), PersistedRuntimeBootstrapError> {
+        let salt = self.header_salt()?.ok_or_else(vault_unavailable)?;
+        let request = self.start_over_request();
+        let staged = suffixed(&request, ".tmp");
+        std::fs::write(&staged, salt)
+            .and_then(|()| std::fs::rename(&staged, &request))
+            .map_err(vault_io(
+                crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_START_OVER_REQUEST_WRITE,
+            ))
+    }
+}
+
+impl PersistedRuntimeBootstrapConfig {
+    pub(crate) fn local_vault(&self) -> LocalVault {
+        LocalVault {
+            store_path: self.store_path.clone(),
+            vault_bootstrap_store_path: self.vault_bootstrap_store_path.clone(),
+        }
+    }
+
+    pub fn kept_vaults_root(&self) -> Option<std::path::PathBuf> {
+        self.vault_bootstrap_store_path
+            .parent()
+            .and_then(Path::parent)
+            .map(|app_data| app_data.join("kept-vaults"))
+    }
+}
+
+fn suffixed(path: &Path, suffix: &str) -> std::path::PathBuf {
+    let mut suffixed = path.as_os_str().to_os_string();
+    suffixed.push(suffix);
+    suffixed.into()
+}
+
+fn vault_io(
+    class: crate::RuntimeDiagnosticErrorClass,
+) -> impl FnOnce(std::io::Error) -> PersistedRuntimeBootstrapError {
+    move |error| {
+        PersistedRuntimeBootstrapError::store_open_failed_with_diagnostic(
             facets_store::StoreError::StoreUnavailable {
                 cause: facets_store::StoreUnavailableCause::Direct,
                 prior_cause: None,
             },
-            crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_KEPT_VAULT_HEADER_READ,
+            class,
             crate::IoFailureSite::SecurityVaultRecoveryIo.class(error.kind()),
         )
-    })?;
-    let salt = header
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+    }
+}
+
+fn vault_unavailable() -> PersistedRuntimeBootstrapError {
+    facets_store::StoreError::StoreUnavailable {
+        cause: facets_store::StoreUnavailableCause::Direct,
+        prior_cause: None,
+    }
+    .into()
+}
+
+pub(crate) fn finish_requested_start_over(
+    config: &PersistedRuntimeBootstrapConfig,
+) -> Result<(), PersistedRuntimeBootstrapError> {
+    let vault = config.local_vault();
+    let request = vault.start_over_request();
+    let named = match std::fs::read_to_string(&request) {
+        Ok(named) => named,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(vault_io(
+                crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_START_OVER_REQUEST_READ,
+            )(error))
+        }
+    };
+    if vault.header_salt()?.as_deref() == Some(named.trim()) {
+        let kept_vaults_root = config.kept_vaults_root().ok_or_else(vault_unavailable)?;
+        let lease = facets_store::LocalVaultExclusiveLease::acquire(
+            &config.store_path,
+            &config.vault_bootstrap_store_path,
+        )?;
+        config
+            .bootstrap_secret_port
+            .delete(RuntimeBootstrapSecretSlot::BackgroundOpenKey)?;
+        move_local_vault_aside(config, &kept_vaults_root)?;
+        drop(lease);
+    }
+    std::fs::remove_file(&request).map_err(vault_io(
+        crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_START_OVER_REQUEST_REMOVE,
+    ))
+}
+
+fn move_local_vault_aside(
+    config: &PersistedRuntimeBootstrapConfig,
+    kept_vaults_root: &Path,
+) -> Result<std::path::PathBuf, PersistedRuntimeBootstrapError> {
+    let destination = kept_vault_destination(&config.local_vault(), kept_vaults_root)?;
+    let kept_vault = destination.join("vault");
+    std::fs::create_dir_all(&kept_vault).map_err(vault_io(
+        crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_SET_ASIDE_DIRECTORY_CREATE,
+    ))?;
+    let kept_files = destination.join("files");
+    if config.files_root.exists() && !kept_files.exists() {
+        std::fs::rename(&config.files_root, &kept_files).map_err(vault_io(
+            crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_SET_ASIDE_FILES_MOVE,
+        ))?;
+    }
+    for store in [&config.store_path, &config.vault_bootstrap_store_path] {
+        for sidecar in VAULT_SIDECARS {
+            let source = suffixed(store, sidecar);
+            let Some(name) = source.file_name().filter(|_| source.exists()) else {
+                continue;
+            };
+            std::fs::rename(&source, kept_vault.join(name)).map_err(vault_io(
+                crate::RuntimeDiagnosticErrorClass::SECURITY_BOOTSTRAP_SET_ASIDE_VAULT_MOVE,
+            ))?;
+        }
+    }
+    Ok(destination)
+}
+
+fn kept_vault_destination(
+    vault: &LocalVault,
+    kept_vaults_root: &Path,
+) -> Result<std::path::PathBuf, PersistedRuntimeBootstrapError> {
+    let identity = vault
+        .identity_file()
+        .and_then(Path::file_name)
+        .ok_or_else(vault_unavailable)?
+        .to_owned();
+    let salt = vault.header_salt()?.ok_or_else(vault_unavailable)?;
     (0..64)
         .map(|attempt| {
             kept_vaults_root.join(if attempt == 0 {
@@ -462,14 +577,8 @@ fn kept_vault_destination(
                 format!("moved-vault-{salt}-{attempt}")
             })
         })
-        .find(|destination| !destination.join("vault").exists())
-        .ok_or_else(|| {
-            facets_store::StoreError::StoreUnavailable {
-                cause: facets_store::StoreUnavailableCause::Direct,
-                prior_cause: None,
-            }
-            .into()
-        })
+        .find(|destination| !destination.join("vault").join(&identity).exists())
+        .ok_or_else(vault_unavailable)
 }
 
 fn kept_vault_refusal(

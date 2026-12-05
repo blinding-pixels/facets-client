@@ -18,8 +18,6 @@ final class FileHandoff: ObservableObject {
     @Published var preview: URL?
     private var reachable: URL?
 
-    nonisolated static let pdf = UTType.pdf
-
     nonisolated static func mimeType(ofExtension pathExtension: String) -> String {
         UTType(filenameExtension: pathExtension)?.preferredMIMEType ?? "application/octet-stream"
     }

@@ -9,7 +9,9 @@ struct HostOpener: @unchecked Sendable {
     let wordsScreen: PhoneVerificationWordsScreen
 
     nonisolated func open() -> FacetsHost {
-        FacetsHost.open(applicationSupportDirectory: directory, platform: platform,
+        FacetsHost.open(applicationSupportDirectory: directory,
+                        captureParserDirectory: Bundle.main.path(forResource: "capture-parser", ofType: nil) ?? "",
+                        platform: platform,
                         platformUnlockKey: unlockKey, recoveryPhraseScreen: screen,
                         deviceLinkScreen: linkScreen, verificationWordsScreen: wordsScreen)
     }

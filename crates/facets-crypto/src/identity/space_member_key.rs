@@ -215,8 +215,8 @@ mod tests {
             "6f4f064e0c4bc2403079a7cb6135c77622556b9db6bbe76ba439a2d4cb30f020"
         );
         assert_eq!(
-            space_member_key_id(&public_key),
-            "spacekey-178d33da461841f6c1039778739ac743"
+            space_member_key_id(&public_key).strip_prefix("spacekey-"),
+            Some("178d33da461841f6c1039778739ac743")
         );
     }
 

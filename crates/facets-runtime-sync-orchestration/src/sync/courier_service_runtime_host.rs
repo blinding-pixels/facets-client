@@ -294,10 +294,10 @@ pub trait CourierServiceRuntimeHost:
         space_id: &facets_sync::SpaceId,
         now_unix_ms: u64,
     ) -> facets_runtime_foundation::SpaceSyncStep;
-    fn resume_approved_member_returns(
+    fn member_return_awaits_admission(
         &self,
         space_id: &facets_sync::SpaceId,
-    ) -> Option<facets_runtime_foundation::SpaceSyncStep>;
+    ) -> Result<bool, facets_runtime_foundation::SpaceSyncStep>;
     fn refresh_device_key_when_due(
         &self,
         scope_id: &facets_sync::ScopeId,

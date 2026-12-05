@@ -92,7 +92,7 @@ export const DataBackupSettings = ({
       return;
     }
     setPending("local");
-    setMessage("Choose where to save the encrypted backup, then enter your 12 recovery words.");
+    setMessage("Choose where to save the encrypted backup, then enter your 24 recovery words.");
     try {
       const result = await adapter.saveToNativeFile();
       if (result.status === "written") {
@@ -118,7 +118,7 @@ export const DataBackupSettings = ({
       return;
     }
     setPending("restore-local");
-    setMessage("Choose an encrypted Facets backup, then enter your 12 recovery words.");
+    setMessage("Choose an encrypted Facets backup, then enter your 24 recovery words.");
     try {
       const result = await adapter.restoreFromNativeFile();
       if (result.status === "restored") {
@@ -307,7 +307,7 @@ export const DataBackupSettings = ({
       ) : null}
 
       <p className="m-0 text-label-sm text-text-secondary">
-        Local copies require your 12 recovery words to save or restore. Restoring creates fresh solo
+        Local copies require your 24 recovery words to save or restore. Restoring creates fresh solo
         Spaces, Projects, and documents without deleting existing Spaces.
       </p>
 

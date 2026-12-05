@@ -101,6 +101,16 @@ impl FacetsHost {
         .await
     }
 
+    pub async fn facets_account_query_storage(
+        &self,
+        request: facets_ipc::QueryAccountStorageRequestDto,
+    ) -> Result<facets_ipc::AccountStorageDto, NativeBridgeError> {
+        self.run("facets_account_query_storage", move |host| {
+            Ok(facets_host::facets_account_query_storage(&host, request))
+        })
+        .await
+    }
+
     pub async fn facets_account_remove_device(
         &self,
         request: facets_ipc::RemoveAccountDeviceRequestDto,
@@ -275,6 +285,18 @@ impl FacetsHost {
         .await
     }
 
+    pub async fn facets_account_finish_first_run_step(
+        &self,
+        request: facets_ipc::FinishFirstRunStepRequestDto,
+    ) -> Result<facets_ipc::BackendCommandDto, NativeBridgeError> {
+        self.run("facets_account_finish_first_run_step", move |host| {
+            Ok(facets_host::facets_account_finish_first_run_step(
+                &host, request,
+            ))
+        })
+        .await
+    }
+
     pub async fn facets_account_remove_profile_avatar(
         &self,
     ) -> Result<facets_ipc::BackendCommandDto, NativeBridgeError> {
@@ -390,6 +412,15 @@ impl FacetsHost {
         .await
     }
 
+    pub async fn facets_vault_start_over(
+        &self,
+    ) -> Result<facets_ipc::BackendCommandDto, NativeBridgeError> {
+        self.run_async("facets_vault_start_over", move |host| async move {
+            Ok(facets_host::facets_vault_start_over(&host).await)
+        })
+        .await
+    }
+
     pub async fn facets_vault_move_here(
         &self,
     ) -> Result<facets_ipc::BackendCommandDto, NativeBridgeError> {
@@ -439,6 +470,13 @@ impl FacetsHost {
     ) -> Result<facets_ipc::CapturePreviewResultDto, NativeBridgeError> {
         self.run("facets_preview_capture", move |host| {
             Ok(facets_host::facets_preview_capture(&host, request))
+        })
+        .await
+    }
+
+    pub async fn facets_warm_capture_parser(&self) -> Result<(), NativeBridgeError> {
+        self.run("facets_warm_capture_parser", move |host| {
+            Ok(facets_host::facets_warm_capture_parser(&host))
         })
         .await
     }
@@ -517,6 +555,16 @@ impl FacetsHost {
     ) -> Result<bool, NativeBridgeError> {
         self.run("facets_shell_open_legal_page", move |host| {
             Ok(facets_host::facets_shell_open_legal_page(&host, page))
+        })
+        .await
+    }
+
+    pub async fn facets_notification_sound_save(
+        &self,
+        request: facets_ipc::NotificationSoundSaveRequestDto,
+    ) -> Result<facets_ipc::NotificationSoundDto, NativeBridgeError> {
+        self.run("facets_notification_sound_save", move |host| {
+            Ok(facets_host::facets_notification_sound_save(&host, request))
         })
         .await
     }
@@ -1174,11 +1222,13 @@ crate::scenario_host::scenario_commands! {
         facets_vault_recover_bootstrap,
         facets_vault_link_this_device,
         facets_vault_set_aside,
+        facets_vault_start_over,
         facets_vault_move_here,
         facets_vault_lock,
         facets_sync_status,
         facets_sync_activity,
         facets_relay_status,
+        facets_warm_capture_parser,
         facets_app_runtime_snapshot_query,
         facets_app_runtime_generation_query,
         facets_documents_import_markdown_from_native_file,
@@ -1190,6 +1240,7 @@ crate::scenario_host::scenario_commands! {
         facets_account_open_billing,
         facets_account_query_settings,
         facets_account_query_devices,
+        facets_account_query_storage,
         facets_account_remove_device,
         facets_account_set_setting,
         facets_account_delete,
@@ -1200,6 +1251,7 @@ crate::scenario_host::scenario_commands! {
         facets_account_commit_profile_avatar,
         facets_account_cancel_profile_avatar_edit,
         facets_account_update_profile_name,
+        facets_account_finish_first_run_step,
         facets_backup_restore_from_cloud,
         facets_account_open_sync_link,
         facets_account_poll_sync_link_outcome,
@@ -1210,6 +1262,7 @@ crate::scenario_host::scenario_commands! {
         facets_resolve_capture,
         facets_record_capture_space,
         facets_shell_open_legal_page,
+        facets_notification_sound_save,
         facets_shell_query_profile,
         facets_search_query,
         facets_shell_mark_notification_read,

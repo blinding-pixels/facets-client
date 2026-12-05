@@ -16,6 +16,7 @@ const relayFailureWords = {
   "sync-service-disabled": "Sync off",
   "sync-service-stopped": "Waiting to connect",
   "sync-service-error": "Not syncing",
+  "app-update-required": "Update Facets to keep syncing",
 } satisfies Record<RelayUnavailableReasonDto, string>;
 
 const relayFailureFixes: Partial<Record<RelayUnavailableReasonDto, FailureFix>> = {

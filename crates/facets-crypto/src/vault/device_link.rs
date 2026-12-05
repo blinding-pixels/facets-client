@@ -1,10 +1,12 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use hpke_rs::{Hpke, HpkePrivateKey, HpkePublicKey, Mode};
 use hpke_rs_crypto::types::{AeadAlgorithm, KdfAlgorithm, KemAlgorithm};
-use hpke_rs_rust_crypto::HpkeRustCrypto;
+use hpke_rs_libcrux::HpkeLibcrux;
 use zeroize::Zeroizing;
 
-use super::recovery::{recovery_context, validate_recovery_metadata_binding};
+use super::recovery::{
+    recovery_context, validate_recovery_metadata_binding, RECOVERY_PHRASE_PUBLIC_KEY_BYTES,
+};
 use super::secrets::LocalRootSecret;
 use super::wrap_cipher::LOCAL_ROOT_LEN;
 use super::{
@@ -15,11 +17,10 @@ use super::{
 const DEVICE_LINK_CODE_BYTES: usize = 64;
 const DEVICE_LINK_KEY_BYTES: usize = 32;
 const DEVICE_LINK_ENC_BYTES: usize = 32;
-const DEVICE_LINK_PAYLOAD_VERSION: u8 = 1;
+const DEVICE_LINK_PAYLOAD_VERSION: u8 = 2;
 const DEVICE_LINK_IDENTIFIER_MAX_BYTES: usize = 256;
 const DEVICE_LINK_CLERK_KEY_MAX_BYTES: usize = 4 * 1024;
 pub const DEVICE_LINK_CLERK_KEYS_MAX: usize = 64;
-pub const DEVICE_LINK_PHRASE_PUBLIC_KEY_BYTES: usize = 32;
 const DEVICE_LINK_PSK_ID: &[u8] = b"facets-device-link-v1";
 const DEVICE_LINK_MAILBOX_DOMAIN: &[u8] = b"facets-device-link-mailbox-v1";
 const DEVICE_LINK_PAYLOAD_INFO: &[u8] = b"facets-device-link-payload-v1";
@@ -86,7 +87,7 @@ pub struct DeviceLinkAccount {
     pub vault_id: String,
     pub account_authority_generation: u64,
     pub clerk_key_history: Vec<DeviceLinkClerkKey>,
-    pub phrase_public_key: [u8; DEVICE_LINK_PHRASE_PUBLIC_KEY_BYTES],
+    pub phrase_public_key: [u8; RECOVERY_PHRASE_PUBLIC_KEY_BYTES],
     pub recovery_wrap: DeviceLinkRecoveryWrap,
 }
 
@@ -116,7 +117,7 @@ pub struct DeviceLinkPayload {
     pub local_root: LocalRootSecret,
 }
 
-fn device_link_hpke() -> Hpke<HpkeRustCrypto> {
+fn device_link_hpke() -> Hpke<HpkeLibcrux> {
     Hpke::new(
         Mode::Psk,
         KemAlgorithm::DhKem25519,
@@ -328,7 +329,7 @@ impl DeviceLinkPayload {
             });
             rest = after;
         }
-        let (phrase_public_key, rest) = take_array::<DEVICE_LINK_PHRASE_PUBLIC_KEY_BYTES>(rest)?;
+        let (phrase_public_key, rest) = take_array::<RECOVERY_PHRASE_PUBLIC_KEY_BYTES>(rest)?;
         let (wrap_id, rest) = take_identifier(rest)?;
         let (root_generation, rest) = take_array::<8>(rest)?;
         let (wrapped_root, rest) = take_blob(rest)?;
@@ -518,7 +519,7 @@ mod tests {
             vault_id: "vault_1".to_owned(),
             account_authority_generation: 7,
             clerk_key_history: vec![clerk_key()],
-            phrase_public_key: [4; 32],
+            phrase_public_key: [4; RECOVERY_PHRASE_PUBLIC_KEY_BYTES],
             recovery_wrap: DeviceLinkRecoveryWrap {
                 wrap_id: "wrap_1".to_owned(),
                 root_generation: 3,
@@ -538,17 +539,30 @@ mod tests {
         assert_eq!(opened.account.vault_id, "vault_1");
         assert_eq!(opened.account.account_authority_generation, 7);
         assert_eq!(opened.account.clerk_key_history, vec![clerk_key()]);
-        assert_eq!(opened.account.phrase_public_key, [4; 32]);
+        assert_eq!(
+            opened.account.phrase_public_key,
+            [4; RECOVERY_PHRASE_PUBLIC_KEY_BYTES]
+        );
         assert_eq!(opened.account.recovery_wrap, account().recovery_wrap);
         assert_eq!(opened.local_root.expose_bytes(), &[9_u8; 32]);
     }
 
-    const PAYLOAD_HEX: &str = "01000000000000000d6661636574735f616363745f3100000000000000077661756c745f310000000000000007090909090909090909090909090909090909090909090909090909090909090900010000000000000007656e7472792d31000000000000001568747470733a2f2f636c65726b2e6578616d706c6500000000000000127b226b657973223a5b2261222c2262225d7d000000000000000e7b226b657973223a5b2261225d7d000000000000000504040404040404040404040404040404040404040404040404040404040404040000000000000006777261705f3100000000000000030000000000000004050505050000000000000002060600000000000000027b7d";
+    const PAYLOAD_HEX_BEFORE_PHRASE_KEY: &str = "02000000000000000d6661636574735f616363745f3100000000000000077661756c745f310000000000000007090909090909090909090909090909090909090909090909090909090909090900010000000000000007656e7472792d31000000000000001568747470733a2f2f636c65726b2e6578616d706c6500000000000000127b226b657973223a5b2261222c2262225d7d000000000000000e7b226b657973223a5b2261225d7d0000000000000005";
+    const PAYLOAD_HEX_AFTER_PHRASE_KEY: &str = "0000000000000006777261705f3100000000000000030000000000000004050505050000000000000002060600000000000000027b7d";
+
+    fn payload_hex() -> String {
+        [
+            PAYLOAD_HEX_BEFORE_PHRASE_KEY,
+            &"04".repeat(RECOVERY_PHRASE_PUBLIC_KEY_BYTES),
+            PAYLOAD_HEX_AFTER_PHRASE_KEY,
+        ]
+        .concat()
+    }
 
     #[test]
     fn the_payload_encodes_to_its_known_bytes_and_decodes_back() {
         let encoded = encode_payload(&root(), &account()).expect("encode");
-        assert_eq!(data_encoding::HEXLOWER.encode(&encoded), PAYLOAD_HEX);
+        assert_eq!(data_encoding::HEXLOWER.encode(&encoded), payload_hex());
         assert_payload(&DeviceLinkPayload::decode(&encoded).expect("decode"));
     }
 
@@ -645,7 +659,7 @@ mod tests {
     #[test]
     fn a_malformed_payload_is_refused() {
         let encoded = encode_payload(&root(), &account()).expect("encode");
-        let other_version = [&[2_u8][..], &encoded[1..]].concat();
+        let other_version = [&[DEVICE_LINK_PAYLOAD_VERSION - 1][..], &encoded[1..]].concat();
         let trailing = [&encoded[..], &[0_u8][..]].concat();
         let short = &encoded[..encoded.len() - 1];
         let mut zero_generation = encoded.to_vec();

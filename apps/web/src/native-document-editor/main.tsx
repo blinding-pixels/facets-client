@@ -1,10 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@facets/ui/styles.css";
 import { RootErrorBoundary } from "../app/bootstrap/RootErrorBoundary";
 import { FacetsQueryProvider } from "../app/providers/query";
 import { RuntimeStatusProvider } from "../app/providers/RuntimeStatusProvider";
-import { ProjectDocumentSurface, useProjectDocumentRuntime, type ProjectDocumentSurfaceTarget } from "../features/documents";
+import { documentsQueryKeys, ProjectDocumentSurface, useProjectDocumentRuntime, type ProjectDocumentSurfaceTarget } from "../features/documents";
 import { createFacetsAccountAdapter } from "../platform/account";
 import { createAppRuntimeAdapter } from "../platform/app-runtime";
 import { PlatformContext, type PlatformContextValue } from "../platform/context";
@@ -20,7 +21,7 @@ import { createShellAdapter } from "../platform/shell";
 import { createSpacesAdapter } from "../platform/spaces";
 import { ErrorSlipProvider } from "../ui/error-slip";
 import { LiveAnnouncerProvider } from "../ui/LiveAnnouncer";
-import { createNativeIpcTransport } from "./nativeTransport";
+import { createNativeIpcTransport, requestNativeDocument } from "./nativeTransport";
 import { useHostChanges } from "./useHostChanges";
 
 interface NativeDocumentAuthority {
@@ -42,12 +43,11 @@ interface NativeDocumentBoot extends NativeDocumentAuthority {
 
 declare global {
   interface Window {
-    __facetsDocument?: NativeDocumentBoot;
+    __facetsDocument?: (document: NativeDocumentBoot | null) => void;
     __facetsDocumentAuthority?: (authority: NativeDocumentAuthority) => void;
   }
 }
 
-const boot = window.__facetsDocument ?? null;
 const ipc = createFacetsIpcClient(createNativeIpcTransport());
 const platform: PlatformContextValue = {
   accountAdapter: createFacetsAccountAdapter(ipc),
@@ -61,44 +61,49 @@ const platform: PlatformContextValue = {
   spacesAdapter: createSpacesAdapter(ipc),
   spacesReadModelAdapter: createSpacesReadModelAdapter(ipc)
 };
-const useAuthority = (): NativeDocumentAuthority | null => {
-  const [authority, setAuthority] = useState<NativeDocumentAuthority | null>(boot);
+const useNativeDocument = (): NativeDocumentBoot | null => {
+  const queryClient = useQueryClient();
+  const [boot, setBoot] = useState<NativeDocumentBoot | null>(null);
   useEffect(() => {
-    window.__facetsDocumentAuthority = setAuthority;
+    window.__facetsDocument = setBoot;
+    window.__facetsDocumentAuthority = (authority) => setBoot((current) => current && { ...current, ...authority });
+    void requestNativeDocument().then((document) => setBoot(document as NativeDocumentBoot | null));
     return () => {
+      delete window.__facetsDocument;
       delete window.__facetsDocumentAuthority;
     };
   }, []);
-  return authority;
+  useEffect(() => () => queryClient.removeQueries({ queryKey: documentsQueryKeys.all }), [boot?.documentId, queryClient]);
+  return boot;
 };
 
 const NativeDocumentEditor = () => {
+  const boot = useNativeDocument();
   const host = useHostChanges(boot?.spaceId ?? null);
-  const authority = useAuthority();
-  const target = useMemo<ProjectDocumentSurfaceTarget | null>(() => boot && authority && {
+  const target = useMemo<ProjectDocumentSurfaceTarget | null>(() => boot && {
     workspaceId: boot.spaceId,
     scope: {
       spaceId: boot.spaceId,
       sourceProjectId: boot.sourceProjectId,
       documentId: boot.documentId,
-      acceptedEpoch: authority.acceptedEpoch,
-      grantEpoch: authority.grantEpoch
+      acceptedEpoch: boot.acceptedEpoch,
+      grantEpoch: boot.grantEpoch
     },
     heading: boot.heading,
     projectName: boot.projectName,
     parentSpaceName: boot.parentSpaceName,
     ...(boot.newDocument ? { initialContentState: "host-confirmed-new-empty" as const } : {})
-  }, [authority]);
+  }, [boot]);
   const runtime = useProjectDocumentRuntime({
     target,
     shown: true,
-    readOnly: authority?.readOnly ?? true,
+    readOnly: boot?.readOnly ?? true,
     hostGeneration: host.generation,
     hostRetractedAt: host.retractedAt
   });
   return (
     <main className="min-h-screen bg-bg p-md font-sans text-text">
-      <ProjectDocumentSurface closed={authority?.closed ?? true} readOnly={authority?.readOnly ?? true} runtime={runtime} />
+      <ProjectDocumentSurface closed={boot?.closed ?? true} readOnly={boot?.readOnly ?? true} runtime={runtime} />
     </main>
   );
 };

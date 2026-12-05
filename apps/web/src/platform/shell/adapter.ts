@@ -10,7 +10,10 @@ import type {
   CaptureSubmitResponseDto,
   DismissShellQuickThoughtRequestDto,
   LegalPageKindDto,
+  MenuShortcut,
   MarkShellNotificationReadRequestDto,
+  NotificationSoundDto,
+  NotificationSoundSaveRequestDto,
   AppStatusToastEventDto,
   ShellMutationResultDto
 } from "@facets/contracts";
@@ -23,10 +26,15 @@ export interface ShellAdapter {
   markNotificationRead: (request: MarkShellNotificationReadRequestDto) => Promise<ShellMutationResultDto>;
   openLegalPage?: (page: LegalPageKindDto) => Promise<boolean>;
   previewCapture: (request: CapturePreviewRequestDto) => Promise<CapturePreviewResultDto>;
+  saveNotificationSound?: (request: NotificationSoundSaveRequestDto) => Promise<NotificationSoundDto>;
   submitCapture: (request: CaptureSubmitRequestDto) => Promise<CaptureSubmitResponseDto>;
   subscribeAppStatusToast: (handler: (event: AppStatusToastEventDto) => void) => Promise<() => void>;
   subscribeCaptureApplyRequest: (handler: (event: CaptureApplyRequestEventDto) => void) => Promise<() => void>;
   subscribeOpenLegalNotices?: (handler: () => void) => Promise<() => void>;
+  subscribeMenuShortcut?: (handler: (shortcut: MenuShortcut) => void) => Promise<() => void>;
+  subscribeNotificationRoute?: (handler: (routePath: string) => void) => Promise<() => void>;
+  setMenuShortcuts?: (enabled: MenuShortcut[]) => Promise<void>;
+  warmCaptureParser?: () => Promise<void>;
 }
 
 export const createShellAdapter = (ipc: FacetsIpcTransport): ShellAdapter => ({
@@ -36,7 +44,9 @@ export const createShellAdapter = (ipc: FacetsIpcTransport): ShellAdapter => ({
   markNotificationRead: (request) => ipc.send(FACETS_SHELL_COMMANDS.markNotificationRead, { request }),
   openLegalPage: (page) => ipc.send(FACETS_SHELL_COMMANDS.openLegalPage, { page }),
   previewCapture: (request) => ipc.send(FACETS_CAPTURE_COMMANDS.preview, { request }),
+  saveNotificationSound: (request) => ipc.send(FACETS_SHELL_COMMANDS.saveNotificationSound, { request }),
   submitCapture: (request) => ipc.send(FACETS_CAPTURE_COMMANDS.submit, { request }),
+  warmCaptureParser: () => ipc.send(FACETS_CAPTURE_COMMANDS.warmParser, undefined),
   subscribeAppStatusToast: async (handler) => {
     if (!ipc.subscribe) {
       return () => undefined;
@@ -64,4 +74,8 @@ export const createShellAdapter = (ipc: FacetsIpcTransport): ShellAdapter => ({
       handler();
     });
   },
+  setMenuShortcuts: (enabled) => ipc.send(FACETS_SHELL_COMMANDS.setMenuShortcuts, { request: { enabled } }),
+  subscribeMenuShortcut: async (handler) => ipc.subscribe ? ipc.subscribe(FACETS_SHELL_EVENTS.menuShortcut, handler) : () => undefined,
+  subscribeNotificationRoute: async (handler) =>
+    ipc.subscribe ? ipc.subscribe(FACETS_SHELL_EVENTS.backgroundNotificationRoute, (event) => handler(event.routePath)) : () => undefined,
 });

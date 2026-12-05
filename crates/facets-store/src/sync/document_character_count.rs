@@ -70,15 +70,7 @@ pub(crate) fn refuse_local_document_growth_past_ceiling_in_connection(
         ..Options::default()
     });
     for row in &rows {
-        doc.transact_mut()
-            .apply_update(super::opaque_updates::decode_ydoc_update(
-                &row.update_bytes,
-            )?)
-            .map_err(
-                |yrs::error::UpdateError::InvalidParent(..)| StoreError::InvalidEnvelope {
-                    cause: crate::StoreEnvelopeCause::Direct,
-                },
-            )?;
+        super::opaque_updates::compose_ydoc_row(&doc, &row.update_bytes)?;
     }
     let before = document_characters(&doc.transact());
     if let Some(last) = rows
@@ -102,13 +94,7 @@ pub(crate) fn refuse_local_document_growth_past_ceiling_in_connection(
             },
         );
     }
-    doc.transact_mut()
-        .apply_update(super::opaque_updates::decode_ydoc_update(update_bytes)?)
-        .map_err(
-            |yrs::error::UpdateError::InvalidParent(..)| StoreError::InvalidEnvelope {
-                cause: crate::StoreEnvelopeCause::Direct,
-            },
-        )?;
+    super::opaque_updates::compose_ydoc_row(&doc, update_bytes)?;
     let after = document_characters(&doc.transact());
     if after > facets_sync::DOCUMENT_MERGED_CHARACTER_CEILING && after > before {
         return Err(StoreError::SyncGateFailed {

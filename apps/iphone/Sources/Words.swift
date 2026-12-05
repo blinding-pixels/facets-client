@@ -1,8 +1,11 @@
 import Foundation
 
 enum SyncWords {
+    static let updateRequired = "Update Facets to keep syncing"
+
     static func line(_ sync: SyncStatusDto?) -> String {
         guard let sync else { return "Offline" }
+        if sync.servicePhase == .updateRequired { return updateRequired }
         if sync.state == .error || sync.servicePhase == .error { return "Not syncing" }
         if sync.pendingReconnect { return "Waiting to connect" }
         let unsent = sync.unsentWork.changes + sync.unsentWork.invites + sync.unsentWork.membershipSteps + sync.unsentWork.uploads
@@ -22,6 +25,7 @@ enum SyncWords {
         case .paused: phase = "Sync paused"
         case .error: phase = "Not syncing"
         case .online: phase = "All changes sent"
+        case .updateRequired: return updateRequired
         }
         return unsent > 0 ? "\(phase) · Waiting to send" : phase
     }

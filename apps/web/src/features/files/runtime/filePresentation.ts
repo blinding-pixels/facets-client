@@ -25,7 +25,8 @@ export const formatBytes = (value: number): string => {
     unitIndex += 1;
   }
 
-  return `${size >= 10 ? Math.round(size) : size.toFixed(1)} ${units[unitIndex]}`;
+  const shown = size >= 10 ? String(Math.round(size)) : size.toFixed(1).replace(/\.0$/, "");
+  return `${shown} ${units[unitIndex]}`;
 };
 
 const formatTimestamp = (value: string): string => {
@@ -144,7 +145,7 @@ export const toProjectFileItem = (
   extensionHint: manifest.extensionHint,
   plaintextSizeLabel: formatBytes(manifest.plaintextSizeBytes),
   materializationState: manifest.materializationState,
-  materializationLabel: mapMaterializationLabel(manifest.materializationState),
+  materializationLabel: manifest.uploadState === "durable" ? mapMaterializationLabel(manifest.materializationState) : null,
   uploadState: manifest.uploadState,
   uploadProgressPercent: manifest.uploadProgressPercent,
   uploadLabel: manifest.uploadWaitsForStorage

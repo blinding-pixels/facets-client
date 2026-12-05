@@ -15,6 +15,7 @@ import type { RouterShellProps } from "./useRouterShellProps";
 
 interface AppRouteViewProps {
   navigate: (href: string, options?: { replace?: boolean }) => void;
+  onLikelySpaceChange: (spaceId: string | null) => void;
   onRequestDeleteSpace: (space: DeleteSpaceRequestTarget, invoker?: HTMLElement | null) => void;
   route: MatchedAppRoute;
   setSearchOpen: (open: boolean) => void;
@@ -23,6 +24,7 @@ interface AppRouteViewProps {
 
 export const AppRouteView = ({
   navigate,
+  onLikelySpaceChange,
   onRequestDeleteSpace,
   route,
   setSearchOpen,
@@ -80,7 +82,14 @@ export const AppRouteView = ({
   } else switch (route.kind) {
     case "root-redirect":
     case "home":
-      routeContent = <HomeRouteView onCreateSpace={shellProps.onCreateSpace} routeState={homeRouteState} />;
+      routeContent = (
+        <HomeRouteView
+          onCreateSpace={shellProps.onCreateSpace}
+          onLikelySpaceChange={onLikelySpaceChange}
+          onSelectSpace={shellProps.onSelectSpace}
+          routeState={homeRouteState}
+        />
+      );
       break;
     case "spaces":
       routeContent = (

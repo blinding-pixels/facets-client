@@ -151,7 +151,9 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             .configured_account_recovery_relay_config()
             .map_err(|error| map_recovery_relay_error(self.diagnostics, &error))?
             .ok_or(RuntimeAccountRecoveryFailure::ProviderUnavailable)?;
-        let client = HttpRelayClient::new(config)
+        let client = self
+            .host
+            .configured_relay_http_client(config)
             .map_err(|error| map_recovery_relay_error(self.diagnostics, &error))?;
         let status = client
             .account_recovery_link_status_async(

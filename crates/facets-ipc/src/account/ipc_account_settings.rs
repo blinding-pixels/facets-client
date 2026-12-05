@@ -38,6 +38,7 @@ pub enum AccountSettingKeyDto {
     Dinner,
     Drinks,
     Holidays,
+    Sounds,
     DeleteAccount,
 }
 
@@ -51,6 +52,7 @@ pub enum AccountSettingsSectionDto {
     TimesOfDay,
     MealTimes,
     Holidays,
+    Sounds,
     Account,
 }
 
@@ -71,6 +73,7 @@ pub enum AccountSettingKindDto {
         step: u32,
     },
     Holidays,
+    OnOff,
     Action,
 }
 
@@ -147,6 +150,7 @@ pub enum AccountSettingValueDto {
     TimeOfDay(#[cfg_attr(feature = "specta-types", specta(type = String))] AccountTimeOfDayValue),
     Minutes(u32),
     Holidays(AccountHolidaysDto),
+    OnOff(bool),
     AccountDeletion(AccountDeletionStateDto),
 }
 
@@ -630,6 +634,7 @@ const fn account_setting(key: AccountSettingKeyDto) -> AccountSetting {
         AccountSettingKeyDto::Dinner => AccountSetting::Dinner,
         AccountSettingKeyDto::Drinks => AccountSetting::Drinks,
         AccountSettingKeyDto::Holidays => AccountSetting::Holidays,
+        AccountSettingKeyDto::Sounds => AccountSetting::Sounds,
         AccountSettingKeyDto::DeleteAccount => AccountSetting::DeleteAccount,
     }
 }
@@ -655,6 +660,7 @@ const fn account_setting_key_dto(setting: AccountSetting) -> AccountSettingKeyDt
         AccountSetting::Dinner => AccountSettingKeyDto::Dinner,
         AccountSetting::Drinks => AccountSettingKeyDto::Drinks,
         AccountSetting::Holidays => AccountSettingKeyDto::Holidays,
+        AccountSetting::Sounds => AccountSettingKeyDto::Sounds,
         AccountSetting::DeleteAccount => AccountSettingKeyDto::DeleteAccount,
     }
 }
@@ -666,6 +672,7 @@ const fn section_dto(section: AccountSettingsSection) -> AccountSettingsSectionD
         AccountSettingsSection::TimesOfDay => AccountSettingsSectionDto::TimesOfDay,
         AccountSettingsSection::MealTimes => AccountSettingsSectionDto::MealTimes,
         AccountSettingsSection::Holidays => AccountSettingsSectionDto::Holidays,
+        AccountSettingsSection::Sounds => AccountSettingsSectionDto::Sounds,
         AccountSettingsSection::Account => AccountSettingsSectionDto::Account,
     }
 }
@@ -681,6 +688,7 @@ const fn kind_dto(kind: AccountSettingKind) -> AccountSettingKindDto {
             AccountSettingKindDto::Minutes { min, max, step }
         }
         AccountSettingKind::Holidays => AccountSettingKindDto::Holidays,
+        AccountSettingKind::OnOff => AccountSettingKindDto::OnOff,
         AccountSettingKind::Action => AccountSettingKindDto::Action,
     }
 }
@@ -692,6 +700,7 @@ fn value_dto(
     match value {
         AccountSettingValue::Action => AccountSettingValueDto::AccountDeletion(deletion.clone()),
         AccountSettingValue::TimeZone(zone) => AccountSettingValueDto::TimeZone(zone),
+        AccountSettingValue::OnOff(on) => AccountSettingValueDto::OnOff(on),
         AccountSettingValue::Clock(AccountClock::Automatic) => {
             AccountSettingValueDto::Clock(AccountClockDto::Automatic)
         }
@@ -747,6 +756,7 @@ fn account_setting_value_from_dto(
             })
         }
         AccountSettingValueDto::Minutes(minutes) => AccountSettingValue::Minutes(minutes),
+        AccountSettingValueDto::OnOff(on) => AccountSettingValue::OnOff(on),
         AccountSettingValueDto::Holidays(AccountHolidaysDto::Off) => {
             AccountSettingValue::Holidays(AccountHolidays::Off)
         }

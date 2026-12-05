@@ -53,11 +53,15 @@ struct NotificationsButton: View {
     var body: some View {
         let unread = session.today.notifications.count { $0.readAt == nil }
         Button { open = true } label: {
-            Image(systemName: unread > 0 ? "bell.badge" : "bell")
+            Image(systemName: "bell").overlay(alignment: .topTrailing) {
+                if unread > 0 {
+                    Text(unread > 99 ? "99+" : "\(unread)").font(Tokens.Typeface.status).foregroundStyle(Tokens.Tint.onPrimary)
+                        .padding(.horizontal, 4).background(Tokens.Tint.primaryContainer, in: Capsule()).offset(x: 10, y: -10)
+                }
+            }
         }
         .accessibilityLabel(unread == 0 ? "Notifications, no unread notifications"
                             : "Notifications, \(unread) unread notification\(unread == 1 ? "" : "s")")
-        .badge(unread > 99 ? "99+" : unread > 0 ? "\(unread)" : nil)
         .sheet(isPresented: $open) { NotificationsScreen(session: session).platformPrompts(session) }
     }
 }
@@ -92,6 +96,13 @@ struct NotificationsScreen: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }.accessibilityLabel("Close notifications")
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink {
+                        NotificationSettingsView(session: session)
+                    } label: {
+                        Label("Notification settings", systemImage: "gearshape")
+                    }
                 }
             }
             .accessibilityHint(unread == 0 ? "No unread notifications" : "\(unread) unread notification\(unread == 1 ? "" : "s")")

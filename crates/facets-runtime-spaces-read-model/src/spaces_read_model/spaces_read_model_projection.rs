@@ -76,9 +76,9 @@ impl<H: SpacesReadModelRuntimeHost + ?Sized> RuntimeSpacesReadModel<'_, H> {
                 reason: reason.into(),
             })?;
 
-        let mut space_ids = BTreeSet::new();
+        let mut space_ids = Vec::new();
         if let Some(space_id) = requested_space_id {
-            space_ids.insert(facets_sync::SpaceId::from(space_id));
+            space_ids.push(facets_sync::SpaceId::from(space_id));
         }
         let mut store = self
             .store
@@ -90,7 +90,7 @@ impl<H: SpacesReadModelRuntimeHost + ?Sized> RuntimeSpacesReadModel<'_, H> {
             .into_iter()
             .map(|space| {
                 if requested_space_id.is_none() {
-                    space_ids.insert(space.space_id.clone());
+                    space_ids.push(space.space_id.clone());
                 }
                 (space.space_id.clone(), space)
             })
@@ -101,7 +101,12 @@ impl<H: SpacesReadModelRuntimeHost + ?Sized> RuntimeSpacesReadModel<'_, H> {
             .into_iter()
             .collect::<BTreeMap<_, _>>();
         if requested_space_id.is_none() {
-            space_ids.extend(document_installs.keys().cloned());
+            space_ids.extend(
+                document_installs
+                    .keys()
+                    .filter(|space_id| !host_spaces.contains_key(*space_id))
+                    .cloned(),
+            );
         }
         let mut projections = BTreeMap::new();
         let mut host_projects = BTreeMap::new();
@@ -821,7 +826,7 @@ fn invite_policy_helper_text(authority: &ProjectedSpaceAuthority) -> String {
             crate::SecurityFailureCode::OwnerAuthorityRequired,
         )) => "Only Space owners and admins can issue invites.".to_string(),
         Some(_) | None => {
-            "Invite collaborators by verified email. Membership becomes active after the invite is claimed and processed by host authority. When they join, a paid Space seat is added to the owner's billing."
+            "Invite collaborators by verified email. When they join, a paid Space seat is added to the owner's billing."
                 .to_string()
         }
     }

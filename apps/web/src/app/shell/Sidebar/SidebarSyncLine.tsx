@@ -15,6 +15,9 @@ export const syncLineWords = (sync: SyncStatusDto | undefined): string => {
   if (!sync) {
     return "Offline";
   }
+  if (sync.servicePhase === "update-required") {
+    return syncPhaseWords["update-required"];
+  }
   if (syncHasStopped(sync)) {
     return "Not syncing";
   }
@@ -44,6 +47,7 @@ const syncPhaseWords = {
   stopped: "Waiting to connect",
   error: "Not syncing",
   online: "All changes sent",
+  "update-required": "Update Facets to keep syncing",
 } satisfies Record<SyncStatusDto["servicePhase"], string>;
 
 export const SidebarSyncLine = () => {
@@ -60,9 +64,8 @@ export const SidebarSyncLine = () => {
   }, [backgroundFailure, refreshStatus, report, unlock]);
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const words = runtimeStatus && syncHasStopped(runtimeStatus.sync)
-    ? "Not syncing"
-    : statusWords ?? syncLineWords(runtimeStatus?.sync);
+  const sync = runtimeStatus?.sync;
+  const words = (sync && syncHasStopped(sync) ? null : statusWords) ?? syncLineWords(sync);
 
   return (
     <div className="grid gap-2xs">

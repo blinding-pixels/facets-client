@@ -1334,8 +1334,6 @@ pub enum InviteInvalidCause {
     ClassifyPreAdmittedResendRefusal2,
     ClassifyPreAdmittedResendRefusal3,
     SignedInviteIssuedAtUnixMsRefusal1,
-    RevertPreAdmittedInviteToIssuedInConnectionRefusal1,
-    RevertPreAdmittedInviteToIssuedInConnectionRefusal2,
     ValidateClaimedInviteKeyPackageChainInConnectionRefusal1,
     ValidateClaimedInviteKeyPackageChainInConnectionRefusal2,
     ValidateClaimedInviteKeyPackageChainInConnectionRefusal3,

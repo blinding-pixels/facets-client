@@ -7,6 +7,7 @@ import type {
 } from "@facets/contracts";
 import type { AppShellProps } from "../shell/types";
 import { useShellRuntime } from "../providers/ShellProvider";
+import { captureScopeKey } from "../shell/CaptureBar";
 import { RouterSearchOverlay } from "./RouterSearchOverlay";
 import type { MatchedAppRoute } from "./routes";
 import { buildProjectCreationHref, type DeleteSpaceRequestTarget } from "../../features/spaces";
@@ -15,9 +16,11 @@ export type RouterShellProps = Omit<AppShellProps, "activeContext" | "children" 
 
 interface UseRouterShellPropsOptions {
   accountStatus: AccountBootstrapStatusDto | null;
+  likelySpaceId?: string | null;
   navigate: (href: string, options?: { replace?: boolean }) => void;
   notificationsBlocked?: boolean;
   onRequestDeleteSpace: (space: DeleteSpaceRequestTarget, invoker?: HTMLElement | null) => void;
+  onStartOver?: AppShellProps["onStartOver"];
   openSearch: () => void;
   route: MatchedAppRoute;
   runtimeStatus:
@@ -31,9 +34,11 @@ interface UseRouterShellPropsOptions {
 
 export const useRouterShellProps = ({
   accountStatus,
+  likelySpaceId = null,
   navigate,
   notificationsBlocked = false,
   onRequestDeleteSpace,
+  onStartOver,
   openSearch,
   route,
   searchOpen,
@@ -43,16 +48,12 @@ export const useRouterShellProps = ({
 
   return useMemo(
     () => {
-      const routeScope = captureScopeForRoute(route, shell.spaces);
-      const captureScopeOptions = captureScopeOptionsForRoute(
+      const { current: captureScope, options: captureScopeOptions } = captureDestinationsForRoute(
         route,
         shell.spaces,
         shell.spacesSnapshot?.projects ?? [],
-        routeScope
+        likelySpaceId
       );
-      const captureScope =
-        captureScopeOptions.find((option) => captureScopeKey(option) === captureScopeKey(routeScope)) ??
-        captureScopeOptions[0];
       const accountProfile = shellProfileForAccountStatus(accountStatus);
       const activeSpaceId = activeSpaceIdForRoute(route);
 
@@ -79,6 +80,7 @@ export const useRouterShellProps = ({
           void shell.retryMembershipAction(actionId, spaceId);
         },
         onOpenSearch: openSearch,
+        onStartOver,
         onSubmitQuickThought: async (text: string) => {
           const draft = { kind: "thought" as const, text };
           return shell.submitCapture(text, draft, captureScope);
@@ -102,7 +104,7 @@ export const useRouterShellProps = ({
         spacesSnapshot: shell.spacesSnapshot
       };
     },
-    [accountStatus, navigate, notificationsBlocked, onRequestDeleteSpace, openSearch, route, searchOpen, setSearchOpen, shell]
+    [accountStatus, likelySpaceId, navigate, notificationsBlocked, onRequestDeleteSpace, onStartOver, openSearch, route, searchOpen, setSearchOpen, shell]
   );
 };
 
@@ -153,68 +155,42 @@ const profileInitials = (
   return initials;
 };
 
-export const captureScopeForRoute = (
-  route: MatchedAppRoute,
-  spaces: ReadonlyArray<{ id: string; name: string }> = []
-): CaptureSurfaceScopeDto => {
-  switch (route.kind) {
-    case "home":
-    case "root-redirect":
-    case "not-found":
-      return { kind: "home", label: "Home" };
-    case "spaces":
-      return { kind: "home", label: "Spaces" };
-    case "space-redirect":
-    case "space-overview":
-    case "space-projects":
-      return {
-        kind: "space",
-        label: spaces.find((space) => space.id === route.spaceId)?.name ?? "Shared Space",
-        spaceId: route.spaceId
-      };
-    case "project":
-      return {
-        kind: "project",
-        label: "Project",
-        spaceId: route.spaceId,
-        projectId: route.projectId
-      };
-  }
-};
+export const NO_CAPTURE_DESTINATION: CaptureSurfaceScopeDto = { kind: "home", label: "" };
 
-export const captureScopeOptionsForRoute = (
+const spaceScope = (space: { id: string; name: string }): CaptureSurfaceScopeDto => ({
+  kind: "space",
+  label: space.name,
+  spaceId: space.id
+});
+
+export const captureDestinationsForRoute = (
   route: MatchedAppRoute,
   spaces: ReadonlyArray<{ id: string; name: string; canPublish?: boolean }>,
   projects: ReadonlyArray<SpacesReadModelProjectDto>,
-  routeScope: CaptureSurfaceScopeDto
-): CaptureSurfaceScopeDto[] => {
-  const publishable = spaces.filter((space) => space.canPublish === true);
-  const options: CaptureSurfaceScopeDto[] = [
-    routeScope.kind === "home" ? routeScope : { kind: "home", label: "Home" },
-    ...publishable.map((space) => ({
-      kind: "space" as const,
-      label: space.name,
-      spaceId: space.id
-    }))
-  ];
-  if (route.kind === "project" && publishable.some((space) => space.id === route.spaceId)) {
-    const project = projects.find(
-      (entry) => entry.spaceId === route.spaceId && entry.sourceProjectId === route.projectId && entry.isAccessible
-    );
-    if (project) {
-      options.push({ kind: "project", label: project.name, spaceId: route.spaceId, projectId: route.projectId });
-    }
-  }
-  return options;
-};
-
-const captureScopeKey = (scope: CaptureSurfaceScopeDto): string => {
-  switch (scope.kind) {
-    case "home":
-      return `home:${scope.label}`;
-    case "space":
-      return `space:${scope.spaceId}`;
-    case "project":
-      return `project:${scope.spaceId}:${scope.projectId}`;
-  }
+  likelySpaceId: string | null
+): { current: CaptureSurfaceScopeDto; options: CaptureSurfaceScopeDto[] } => {
+  const openSpace = "spaceId" in route ? spaces.find((space) => space.id === route.spaceId) : undefined;
+  const options: CaptureSurfaceScopeDto[] = !openSpace
+    ? spaces.filter((space) => space.canPublish === true).map(spaceScope)
+    : openSpace.canPublish === true
+      ? [
+          spaceScope(openSpace),
+          ...projects
+            .filter((project) => project.spaceId === openSpace.id && project.isAccessible)
+            .sort((left, right) => left.visibleOrder - right.visibleOrder)
+            .map((project) => ({
+              kind: "project" as const,
+              label: project.name,
+              spaceId: openSpace.id,
+              projectId: project.sourceProjectId
+            }))
+        ]
+      : [];
+  const wanted =
+    route.kind === "project" ? `project:${route.spaceId}:${route.projectId}` : `space:${openSpace?.id ?? likelySpaceId}`;
+  const current =
+    options.find((option) => captureScopeKey(option) === wanted) ??
+    options[0] ??
+    (openSpace ? spaceScope(openSpace) : NO_CAPTURE_DESTINATION);
+  return { current, options };
 };

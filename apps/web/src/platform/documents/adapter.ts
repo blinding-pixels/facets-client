@@ -50,7 +50,7 @@ const embedFilesFromPage = async (ipc: FacetsIpcTransport, request: EmbedPastedF
           ...request,
           clientMutationId: `${request.clientMutationId}-${index}`,
           source: { kind: "pastedFile", fileName: file.name, bytes: encodeYdocUpdate(new Uint8Array(await file.arrayBuffer())) }
-        } }));
+        } }).catch(() => ({ embed: null, unavailableReason: null })));
   }
   return { results };
 };

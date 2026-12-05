@@ -130,6 +130,7 @@ impl SyncAuthorityProgressionHost for crate::FacetsRuntime {
     > {
         crate::HttpIdentityAssertionPublicationClient::new(
             config,
+            self.sync.relay_blocking_http_client()?,
             std::sync::Arc::clone(&self.diagnostics),
         )
     }

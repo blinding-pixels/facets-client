@@ -25,7 +25,7 @@ export interface HomeReminderView {
   reminderTimeLabel: string;
   recurrenceLabel: string | null;
   locationLabel: string | null;
-  contextLabel: string;
+  contextLabel: string | null;
   isDismissed: boolean;
 }
 

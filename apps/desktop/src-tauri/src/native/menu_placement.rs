@@ -9,6 +9,7 @@ pub(crate) fn place_application_menu_items<R: Runtime>(
     menu: &Menu<R>,
     check_for_updates: &MenuItem<R>,
     legal_notices: &MenuItem<R>,
+    settings: &MenuItem<R>,
 ) -> tauri::Result<()> {
     let app_menu = menu
         .items()?
@@ -50,6 +51,7 @@ pub(crate) fn place_application_menu_items<R: Runtime>(
     )?)?;
     app_menu.insert(check_for_updates, 1)?;
     app_menu.insert(legal_notices, 3)?;
+    app_menu.insert(settings, 3)?;
     Ok(())
 }
 
@@ -59,6 +61,7 @@ pub(crate) fn place_application_menu_items<R: Runtime>(
     menu: &Menu<R>,
     check_for_updates: &MenuItem<R>,
     legal_notices: &MenuItem<R>,
+    settings: &MenuItem<R>,
 ) -> tauri::Result<()> {
     let help_menu = menu
         .get(tauri::menu::HELP_SUBMENU_ID)
@@ -75,5 +78,6 @@ pub(crate) fn place_application_menu_items<R: Runtime>(
 
     help_menu.append(check_for_updates)?;
     help_menu.append(legal_notices)?;
+    help_menu.append(settings)?;
     Ok(())
 }

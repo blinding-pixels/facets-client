@@ -50,7 +50,7 @@ struct AccountDeletionSection: View {
             Button("Use recovery phrase instead", role: .destructive) { delete(.recoveryPhrase) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text((AccountWords.stillBilling(state.stillBilling).map { $0 + " " } ?? "") + "Your account and backups are removed from Facets’ servers. All your devices are signed out. Changes that haven’t synced yet won’t sync. Everything on this iPhone stays, read-only. This can’t be undone.")
+            Text((AccountWords.stillBilling(state.stillBilling).map { $0 + " " } ?? "") + "Your account and backups are removed from Facets’ servers. All your devices are signed out. Changes that haven’t synced yet won’t sync. Everything on this iPhone stays, read-only, until you start over. This can’t be undone.")
         }
     }
 

@@ -51,7 +51,9 @@ impl<H: BackupRuntimeHost + ?Sized> RuntimeBackup<'_, H> {
             .configured_cloud_relay_config_with_fence()
             .await
             .map_err(|error| error.diagnostic_class())?;
-        let listed = facets_sync::HttpRelayClient::new(configured.relay_config)
+        let listed = self
+            .host
+            .configured_relay_http_client(configured.relay_config)
             .map_err(relay)?
             .available_data_backups_async()
             .await

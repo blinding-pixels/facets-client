@@ -52,7 +52,7 @@ pub use api::{
     RecipientInviteAdmission,
 };
 pub use claim_processing::{
-    claimed_invite_already_applied, envelope_crypto_error_diagnostic_class,
+    account_check_retries, claimed_invite_already_applied, envelope_crypto_error_diagnostic_class,
 };
 pub use discovery::{
     DeliveredInviteDiscoveryPackageSnapshot, DeliveredInviteDiscoveryPackageState,

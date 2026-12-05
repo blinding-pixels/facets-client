@@ -14,6 +14,13 @@ pub(super) fn facets_preview_capture(
 
 #[tauri::command]
 #[specta::specta]
+pub(super) fn facets_warm_capture_parser(app: tauri::AppHandle<Wry>) {
+    let host = DesktopCommandHost::new(&app);
+    tauri::async_runtime::spawn_blocking(move || facets_host::facets_warm_capture_parser(&host));
+}
+
+#[tauri::command]
+#[specta::specta]
 pub(super) fn facets_event_end_after_start_moves(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::CaptureEventEndRequestDto,

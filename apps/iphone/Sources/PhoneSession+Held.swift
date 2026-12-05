@@ -8,7 +8,7 @@ enum HeldRead: Hashable {
     case documents(spaceId: String, projectId: String)
     case files(spaceId: String, projectId: String?)
     case preview(fileId: String, spaceId: String, projectId: String?)
-    case accountStatus, syncActivity, backup, devices, settings, invites
+    case accountStatus, syncActivity, backup, devices, accountStorage, settings, invites
 }
 
 enum HeldReads {
@@ -56,7 +56,7 @@ extension PhoneSession {
     }
 
     private var everyRead: Set<HeldRead> {
-        var reads: Set<HeldRead> = [.accountStatus, .syncActivity, .backup, .devices, .settings, .invites]
+        var reads: Set<HeldRead> = [.accountStatus, .syncActivity, .backup, .devices, .accountStorage, .settings, .invites]
         for space in today.spaces where space.membershipStatus != .joining {
             reads.formUnion([.records(spaceId: space.spaceId), .week(spaceId: space.spaceId, of: nil), .files(spaceId: space.spaceId, projectId: nil)])
             if space.isActive { reads.formUnion([.space(spaceId: space.spaceId), .storage(spaceId: space.spaceId)]) }
@@ -82,6 +82,7 @@ extension PhoneSession {
         case .syncActivity: return await syncActivity()
         case .backup: return await cloudBackupStatus()
         case .devices: return await devices()
+        case .accountStorage: return await accountStorage()
         case .settings: return await accountSettings()
         case .invites: return await receivedInvites()
         }

@@ -58,7 +58,7 @@ export const OnboardingScreen = ({
   const isMountedRef = useRef(true);
   const unlockKeyRequestInFlightRef = useRef(false);
   const finishRequestInFlightRef = useRef(false);
-  const activeStep = activeOnboardingStep(status, hasStarted, stagedProfileIntent);
+  const activeStep = activeOnboardingStep(status, hasStarted, hasBegunBootstrap, stagedProfileIntent);
   const completedSteps = completedOnboardingSteps(status, stagedProfileIntent);
   const isFinishing = finishAction !== null;
   const isOpeningSync = finishAction === "sync";
@@ -297,6 +297,7 @@ const OnboardingStatusStep = ({
 
 const emptyStatus: AccountBootstrapStatusDto = {
   retirementReason: null,
+  firstRunStep: null,
   localBootstrapState: "uninitialized",
   onboardingComplete: false,
   account: null,
@@ -324,10 +325,11 @@ const emptyStatus: AccountBootstrapStatusDto = {
 const activeOnboardingStep = (
   status: AccountBootstrapStatusDto | null,
   hasStarted: boolean,
+  hasBegunBootstrap: boolean,
   stagedProfileIntent: SaveProfileRegistrationIntentRequestDto | null
 ): OnboardingStepId => {
   if (!status || status.localBootstrapState === "uninitialized") {
-    return "profile";
+    return hasBegunBootstrap ? "unlock" : "profile";
   }
   if (status.localBootstrapState === "binding-unlock-key") {
     return "unlock";

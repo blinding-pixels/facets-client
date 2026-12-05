@@ -24,7 +24,7 @@ struct AccountSheet: View {
                         LabeledContent("Account ID", value: id.count <= 12 ? id : "\(id.prefix(6))…\(id.suffix(4))")
                             .accessibilityValue(id)
                     }
-                    RetiredNotice(reason: session.retirement)
+                    RetiredNotice(session: session)
                 }
                 Section {
                     NavigationLink("Name") { ProfileNameView(session: session) }
@@ -44,6 +44,7 @@ struct AccountSheet: View {
                     Button("Add a device") { Task { await session.addDevice() } }
                         .accessibilityHint("Shows a code your new phone or Mac scans.")
                 }
+                AccountStorageSection(session: session)
                 Section {
                     NavigationLink("Lock") { LockSettingsView(session: session) }
                     Button("Lock Facets") {
@@ -135,7 +136,6 @@ struct LegalNoticesView: View {
                         .accessibilityAddTraits(paragraph.hasPrefix("#") ? .isHeader : [])
                 }
             }
-            .textSelection(.enabled)
             .padding()
         }
         .inlineTitle("Open-source licenses")

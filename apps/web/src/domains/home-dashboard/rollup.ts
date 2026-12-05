@@ -4,7 +4,11 @@ import { buildDailyBriefProjection } from "./dailyBrief";
 import { compareByIsoThenId, parseIso } from "../home-read-model";
 import type { HomeDailyBriefProjection, HomeDashboardDailyData } from "./types";
 
-export const buildHomeDailyBrief = (today: SpaceOperationalDaysDto | null, now: Date): HomeDailyBriefProjection => {
+export const buildHomeDailyBrief = (
+  today: SpaceOperationalDaysDto | null,
+  now: Date,
+  spaceNames: ReadonlyMap<string, string> = new Map()
+): HomeDailyBriefProjection => {
   const data: HomeDashboardDailyData = {
     dayEvents: [],
     timedTasks: [],
@@ -21,6 +25,7 @@ export const buildHomeDailyBrief = (today: SpaceOperationalDaysDto | null, now: 
         recordId: item.recordId,
         title: item.title,
         spaceId: item.spaceId,
+        spaceName: spaceNames.get(item.spaceId) ?? null,
         sourceProjectId: item.sourceProjectId,
         occurrence: item.occurrence
       };
@@ -29,12 +34,12 @@ export const buildHomeDailyBrief = (today: SpaceOperationalDaysDto | null, now: 
         data.dayEvents.push({ ...summary, startAtIso: at, endAtIso: item.endsAt ?? day.endsAt, at: item.at, endsAt: item.endsAt });
       } else if (item.kind === "task") {
         const task = { ...summary, dueAtIso: at };
-        if (item.overdue) {
-          data.overdueTasks.push(task);
+        if (item.backlog) {
+          (item.overdue ? data.overdueTasks : data.untimedTasks).push(task);
         } else if (item.open) {
-          (item.at === null ? data.untimedTasks : data.timedTasks).push(task);
+          data.timedTasks.push(task);
         }
-      } else if (item.overdue) {
+      } else if (item.backlog) {
         data.overdueReminders.push({ ...summary, remindAtIso: at });
       } else if (item.open && item.upcoming) {
         data.timedReminders.push({ ...summary, remindAtIso: at });

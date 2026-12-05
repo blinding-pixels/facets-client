@@ -9,6 +9,7 @@ export type AccountBootstrapStatusDto = {
 	profile: ProfileMetadataDto | null,
 	avatar: ProfileAvatarStatusDto,
 	retirementReason: DeviceRetirementReasonDto | null,
+	firstRunStep: FirstRunStepDto | null,
 };
 
 export type AccountLinkStateDto = "not-linked" | "linked" | "link-unavailable" | "restore-relink-required";
@@ -32,6 +33,7 @@ export type AccountStatusDto = { scope: "locked-bootstrap"; localBootstrapState:
 	profile: ProfileMetadataDto | null,
 	avatar: ProfileAvatarStatusDto,
 	retirementReason: DeviceRetirementReasonDto | null,
+	firstRunStep: FirstRunStepDto | null,
 };
 
 export type AccountVaultBindingStatementDto = {
@@ -105,6 +107,12 @@ export type CreateSyncLinkChallengeRequestDto = {
 };
 
 export type DeviceRetirementReasonDto = "account-deleted" | "signed-out-of-account";
+
+export type FinishFirstRunStepRequestDto = {
+	step: FirstRunStepDto,
+};
+
+export type FirstRunStepDto = "notifications" | "first-space";
 
 export type HostMaterialStateDto = "not-exposed";
 
@@ -216,7 +224,7 @@ export type RecoveryPhraseWordSlotDto = {
 	expectedWordLength: number,
 };
 
-export type RelayUnavailableReasonDto = "facets-relay-url-not-configured" | "local-unlock-required" | "account-binding-required" | "account-verification-required" | "workspace-grant-required" | "runtime-material-required" | "sync-reconnecting" | "runtime-paused" | "sync-service-disabled" | "sync-service-stopped" | "sync-service-error";
+export type RelayUnavailableReasonDto = "facets-relay-url-not-configured" | "local-unlock-required" | "account-binding-required" | "account-verification-required" | "workspace-grant-required" | "runtime-material-required" | "sync-reconnecting" | "runtime-paused" | "sync-service-disabled" | "sync-service-stopped" | "sync-service-error" | "app-update-required";
 
 export type SaveProfileRegistrationIntentRequestDto = {
 	profile: ProfileMetadataDto,
@@ -250,7 +258,7 @@ export type SyncLinkOutcomeStatusDto = "pending" | "completed" | "unavailable";
 
 export type SyncLinkUnavailableReasonDto = "sync-link-url-untrusted" | "external-browser-unavailable" | "sync-link-service-unavailable" | "sync-link-acknowledgement-invalid" | "sync-link-invalid" | "sync-link-stale" | "sync-link-expired" | "sync-link-challenge-missing" | "sync-link-conflict" | "sync-link-subject-mismatch" | "local-unlock-required" | "local-store-locked" | "local-store-not-open" | "local-onboarding-required" | "account-authority-required";
 
-export type SyncServicePhaseDto = "disabled" | "local-only" | "waiting-for-unlock" | "waiting-for-account" | "waiting-for-verification" | "waiting-for-grant" | "waiting-for-runtime-material" | "waiting-for-relay" | "connecting" | "online" | "paused" | "backoff" | "error" | "stopped";
+export type SyncServicePhaseDto = "disabled" | "local-only" | "waiting-for-unlock" | "waiting-for-account" | "waiting-for-verification" | "waiting-for-grant" | "waiting-for-runtime-material" | "waiting-for-relay" | "connecting" | "online" | "paused" | "backoff" | "error" | "stopped" | "update-required";
 
 export type SyncStateDto = "offline" | "online" | "error";
 

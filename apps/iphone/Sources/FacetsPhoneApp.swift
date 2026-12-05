@@ -2,8 +2,6 @@ import SwiftUI
 import UIKit
 
 enum PhoneApp {
-    @MainActor static var inFront: Bool { UIApplication.shared.applicationState == .active }
-
     static func open(_ url: URL) async { await UIApplication.shared.open(url) }
 
     static var keyWindow: UIWindow? {
@@ -15,8 +13,10 @@ final class PhonePlatform: NativePlatform, @unchecked Sendable {
     weak var session: PhoneSession?
 
     func runtimeUpdated(editorEventJson: String) {
-        DocumentEditorHost.runtimeUpdated(editorEventJson)
-        Task { @MainActor in await self.session?.refresh() }
+        Task { @MainActor in
+            self.session?.documentEditor.runtimeUpdated(editorEventJson)
+            await self.session?.refresh()
+        }
     }
 
     func openFile(path: String) -> Bool {
@@ -51,6 +51,12 @@ final class PhonePlatform: NativePlatform, @unchecked Sendable {
 
     func remindersWithdrawn() {
         Task { @MainActor in await self.session?.notifications.withdrawAll() }
+    }
+
+    func showNotification(notificationId: String, title: String, body: String, opensPendingInvites: Bool) {
+        Task { @MainActor in
+            await self.session?.showNotice(notificationId, title: title, body: body, opensPendingInvites: opensPendingInvites)
+        }
     }
 }
 
@@ -102,7 +108,10 @@ struct PhoneRoot: View {
     @State private var stayAwake = UIBackgroundTaskIdentifier.invalid
 
     var body: some View {
-        content
+        ZStack {
+            content.zIndex(session.phase == .locked ? 1 : 0)
+            BlossomCover(open: blossomOpen, ready: session.phase == .ready && !session.busy)
+        }
             .headerProminence(.increased)
             .alert("Facets", isPresented: Binding(get: { session.problem != nil }, set: { if !$0 { session.problem = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -110,7 +119,7 @@ struct PhoneRoot: View {
                 Text(session.problem ?? "")
             }
             .fullScreenCover(item: Binding(get: { session.recoveryPrompt }, set: { _ in })) { prompt in
-                RecoveryPhraseView(prompt: prompt) { session.answerRecoveryPrompt($0) }
+                RecoveryPhraseView(session: session, prompt: prompt) { session.answerRecoveryPrompt($0) }
             }
             .sheet(item: Binding(get: { session.linkPrompt }, set: { _ in })) { prompt in
                 LinkCodeView(prompt: prompt) { session.answerLinkPrompt($0) }
@@ -119,7 +128,10 @@ struct PhoneRoot: View {
             .phoneLook()
             .environment(\.locale, session.timeLocale)
             .environment(\.timeZone, session.today.zone)
-            .task { await session.refresh() }
+            .task {
+                await session.refresh()
+                session.documentEditor.start()
+            }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .background:
@@ -149,6 +161,14 @@ struct PhoneRoot: View {
         guard stayAwake != .invalid else { return }
         UIApplication.shared.endBackgroundTask(stayAwake)
         stayAwake = .invalid
+    }
+
+    private var blossomOpen: Bool? {
+        switch session.phase {
+        case .locked: false
+        case .ready: true
+        default: nil
+        }
     }
 
     @ViewBuilder private var content: some View {

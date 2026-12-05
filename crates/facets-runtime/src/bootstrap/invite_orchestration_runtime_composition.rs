@@ -187,6 +187,10 @@ impl InviteArrivalPresentationHost for FacetsRuntime {
         self.runtime_authority()
             .background_enqueue_invite_processed_notification(invite_id)
     }
+    fn background_enqueue_invite_received_notification(&self, invite_id: &str) {
+        self.runtime_authority()
+            .background_enqueue_invite_received_notification(invite_id)
+    }
     fn background_enqueue_invite_accepted_notification(
         &self,
         invite_id: &str,
@@ -533,7 +537,7 @@ impl InviteOrchestrationRuntimeHost for FacetsRuntime {
         impl crate::InvitePackageRelayTransport<Error = facets_sync::RelayClientError> + Send + 'static,
         facets_sync::RelayClientError,
     > {
-        crate::HttpInvitePackageRelayClient::new(
+        self.sync.configured_invite_relay_http_client(
             config,
             crate::bootstrap::invite_relay_jwks_fetch(),
             std::sync::Arc::clone(&self.diagnostics),
@@ -557,6 +561,7 @@ impl InviteOrchestrationRuntimeHost for FacetsRuntime {
     > {
         crate::cloud_session::BlockingMembershipPreflightClient::prepare(
             std::sync::Arc::clone(&self.diagnostics),
+            &*self.sync.relay_blocking_http_client()?,
             config,
             space_id,
             request,
@@ -573,6 +578,7 @@ impl InviteOrchestrationRuntimeHost for FacetsRuntime {
     > {
         crate::cloud_session::BlockingEpochReservationClient::prepare(
             std::sync::Arc::clone(&self.diagnostics),
+            &*self.sync.relay_blocking_http_client()?,
             config,
             space_id,
             request,
@@ -581,6 +587,7 @@ impl InviteOrchestrationRuntimeHost for FacetsRuntime {
     fn prepare_membership_reconciliation(&self, config: &facets_sync::RelayClientConfig, space_id: &facets_sync::SpaceId, request: facets_sync::SpaceMembershipReconciliationRequest) -> Result<impl facets_runtime_foundation::cloud_session::transport::BlockingMembershipReconciliationTransport, facets_sync::RelayClientError>{
         crate::cloud_session::BlockingMembershipReconciliationClient::prepare(
             std::sync::Arc::clone(&self.diagnostics),
+            &*self.sync.relay_blocking_http_client()?,
             config,
             space_id,
             request,
@@ -595,13 +602,13 @@ impl InviteOrchestrationRuntimeHost for FacetsRuntime {
         crate::InviteAdmissionRefusal,
     > {
         let assertions =
-            crate::HttpIdentityAssertionPublicationClient::new(configured.relay_config.clone(), std::sync::Arc::clone(&self.diagnostics))
+            self.sync.relay_blocking_http_client().and_then(|client| crate::HttpIdentityAssertionPublicationClient::new(configured.relay_config.clone(), client, std::sync::Arc::clone(&self.diagnostics)))
                 .map_err(|error| {
 
 self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::RELAY_CLIENT_CREATE, crate::RuntimeDiagnosticErrorClass::INVITE_UPLOAD_SECURITY_PREADMISSION_ASSERTION_RELAY_CLIENT, crate::diagnostics::runtime_relay_diagnostic_class(error.diagnostic_class()), false);
 crate::InviteAdmissionRefusal::RelayConfigInvalid
 })?;
-        let invites = crate::HttpInvitePackageRelayClient::new(
+        let invites = self.sync.configured_invite_relay_http_client(
             configured.relay_config,
             crate::bootstrap::invite_relay_jwks_fetch(),
             std::sync::Arc::clone(&self.diagnostics),

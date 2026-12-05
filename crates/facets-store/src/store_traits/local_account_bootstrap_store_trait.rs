@@ -18,6 +18,12 @@ pub trait LocalAccountBootstrapStore: Send {
         &mut self,
     ) -> Result<Option<StoredLocalAccountBootstrapRecord>, StoreError>;
 
+    fn finish_first_run_step(
+        &mut self,
+        facets_account_id: &str,
+        step: crate::FirstRunStep,
+    ) -> Result<(), StoreError>;
+
     fn load_account_deletion_request(
         &mut self,
         facets_account_id: &str,

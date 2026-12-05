@@ -1,7 +1,7 @@
-export type StreamKind = "task" | "event" | "thought" | "activity";
+export type StreamKind = "task" | "event" | "reminder" | "notification";
 export type StreamScope = "relevant" | "all";
 export type StreamSortMode = "due" | "updated";
-export type StreamTypeFilter = "all" | "tasks" | "events";
+export type StreamTypeFilter = "all" | "tasks" | "events" | "reminders";
 
 export interface StreamRecord {
   id: string;
@@ -9,9 +9,7 @@ export interface StreamRecord {
   body?: string | null;
   kind: StreamKind;
   sourceLabel?: string | null;
-  createdAtText: string;
-  updatedAtText: string;
-  dueAtText?: string | null;
+  whenText: string | null;
   dueSortKey?: string | null;
   updatedSortKey: string;
   spaceId?: string | null;
@@ -19,6 +17,7 @@ export interface StreamRecord {
   projectId?: string | null;
   projectName?: string | null;
   seen?: boolean;
+  done?: boolean;
   relevance: StreamScope;
 }
 
@@ -28,12 +27,10 @@ export interface HomeStreamItemView {
   body: string | null;
   kind: StreamKind;
   kindLabel: string;
-  sourceLabel: string;
-  createdAtLabel: string;
-  updatedAtLabel: string;
-  dueLabel: string | null;
+  sourceLabel: string | null;
   timestampLabel: string;
   isUnseen: boolean;
+  isDone: boolean;
 }
 
 export interface StreamProjection {

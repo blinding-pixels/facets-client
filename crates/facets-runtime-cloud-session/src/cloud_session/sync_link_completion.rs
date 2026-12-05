@@ -69,6 +69,7 @@ pub(crate) fn sync_link_error_reason(error: &RelayClientError) -> &'static str {
         RelayErrorCode::InvalidRequest => "sync-link-invalid",
         RelayErrorCode::DeviceRelinkRequired => "sync-link-device-relink-required",
         RelayErrorCode::VerificationRequired => "sync-link-verification-required",
+        RelayErrorCode::UpdateRequired => "app-update-required",
         RelayErrorCode::ScopeDenied
         | RelayErrorCode::ScopeClosed
         | RelayErrorCode::MemberRemoved

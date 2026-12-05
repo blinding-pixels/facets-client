@@ -4,6 +4,7 @@ import UIKit
 
 enum SetupStep: Equatable {
     case welcome, profile, unlockKey, recoveryPhrase, finish
+    case firstRun(FirstRunStepDto)
 }
 
 enum PhonePhase: Equatable {
@@ -24,13 +25,23 @@ struct TodayState {
     var dayStartsAt: String?
     var zone = Instant.zone(nil)
     var items: [TodayItem] = []
+    var backlog: [TodayItem] = []
+    var openToday: [String: UInt32]?
     var unreadSpaces = 0
     var captureSpaceId: String?
     var nextHour: String?
-    var changesAt: String?
 
     var spaces: [SpacesReadModelSpaceDto] { model?.spaces ?? [] }
     var publishableSpaces: [SpacesReadModelSpaceDto] { spaces.filter(\.canPublish) }
+
+    func todayWords(_ space: SpacesReadModelSpaceDto) -> String? {
+        guard [.active, .frozen, .viewOnly].contains(space.standing), let openToday else { return nil }
+        return switch openToday[space.spaceId] {
+        case nil: "Couldn't read today"
+        case 0?: "Nothing today"
+        case let count?: "\(count) today"
+        }
+    }
 
     func captureSpace(picked: String?) -> SpacesReadModelSpaceDto? {
         publishableSpaces.first { $0.spaceId == picked } ?? publishableSpaces.first { $0.spaceId == captureSpaceId }
@@ -41,6 +52,8 @@ struct TodayState {
 final class PhoneSession: ObservableObject {
     @Published private(set) var phase: PhonePhase = .starting {
         didSet {
+            if oldValue == .locked, phase == .ready { sounds.play(.unlock) }
+            if oldValue == .ready, phase == .locked { sounds.play(.lock) }
             guard phase != .ready else { return }
             heldPass?.cancel()
             heldPass = nil
@@ -70,7 +83,10 @@ final class PhoneSession: ObservableObject {
     @Published var scratchPads: [String: ScratchDraft] = [:]
     @Published var typedText: [String: String] = [:]
     @Published private(set) var addSheetOpen = false
+    @Published var showingPendingInvites = false
+    @Published private(set) var addInto: SpaceScope?
     @Published private(set) var remindersWontAlert = false
+    @Published private(set) var notificationsUndecided = false
     @Published private(set) var signInClosings = 0
     @Published private(set) var deviceSettings: DeviceSettingsDto?
 
@@ -82,10 +98,13 @@ final class PhoneSession: ObservableObject {
     private var pendingLinkPrompt: LinkCodePrompt?
     private var pendingPhraseEntry: PhraseEntryPrompt?
     let notifications = ReminderNotifications()
+    let sounds = FacetsSounds(cornersMs: BlossomDesign.cornersMs)
+    private var notificationSound: String?
     private var setupReached = SetupStep.welcome
+    private let firstSpaceMutationId = "space-\(UUID().uuidString)"
     private var pushToken: String?
     private var registeredToken: String?
-    var closingEditors: Set<DocumentEditorHost> = []
+    lazy var documentEditor = DocumentEditorHost(session: self)
     @Published var heldReads: [HeldRead: Any] = [:]
     var heldAsks: Set<HeldRead> = []
     var heldPass: Task<Void, Never>?
@@ -104,12 +123,15 @@ final class PhoneSession: ObservableObject {
             phase = .unavailable(unavailable.words)
         case let .success((backend, status)):
             self.backend = backend
+            let opened = phase != .ready
             phase = phase(for: status, backend: backend)
+            if phase == .setup(.firstRun(.notifications)), await notifications.decided(), await finishFirstRun(.notifications) { return }
             if locks { await loadDeviceSettings() }
             if phase == .ready {
+                if opened { await loadSounds() }
                 await loadToday()
+                Task.detached(priority: .utility) { [host] in try? await host.facetsWarmCaptureParser() }
                 await readAddDraft()
-                await offerAlerts()
             }
         }
     }
@@ -134,9 +156,15 @@ final class PhoneSession: ObservableObject {
             lockedRecoveryAvailable = false
             if status.accountLink.state == .linked { Task { await registerPushes() } }
             if backend.state == .paused { return .gate(.grantRevoked) }
-            if status.onboardingComplete { return .ready }
+            if status.onboardingComplete { return status.firstRunStep.map { .setup(.firstRun($0)) } ?? .ready }
             return .setup(status.recoveryPhrase.confirmedAt == nil ? .recoveryPhrase : .finish)
         }
+    }
+
+    func startOver() async {
+        setupReached = .welcome
+        await run(.startOver)
+        if phase != .setup(.welcome) { problem = AccountWords.startOverFailed }
     }
 
     func startFresh() {
@@ -183,6 +211,28 @@ final class PhoneSession: ObservableObject {
         defer { busy = false }
         await read(refusal: CommandWords.refusal) { try await host.facetsAccountSaveProfileIntent(request: .init(profile: profile)) }
         await refresh()
+    }
+
+    @discardableResult func finishFirstRun(_ step: FirstRunStepDto) async -> Bool {
+        busy = true
+        defer { busy = false }
+        let finished = await read(refusal: CommandWords.refusal) {
+            try await host.facetsAccountFinishFirstRunStep(request: .init(step: step))
+        }.value != nil
+        await refresh()
+        return finished
+    }
+
+    func turnOnNotifications() async {
+        remindersWontAlert = !(await notifications.allowed(asking: true))
+        notificationsUndecided = false
+        if phase == .setup(.firstRun(.notifications)) { await finishFirstRun(.notifications) } else { await rescheduleReminders() }
+    }
+
+    func createFirstSpace(named name: String) async {
+        guard !name.isEmpty else { return problem = "Space name is required." }
+        guard await createSpace(named: name, clientMutationId: firstSpaceMutationId) != nil else { return }
+        await finishFirstRun(.firstSpace)
     }
 
     func present(_ prompt: RecoveryPrompt) { recoveryPrompt = prompt }
@@ -280,7 +330,12 @@ final class PhoneSession: ObservableObject {
         await refresh()
     }
 
-    private var locks: Bool { phase == .ready || phase == .setup(.recoveryPhrase) || phase == .setup(.finish) }
+    private var locks: Bool {
+        switch phase {
+        case .ready, .setup(.recoveryPhrase), .setup(.finish), .setup(.firstRun): true
+        default: false
+        }
+    }
 
     func leftApp() { lockTimer.left() }
 
@@ -289,7 +344,6 @@ final class PhoneSession: ObservableObject {
             await lock()
         } else if phase == .ready {
             await read { try await host.appReturned() }
-            await offerAlerts()
             await loadToday()
         }
     }
@@ -307,13 +361,15 @@ final class PhoneSession: ObservableObject {
         }).value else { return }
         let spaces = snapshot.spaces?.spaces ?? []
         let names = Dictionary(spaces.map { ($0.spaceId, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let items = (onDay.overdue.flatMap(\.items) + (onDay.days.first?.items ?? [])).map { TodayItem($0, spaceName: names[$0.spaceId] ?? "") }
         today = TodayState(
             name: snapshot.profile?.profile.name ?? "", model: snapshot.spaces,
             thoughts: snapshot.home?.quickThoughts ?? [], notifications: snapshot.home?.notifications ?? [],
             sync: await read { try await self.host.facetsSyncStatus() }.value, dayStartsAt: onDay.days.first?.startsAt,
             zone: Instant.zone(onDay.timeZone),
-            items: (onDay.overdue.flatMap(\.items) + (onDay.days.first?.items ?? [])).map { TodayItem($0, spaceName: names[$0.spaceId] ?? "") },
-            unreadSpaces: Int(onDay.unreadableSpaces), captureSpaceId: onDay.captureSpaceId, nextHour: onDay.nextHour, changesAt: onDay.changesAt)
+            items: items.filter { !$0.backlog }, backlog: items.filter(\.backlog),
+            openToday: Dictionary(onDay.openToday.filter { $0.sourceProjectId == nil }.map { ($0.spaceId, $0.count) }, uniquingKeysWith: +),
+            unreadSpaces: Int(onDay.unreadableSpaces), captureSpaceId: onDay.captureSpaceId, nextHour: onDay.nextHour)
         revision += 1
         refreshHeld()
         Task { await rescheduleReminders() }
@@ -337,12 +393,6 @@ final class PhoneSession: ObservableObject {
         guard let token = pushToken, token != registeredToken, retirement == nil else { return }
         guard await read({ try await self.host.registerForPushes(apnsToken: token, development: Self.pushesInDevelopment) }).value == true else { return }
         registeredToken = token
-        await offerAlerts()
-    }
-
-    private func offerAlerts() async {
-        guard registeredToken != nil, phase == .ready, PhoneApp.inFront else { return }
-        await reminderWrites.run { await self.replaceReminders(asking: true) }
     }
 
     private static let pushesInDevelopment: Bool = {
@@ -372,9 +422,17 @@ final class PhoneSession: ObservableObject {
             }
         }) { try await host.reminderAlertAction(request: request, withinMs: 25_000) }
         if let words = answer.words {
-            await read { try await self.notifications.notApplied(title, words: words) }
+            await read { try await self.notifications.notApplied(title, words: words, sound: self.notificationSound) }
         }
         await rescheduleReminders()
+    }
+
+    func showNotice(_ notificationId: String, title: String, body: String, opensPendingInvites: Bool) async {
+        let show = deviceSettings?.notificationShow ?? .nothing
+        await read {
+            try await self.notifications.notice(notificationId, title: title, body: body, show: show,
+                                                opensPendingInvites: opensPendingInvites)
+        }
     }
 
     func rescheduleReminders() async {
@@ -385,11 +443,23 @@ final class PhoneSession: ObservableObject {
         await reminderWrites.settled()
     }
 
-    private func replaceReminders(asking: Bool = false) async {
+    private func replaceReminders() async {
         guard let upcoming = await read({ try await self.host.facetsRemindersQueryUpcoming() }).value,
               let settings = await read({ try await self.host.deviceSettings() }).value else { return }
-        let alerts = await notifications.replaceAll(with: upcoming.reminders.map(ScheduledReminder.init), show: settings.notificationShow, asking: asking)
-        remindersWontAlert = !alerts
+        remindersWontAlert = !(await notifications.replaceAll(with: upcoming.reminders.map(ScheduledReminder.init), show: settings.notificationShow, sound: notificationSound))
+        notificationsUndecided = !(await notifications.decided())
+    }
+
+    func loadSounds() async {
+        let settings = await read(onScreen: true) {
+            try await self.host.facetsAccountQuerySettings(request: .init(deviceTimeZone: TimeZone.current.identifier))
+        }.value
+        guard case let .onOff(on)? = settings?.settings.first(where: { $0.setting == .sounds })?.value, sounds.turn(on) else { return }
+        notificationSound = await read(onScreen: true) {
+            try await self.host.facetsNotificationSoundSave(request: .init(
+                samples: on ? self.sounds.notification : nil, sampleRate: UInt32(SoundVoice.sampleRate)))
+        }.value?.fileName
+        await rescheduleReminders()
     }
 
     private func loadDeviceSettings() async {
@@ -409,9 +479,14 @@ final class PhoneSession: ObservableObject {
         if notificationShow != nil { await rescheduleReminders() }
     }
 
-    func openAddSheet(_ kind: AddKind?) {
+    func openAddSheet(_ kind: AddKind?, into scope: SpaceScope? = nil) {
         addSheetOpen = true
+        addInto = scope
         if addForm == nil { addForm = AddForm() }
+        if let scope {
+            addForm?.spaceId = scope.spaceId
+            addForm?.projectId = scope.projectId
+        }
         if let kind, var form = addForm { form.pick(kind); keepAddForm(form) }
     }
 
@@ -442,6 +517,7 @@ final class PhoneSession: ObservableObject {
 
     func closeAddSheet() {
         addSheetOpen = false
+        addInto = nil
         addForm = nil
         keepAddDraft(nil)
     }
@@ -459,10 +535,10 @@ final class PhoneSession: ObservableObject {
         Task { await addDraftWrites.run { await self.read { try await self.host.saveAddDraft(draft: draft) } } }
     }
 
-    func createSpace(named name: String) async -> String? {
+    func createSpace(named name: String, clientMutationId: String = "space-\(UUID().uuidString)") async -> String? {
         let created = await read(refusal: { ($0.denialReason ?? $0.unavailableReason).map(SpaceWords.refusal) }) {
             try await host.facetsSpacesCreateSpace(
-                request: .init(name: name, clientMutationId: "space-\(UUID().uuidString)", presentation: nil))
+                request: .init(name: name, clientMutationId: clientMutationId, presentation: nil))
         }
         await loadToday()
         return created.value?.spaceId
@@ -500,6 +576,7 @@ final class PhoneSession: ObservableObject {
                 locale: Locale.current.identifier, scope: .home(label: "Home"), captureApplyCapability: nil))
         }
         await loadToday()
+        if saved.value != nil { sounds.play(.done) }
         return saved.value != nil
     }
 
@@ -518,6 +595,7 @@ final class PhoneSession: ObservableObject {
         do {
             let value = try await body()
             guard let refused = refusal(value) else { return .success(value) }
+            sounds.play(.error)
             words = refused
         } catch NativeBridgeError.Locked {
             await refresh()

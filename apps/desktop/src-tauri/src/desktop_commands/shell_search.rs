@@ -12,6 +12,15 @@ pub(super) fn facets_shell_open_legal_page(
 
 #[tauri::command]
 #[specta::specta]
+pub(super) fn facets_notification_sound_save(
+    app: tauri::AppHandle<Wry>,
+    request: facets_ipc::NotificationSoundSaveRequestDto,
+) -> facets_ipc::NotificationSoundDto {
+    facets_host::facets_notification_sound_save(&DesktopCommandHost::new(&app), request)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub(super) fn facets_shell_query_profile(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::QueryShellProfileRequestDto,
@@ -53,4 +62,20 @@ pub(super) fn facets_shell_dismiss_quick_thought(
     request: facets_ipc::DismissShellQuickThoughtRequestDto,
 ) -> facets_ipc::ShellMutationResultDto {
     facets_host::facets_shell_dismiss_quick_thought(&DesktopCommandHost::new(&app), request)
+}
+
+#[derive(Debug, Clone, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct MenuShortcutsRequestDto {
+    enabled: Vec<String>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub(super) fn facets_window_set_menu_shortcuts(
+    app: tauri::AppHandle<Wry>,
+    items: tauri::State<'_, crate::shell::MenuShortcutItems<Wry>>,
+    request: MenuShortcutsRequestDto,
+) {
+    items.enable_only(&app, &request.enabled);
 }

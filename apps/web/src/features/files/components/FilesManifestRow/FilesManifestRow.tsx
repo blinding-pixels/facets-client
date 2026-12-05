@@ -26,7 +26,7 @@ export const FilesManifestRow = ({
         {file.plaintextSizeLabel}
       </span>
       <span className="text-body-sm text-text-secondary">
-        {file.materializationLabel} · Updated {file.updatedAtLabel}
+        {file.materializationLabel ? `${file.materializationLabel} · ` : ""}Updated {file.updatedAtLabel}
       </span>
       <span className="text-body-sm text-text-secondary">{file.uploadLabel}</span>
     </button>

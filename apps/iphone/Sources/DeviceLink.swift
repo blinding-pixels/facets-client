@@ -93,11 +93,11 @@ struct LinkCodeView: View {
                 } else {
                     Section {
                         if let cameraNote { Text(cameraNote).foregroundStyle(Tokens.Tint.secondary) }
-                        TextField("Code from your other device", text: $typed)
+                        TextField("Link code", text: $typed)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                         Button("Link") { answer(.entered(code: typed.trimmingCharacters(in: .whitespacesAndNewlines))) }
-                            .facetsButton(prominent: true)
+                            .facetsRowButton()
                             .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }

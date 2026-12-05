@@ -82,6 +82,10 @@ pub(super) fn relay_status_from_sync_service_status(
             RelayReadinessStateDto::Unavailable,
             Some(RelayUnavailableReasonDto::SyncServiceStopped),
         ),
+        RuntimeSyncServicePhase::UpdateRequired => (
+            RelayReadinessStateDto::Unavailable,
+            Some(RelayUnavailableReasonDto::UpdateRequired),
+        ),
     };
     RelayReadinessDto {
         state,

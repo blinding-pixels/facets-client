@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FacetsButton: ButtonStyle {
     let prominent: Bool
+    var fillsRow = false
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -11,7 +12,7 @@ struct FacetsButton: ButtonStyle {
             .multilineTextAlignment(.center)
             .padding(.horizontal, Tokens.Spacing.regular)
             .padding(.vertical, Tokens.Spacing.tight)
-            .frame(minHeight: Tokens.Size.minimumHitTarget)
+            .frame(maxWidth: fillsRow ? .infinity : nil, minHeight: Tokens.Size.minimumHitTarget)
             .modifier(ControlSurface(prominent: prominent))
             .opacity(enabled ? 1 : 0.6)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
@@ -31,13 +32,18 @@ struct ControlSurface: ViewModifier {
     }
 
     private var fold: LinearGradient {
-        LinearGradient(colors: [Tokens.Tint.primary[scheme], Tokens.Tint.primaryContainer[scheme]], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [Tokens.Tint.primary[scheme], Tokens.Tint.primaryFold[scheme]], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 
 extension View {
     func facetsButton(prominent: Bool = false) -> some View {
         buttonStyle(FacetsButton(prominent: prominent))
+    }
+
+    func facetsRowButton() -> some View {
+        buttonStyle(FacetsButton(prominent: true, fillsRow: true))
+            .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
     }
 }
 
@@ -49,10 +55,9 @@ struct AddControl<Choices: View>: View {
     @ViewBuilder let choices: Choices
 
     var body: some View {
-        Button(action: add) { symbol }
+        Menu(content: { choices }, label: { symbol }, primaryAction: add)
             .accessibilityLabel("Add")
             .accessibilityHint("Opens the sentence box.")
-            .contextMenu { choices }
             .accessibilityActions { choices }
             .buttonStyle(.plain)
             .modifier(ControlSurface(prominent: true))

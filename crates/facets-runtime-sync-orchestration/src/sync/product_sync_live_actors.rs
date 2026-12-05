@@ -360,8 +360,12 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> crate::sync::RuntimeCourierS
         self.host
             .ensure_verified_account_for_remote_authority()
             .map_err(|error| RuntimeLiveSyncError::Cycle(RuntimeSyncCycleError::Start(error)))?;
-        let mut transport =
-            CompositeRelayClient::new(relay_config).map_err(RuntimeLiveSyncError::RelayConfig)?;
+        let mut transport = CompositeRelayClient::new(
+            relay_config.clone(),
+            self.host
+                .configured_relay_http_client(relay_config)
+                .map_err(RuntimeLiveSyncError::RelayConfig)?,
+        );
         transport
             .connect_live_async()
             .await

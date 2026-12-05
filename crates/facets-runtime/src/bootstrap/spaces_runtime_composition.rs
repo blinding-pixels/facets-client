@@ -157,20 +157,25 @@ impl SpacesRuntimeHost for FacetsRuntime {
     ) -> Result<facets_sync::SpaceAdmissionDocumentPartsUploadResponse, facets_sync::RelayClientError>
     {
         use crate::cloud_session::BlockingAdmissionDocumentPartsUploadTransport;
-        crate::cloud_session::BlockingAdmissionDocumentPartsUploadClient::prepare(
-            std::sync::Arc::clone(&self.diagnostics),
-            &configured.relay_config,
-            space_id,
-            request,
-        )
-        .and_then(|relay| {
-            crate::cloud_session::CloudSessionFencedSyncTransport::new(
-                std::sync::Arc::clone(&self.cloud_session_authority),
-                configured.cloud_session_fence.clone(),
-                relay,
-            )
-            .upload_admission_document_parts()
-        })
+        self.sync
+            .relay_blocking_http_client()
+            .and_then(|client| {
+                crate::cloud_session::BlockingAdmissionDocumentPartsUploadClient::prepare(
+                    std::sync::Arc::clone(&self.diagnostics),
+                    &client,
+                    &configured.relay_config,
+                    space_id,
+                    request,
+                )
+            })
+            .and_then(|relay| {
+                crate::cloud_session::CloudSessionFencedSyncTransport::new(
+                    std::sync::Arc::clone(&self.cloud_session_authority),
+                    configured.cloud_session_fence.clone(),
+                    relay,
+                )
+                .upload_admission_document_parts()
+            })
     }
 
     fn spaces_fetch_join_bundle_lane_heads(

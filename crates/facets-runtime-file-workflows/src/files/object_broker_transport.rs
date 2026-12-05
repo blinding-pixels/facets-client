@@ -62,6 +62,7 @@ impl ObjectBrokerBlockingHttp {
     fn build(timeout: Duration) -> Result<Self, reqwest::Error> {
         facets_sync::run_blocking_in_place(|| {
             Client::builder()
+                .default_headers(facets_sync::relay_client_default_headers())
                 .timeout(timeout)
                 .redirect(reqwest::redirect::Policy::none())
                 .build()

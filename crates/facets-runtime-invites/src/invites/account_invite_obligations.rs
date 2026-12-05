@@ -26,18 +26,6 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             )
         });
 
-        if let Err(reason) = self.approve_own_account_member_returns() {
-            first_unexpected = first_unexpected.or_else(|| {
-                unexpected_invite_processing_unavailable(
-                    self,
-                    crate::RuntimeDiagnosticStage::DEVICE_ADMISSION,
-                    RuntimeCommandStatus::Unavailable,
-                    Some(reason.diagnostic_class()),
-                    &[crate::RuntimeDiagnosticErrorClass::ACCOUNT_BINDING_REQUIRED],
-                )
-            });
-        }
-
         let relay_claims = self.process_relay_claim_packages_for_current_authority();
         first_unexpected = first_unexpected.or_else(|| {
             unexpected_invite_processing_unavailable(

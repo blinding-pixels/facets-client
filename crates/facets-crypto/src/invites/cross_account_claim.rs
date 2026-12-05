@@ -518,7 +518,8 @@ mod tests {
         };
         let profile_key_capsule = seal_invite_capsule(SealInviteCapsuleRequest {
             routing: profile_key_routing.clone(),
-            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&inviter_root),
+            recipient_invite_inbox_public_key: invite_inbox_public_key_bytes(&inviter_root)
+                .expect("invite inbox key"),
             plaintext_package_bytes: profile_key.clone(),
         })
         .expect("member display capsule should seal");
@@ -787,7 +788,8 @@ mod tests {
                         ),
                     invite_inbox_public_key_sha256_base64url:
                         identity_assertion_invite_inbox_public_key_sha256_base64url(
-                            &crate::invite_inbox_public_key_bytes(local_root),
+                            &crate::invite_inbox_public_key_bytes(local_root)
+                                .expect("fixture invite inbox key"),
                         ),
                     authority_generation,
                     sub: clerk_subject_id.to_string(),

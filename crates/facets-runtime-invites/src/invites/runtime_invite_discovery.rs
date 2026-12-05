@@ -640,6 +640,11 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             ) {
                 Ok(materialized) => {
                     if materialized {
+                        if package.admission_rejection_package_bytes.is_none() {
+                            self.host.background_enqueue_invite_received_notification(
+                                &package.envelope_id,
+                            );
+                        }
                         self.host.note_remote_change_pending_presentation();
                         materialized_invite_count += 1;
                         package_statuses.push(

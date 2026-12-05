@@ -4,9 +4,9 @@ use zeroize::Zeroizing;
 
 use facets_zeroizing_buffer::FixedCapacityZeroizingBuffer;
 
-const RECOVERY_ENTROPY_LEN: usize = 16;
+const RECOVERY_ENTROPY_LEN: usize = 32;
 const BIP39_WORD_SLOT_BYTES: usize = 9;
-const MAX_BIP39_WORD_COUNT: usize = 24;
+pub const RECOVERY_PHRASE_WORD_COUNT: usize = 24;
 
 #[derive(PartialEq, Eq)]
 pub struct RecoveryPhraseWords {
@@ -73,9 +73,9 @@ pub fn generate_recovery_phrase() -> RecoveryPhraseWords {
     let mut entropy = Zeroizing::new([0_u8; RECOVERY_ENTROPY_LEN]);
     OsRng.fill_bytes(&mut *entropy);
     let mnemonic = Mnemonic::from_entropy_in(Language::English, entropy.as_ref())
-        .expect("128-bit recovery entropy should form a BIP-39 mnemonic");
+        .expect("256-bit recovery entropy should form a BIP-39 mnemonic");
     RecoveryPhraseWords::from_mnemonic(mnemonic)
-        .expect("128-bit recovery entropy should render a valid BIP-39 phrase")
+        .expect("256-bit recovery entropy should render a valid BIP-39 phrase")
 }
 
 fn render_recovery_mnemonic(mnemonic: &Mnemonic) -> Option<Zeroizing<String>> {
@@ -102,7 +102,7 @@ where
     W: AsRef<str>,
 {
     let mut normalized = FixedCapacityZeroizingBuffer::with_fixed_capacity(
-        MAX_BIP39_WORD_COUNT * BIP39_WORD_SLOT_BYTES,
+        RECOVERY_PHRASE_WORD_COUNT * BIP39_WORD_SLOT_BYTES,
     );
     let mut is_empty = true;
     for word in words {
@@ -124,6 +124,11 @@ where
 
 pub(crate) fn parse_bip39_phrase(phrase: &str) -> Result<Mnemonic, super::VaultProviderFailure> {
     let normalized = normalize_recovery_phrase(phrase);
+    if normalized.split(' ').count() != RECOVERY_PHRASE_WORD_COUNT {
+        return Err(recovery_phrase_failure(
+            crate::VaultProviderDiagnosticClass::RecoveryPhraseBadWordCount,
+        ));
+    }
     Mnemonic::parse_in_normalized(Language::English, normalized.as_str()).map_err(|error| {
         recovery_phrase_failure(match error {
             bip39::Error::BadWordCount(_) => {
@@ -155,17 +160,17 @@ fn recovery_phrase_failure(
 mod tests {
     use super::*;
 
-    const VALID_PHRASE: &str =
+    const VALID_PHRASE: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
+    const INVALID_CHECKSUM_PHRASE: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon";
+    const TWELVE_WORD_PHRASE: &str =
         "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-    const INVALID_CHECKSUM_PHRASE: &str =
-        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon";
 
     #[test]
     fn generated_recovery_phrase_is_valid_bip39_and_rejects_bad_checksum() {
         let generated = generate_recovery_phrase();
         let phrase = generated.to_zeroizing_phrase();
 
-        assert_eq!(phrase.split(' ').count(), 12);
+        assert_eq!(phrase.split(' ').count(), RECOVERY_PHRASE_WORD_COUNT);
         assert!(parse_bip39_phrase(&phrase).is_ok());
         assert!(
             generate_recovery_phrase() != generated,
@@ -173,7 +178,7 @@ mod tests {
         );
 
         let mut tampered_words = phrase.split(' ').map(str::to_string).collect::<Vec<_>>();
-        let original_last_word = tampered_words[11].clone();
+        let original_last_word = tampered_words[23].clone();
         let replacement = Language::English
             .word_list()
             .iter()
@@ -182,11 +187,11 @@ mod tests {
                 if *candidate == original_last_word {
                     return false;
                 }
-                tampered_words[11] = (*candidate).to_string();
+                tampered_words[23] = (*candidate).to_string();
                 parse_bip39_phrase(&tampered_words.join(" ")).is_err()
             })
             .expect("at least one alternate BIP-39 word should invalidate the checksum");
-        tampered_words[11] = replacement.to_string();
+        tampered_words[23] = replacement.to_string();
 
         assert!(RecoveryPhraseWords::from_ordered_words(tampered_words.iter()).is_err());
     }
@@ -202,13 +207,13 @@ mod tests {
         assert_eq!(normalized.as_str(), "abandon ability");
         assert!(normalized_phrase_from_words(["abandon", "   "]).is_none());
         assert_eq!(
-            normalized_phrase_from_words(["abstract"; MAX_BIP39_WORD_COUNT])
+            normalized_phrase_from_words(["abstract"; RECOVERY_PHRASE_WORD_COUNT])
                 .expect("the longest phrase fits")
                 .len(),
-            MAX_BIP39_WORD_COUNT * BIP39_WORD_SLOT_BYTES - 1
+            RECOVERY_PHRASE_WORD_COUNT * BIP39_WORD_SLOT_BYTES - 1
         );
         assert!(
-            normalized_phrase_from_words(["abstract"; MAX_BIP39_WORD_COUNT + 1]).is_none(),
+            normalized_phrase_from_words(["abstract"; RECOVERY_PHRASE_WORD_COUNT + 1]).is_none(),
             "an input past the longest phrase is refused rather than grown into"
         );
 
@@ -217,6 +222,10 @@ mod tests {
         require_zeroizing_string(&rendered);
         assert_eq!(rendered.as_str(), VALID_PHRASE);
         assert!(parse_bip39_phrase(INVALID_CHECKSUM_PHRASE).is_err());
+        assert!(
+            parse_bip39_phrase(TWELVE_WORD_PHRASE).is_err(),
+            "a valid twelve-word BIP-39 phrase is refused: only 24-word phrases exist"
+        );
 
         let ordered = RecoveryPhraseWords::from_ordered_words(VALID_PHRASE.split(' '))
             .expect("known ordered BIP-39 words should build");

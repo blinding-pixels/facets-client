@@ -35,7 +35,19 @@ export interface SharedSurfaceState {
 }
 
 export type SpaceTimelineItemType = "task" | "event" | "reminder";
-export type ProjectHubActivityType = SpaceTimelineItemType;
+export type ProjectHubActivityType = SpaceTimelineItemType | "document" | "file";
+
+export interface ProjectTimelineSourceItem {
+  id: string;
+  label: string;
+  updatedOn: string | null;
+}
+
+export interface ProjectTimelineSources {
+  documents: ProjectTimelineSourceItem[];
+  files: ProjectTimelineSourceItem[];
+  filesUnread: string | null;
+}
 
 export interface SpaceTimelineItemViewModel {
   id: string;
@@ -96,6 +108,7 @@ export interface ProjectHubState {
     activeFilter: "all" | ProjectHubActivityType;
     clusters: ProjectHubActivityClusterViewModel[];
     unread: SharedSurfaceUnreadNotice | null;
+    filesUnread: string | null;
   };
   members: {
     heading: string;
@@ -275,7 +288,7 @@ export interface SpaceProjectsRuntimeState {
   canPublish?: boolean;
   cloudCleanupStatus?: ShellSpaceItem["cloudCleanupStatus"];
   contextLabel: string;
-  createProject: (name: string) => Promise<SpaceProjectMutationViewResult>;
+  createProject: (name: string, pinned: boolean) => Promise<SpaceProjectMutationViewResult>;
   isReadOnly?: boolean;
   readOnlyReason?: Exclude<SpaceMembershipStatusDto, "active">;
   navigateToHref: (href: string) => void;

@@ -428,7 +428,7 @@ export const useProjectFilesActions = ({
       const deletedFile = selectedFile;
       setIsDeleting(true);
       setActionStatus(
-        `Deleting ${deletedFile.displayName} through the host authority.`,
+        `Deleting ${deletedFile.displayName}…`,
       );
 
       try {

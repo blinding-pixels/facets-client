@@ -78,6 +78,7 @@ pub struct BackgroundNotificationShowRequest {
     pub notification_id: String,
     pub title: String,
     pub body: String,
+    pub route_path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
