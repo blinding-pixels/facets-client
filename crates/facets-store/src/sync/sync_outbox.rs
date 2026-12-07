@@ -10,8 +10,14 @@ pub const SYNC_OUTBOX_COMPACTION_BATCH_SIZE: u64 = 500;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwedSpaceWakes {
     pub scope_id: facets_sync::ScopeId,
-    pub alerts_members: bool,
-    pub member_wake_addresses: Vec<String>,
+    pub alerts_whole_space: bool,
+    pub members: Vec<OwedMemberWake>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwedMemberWake {
+    pub address: String,
+    pub named: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

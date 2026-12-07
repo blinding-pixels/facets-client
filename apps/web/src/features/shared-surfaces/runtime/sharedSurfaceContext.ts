@@ -15,7 +15,7 @@ export const createSharedSurfaceContext = (
   base: SharedSurfaceContextBase,
   source: SharedOperationalSurfaceProjectedSource,
   unread: SharedSurfaceUnreadNotice | null
-): Omit<SharedSurfaceContext, "mutationConfig"> => ({
+): Omit<SharedSurfaceContext, "mutate"> => ({
   ...base,
   calendarSource: {
     context: base.kind,

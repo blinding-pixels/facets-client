@@ -18,6 +18,11 @@ struct DocumentEditorScreen: View {
         .ignoresSafeArea(edges: .bottom)
         .navigationTitle(project.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if space.editable {
+                Button("Formatting", systemImage: "textformat") { session.documentEditor.format("palette") }
+            }
+        }
     }
 }
 
@@ -74,7 +79,8 @@ final class DocumentEditorHost: NSObject, WKScriptMessageHandlerWithReply, WKURL
         configuration.setURLSchemeHandler(self, forURLScheme: "facets-editor")
         configuration.setURLSchemeHandler(self, forURLScheme: "facets-file")
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "facets")
-        let view = WKWebView(frame: PhoneApp.keyWindow?.bounds ?? .zero, configuration: configuration)
+        let view = DocumentWebView(frame: PhoneApp.keyWindow?.bounds ?? .zero, configuration: configuration)
+        view.format = { [unowned self] in format($0) }
         view.isInspectable = false
         view.navigationDelegate = self
         view.load(URLRequest(url: URL(string: "facets-editor://app/index.html")!))
@@ -85,13 +91,16 @@ final class DocumentEditorHost: NSObject, WKScriptMessageHandlerWithReply, WKURL
     func show(boot: [String: Any], authority: DocumentAuthority) -> WKWebView {
         self.boot = boot
         self.authority = authority
+        let view = webView ?? load()
+        offerFormatting()
         call("window.__facetsDocument && window.__facetsDocument(document)", ["document": document ?? NSNull()])
-        return webView ?? load()
+        return view
     }
 
     func empty() {
         boot = nil
         authority = nil
+        offerFormatting()
         call("window.__facetsDocument && window.__facetsDocument(null)", [:])
     }
 
@@ -107,7 +116,26 @@ final class DocumentEditorHost: NSObject, WKScriptMessageHandlerWithReply, WKURL
     func follow(_ next: DocumentAuthority) {
         guard next != authority else { return }
         authority = next
+        offerFormatting()
         call("window.__facetsDocumentAuthority && window.__facetsDocumentAuthority(authority)", ["authority": next.fields])
+    }
+
+    func format(_ command: String) {
+        call("window.__facetsFormatting && window.__facetsFormatting(command)", ["command": command])
+    }
+
+    private static let formatting = [("Heading 1", "heading1"), ("Heading 2", "heading2"), ("Heading 3", "heading3"),
+                                     ("Plain text", "paragraph"), ("Bulleted list", "bulletList"), ("Numbered list", "orderedList"),
+                                     ("Quote", "blockquote"), ("Code", "inlineCode"), ("Code block", "codeBlock"), ("Link", "link"),
+                                     ("Add comment", "comment")]
+
+    private func offerFormatting() {
+        let editable = authority.map { !$0.closed && !$0.readOnly } ?? false
+        webView?.accessibilityCustomActions = editable ? Self.formatting.map { name, command in
+            let action = UIAccessibilityCustomAction(name: name) { [weak self] _ in self?.format(command); return true }
+            action.category = UIAccessibilityCustomAction.editCategory
+            return action
+        } : nil
     }
 
     private func emit(_ event: String, _ payloadJson: String) {
@@ -181,5 +209,16 @@ final class DocumentEditorHost: NSObject, WKScriptMessageHandlerWithReply, WKURL
         guard stopped.remove(ObjectIdentifier(task)) == nil else { return }
         task.didReceive(HTTPURLResponse(url: task.request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!)
         task.didFinish()
+    }
+}
+
+final class DocumentWebView: WKWebView {
+    var format: (String) -> Void = { _ in }
+
+    override func toggleBoldface(_ sender: Any?) { format("bold") }
+    override func toggleItalics(_ sender: Any?) { format("italic") }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        action != #selector(toggleUnderline(_:)) && super.canPerformAction(action, withSender: sender)
     }
 }

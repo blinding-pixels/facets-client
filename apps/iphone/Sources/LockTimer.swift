@@ -16,23 +16,17 @@ extension DeviceLockAfterDto {
 
 final class LockTimer {
     var seconds: UInt32?
-    private let now: () -> TimeInterval
     private var leftAt: TimeInterval?
-    private var phoneLockedSinceLeaving = false
 
-    init(now: @escaping () -> TimeInterval = { TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / 1e9 }) {
-        self.now = now
-    }
+    private let now = { TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / 1e9 }
 
     func left() {
         if leftAt == nil { leftAt = now() }
     }
 
-    func phoneLocked() { phoneLockedSinceLeaving = true }
-
     func mustUnlockOnReturn() -> Bool {
-        defer { leftAt = nil; phoneLockedSinceLeaving = false }
-        guard let leftAt else { return phoneLockedSinceLeaving }
-        return phoneLockedSinceLeaving || now() - leftAt >= TimeInterval(seconds ?? 0)
+        defer { leftAt = nil }
+        guard let leftAt else { return false }
+        return now() - leftAt >= TimeInterval(seconds ?? 0)
     }
 }

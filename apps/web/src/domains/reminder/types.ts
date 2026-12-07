@@ -1,3 +1,5 @@
+import type { SpaceOperationalAssigneeDto } from "@facets/contracts";
+
 export type ReminderStatus = "scheduled" | "completed" | "dismissed" | "unavailable";
 export type ReminderScope = "relevant" | "all";
 
@@ -14,6 +16,7 @@ export interface ReminderRecord {
   spaceName?: string | null;
   projectId?: string | null;
   projectName?: string | null;
+  assignees?: SpaceOperationalAssigneeDto[];
   relevance: ReminderScope;
 }
 
@@ -26,6 +29,7 @@ export interface HomeReminderView {
   recurrenceLabel: string | null;
   locationLabel: string | null;
   contextLabel: string | null;
+  assignees: SpaceOperationalAssigneeDto[];
   isDismissed: boolean;
 }
 

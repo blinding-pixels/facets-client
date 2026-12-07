@@ -9,6 +9,7 @@ use facets_store::{
     FileManifestTombstoneState, FileRevisionRendition, NewFileManifestTombstone,
     StoredFileManifestTombstone,
 };
+use facets_sync::relay::transport::object_broker::DeleteFileRevisionResponse;
 
 const MAX_CLEANUP_RETRY_ATTEMPTS: u32 = 8;
 
@@ -82,6 +83,33 @@ impl FilesRuntime {
         })
     }
 
+    fn delete_original_revision(
+        &self,
+        client: &ObjectBrokerClient,
+        revision: &facets_store::FileRevisionTombstoneTarget,
+    ) -> Result<DeleteFileRevisionResponse, FilesRuntimeError> {
+        let original_upload = self.list_file_upload_jobs()?.into_iter().find(|job| {
+            job.file_id == revision.file_id
+                && job.revision_id == revision.revision_id
+                && job.rendition == FileRevisionRendition::Original
+        });
+        let landed = match original_upload {
+            Some(job) => super::delegation::upload_session_landed(client, &job)?,
+            None => revision.revision_object_id.is_some(),
+        };
+        if !landed {
+            return Ok(DeleteFileRevisionResponse {
+                provider_object_key: String::new(),
+                provider_file_id: String::new(),
+                deleted: true,
+            });
+        }
+        client.delete_file_revision(revision_delete_request(
+            revision,
+            FileRevisionRendition::Original,
+        )?)
+    }
+
     pub(super) fn prepare_file_revision_delete_with_broker(
         &self,
         client: &ObjectBrokerClient,
@@ -96,12 +124,7 @@ impl FilesRuntime {
         }
         let mut cloud_complete = tombstone.state == FileManifestTombstoneState::DeleteCompleted;
         if tombstone.state == FileManifestTombstoneState::DeletePending {
-            let response = client.delete_file_revision(DeleteFileRevisionRequest {
-                client_mutation_id: tombstone.target.revision()?.client_mutation_id.clone(),
-                file_id: tombstone.target.revision()?.file_id.clone(),
-                file_revision_id: tombstone.target.revision()?.revision_id.clone(),
-                scope_id: tombstone.target.revision()?.scope_id.clone(),
-            })?;
+            let response = self.delete_original_revision(client, tombstone.target.revision()?)?;
             cloud_complete = response.deleted
                 && tombstone
                     .cleanup_objects
@@ -187,7 +210,10 @@ impl FilesRuntime {
         if manifest.as_ref().is_some_and(|manifest| {
             manifest.space_id != *space_id
                 || manifest.revision_id != deletion.revision_id
-                || manifest.revision_object_id != deletion.revision_object_id
+                || manifest
+                    .revision_object_id
+                    .as_ref()
+                    .is_some_and(|bound| deletion.revision_object_id.as_ref() != Some(bound))
         }) {
             return Err(facets_store::StoreError::InvalidAuthorityState {
                 cause: facets_store::StoreSyncAuthorityCause::Direct,
@@ -462,10 +488,7 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
         if tombstone.signed_cleanup_request.is_none() {
             let (namespace, client_mutation_id, coordinates) = match &tombstone.target {
                 Target::Revision(revision) => {
-                    let response = client.delete_file_revision(revision_delete_request(
-                        revision,
-                        FileRevisionRendition::Original,
-                    )?)?;
+                    let response = self.files.delete_original_revision(client, revision)?;
                     self.files
                         .ensure_file_cloud_session_fence_current(verifier)?;
                     if response.deleted {

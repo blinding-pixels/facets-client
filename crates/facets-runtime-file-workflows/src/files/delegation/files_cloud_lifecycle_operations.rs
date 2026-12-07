@@ -161,31 +161,7 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
                 let Some(upload_session_id) = job.relay_upload_session_id.clone() else {
                     continue;
                 };
-                let released = job.state == FileUploadJobState::Completed
-                    || client
-                        .abort_file_revision_upload(
-                            &job.scope_id,
-                            super::super::object_broker_transport::AbortFileRevisionUploadRequest {
-                                client_mutation_id: job.job_id.clone(),
-                                upload_session_id: upload_session_id.clone(),
-                            },
-                        )
-                        .is_ok()
-                    || client
-                        .file_revision_upload_status(
-                            &job.scope_id,
-                            super::super::object_broker_transport::FileRevisionUploadStatusRequest {
-                                upload_session_id: upload_session_id.clone(),
-                            },
-                        )
-                        .is_ok_and(|lookup| match lookup {
-                            super::super::object_broker_transport::FileRevisionUploadSessionLookup::Known(status) => matches!(
-                                status.state,
-                                super::super::object_broker_transport::FileRevisionUploadState::Aborted
-                                    | super::super::object_broker_transport::FileRevisionUploadState::Available
-                            ),
-                            super::super::object_broker_transport::FileRevisionUploadSessionLookup::Missing => true,
-                        });
+                let released = upload_session_landed(client, job).is_ok();
                 if released {
                     released_session_ids.push(upload_session_id);
                 } else {
@@ -493,7 +469,11 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
                 Err(error) => return Err(error),
             }
         }
-        self.delete_file_permanently(&request.file_id, &request.space_id)?;
+        self.delete_file_permanently(
+            &request.file_id,
+            &request.space_id,
+            crate::FileAction::DeletePermanently,
+        )?;
         Ok(HostMutationAppliedSummary {
             generation: self.record_applied_files_mutation_after_commit(ledger_entry),
         })
@@ -532,29 +512,41 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
         {
             return Err(stale_upload);
         }
-        let job = self
+        if self
             .files
-            .list_file_upload_jobs()?
-            .into_iter()
-            .find(|job| job.file_id == request.file_id && upload_job_is_unfinished(job))
-            .ok_or(FilesRuntimeError::MissingFileMetadata(
-                crate::RuntimeDiagnosticErrorClass::FILES_METADATA_WITHDRAW_FILE_UPLOAD_MUTATION_1,
-            ))?;
-        self.files
-            .fail_upload_job_if_current(
-                job,
-                FileUploadJobState::FailedClosed,
-                None,
-                WITHDRAWN_UPLOAD_REASON.to_string(),
-            )?
-            .ok_or(stale_upload)?;
-        if !self
-            .files
-            .list_file_upload_jobs()?
-            .iter()
-            .any(|job| job.file_id == request.file_id && job.relay_upload_session_id.is_some())
+            .load_file_manifest_row(&request.file_id)?
+            .is_some_and(|manifest| manifest.preview_relay_object_id.is_some())
         {
-            self.abandon_file_ingest_with_released_relay_sessions(&request.file_id, &[])?;
+            self.delete_file_permanently(
+                &request.file_id,
+                &request.space_id,
+                crate::FileAction::WithdrawUpload,
+            )?;
+        } else {
+            let job = self
+                .files
+                .list_file_upload_jobs()?
+                .into_iter()
+                .find(|job| job.file_id == request.file_id && upload_job_is_unfinished(job))
+                .ok_or(FilesRuntimeError::MissingFileMetadata(
+                    crate::RuntimeDiagnosticErrorClass::FILES_METADATA_WITHDRAW_FILE_UPLOAD_MUTATION_1,
+                ))?;
+            self.files
+                .fail_upload_job_if_current(
+                    job,
+                    FileUploadJobState::FailedClosed,
+                    None,
+                    WITHDRAWN_UPLOAD_REASON.to_string(),
+                )?
+                .ok_or(stale_upload)?;
+            if !self
+                .files
+                .list_file_upload_jobs()?
+                .iter()
+                .any(|job| job.file_id == request.file_id && job.relay_upload_session_id.is_some())
+            {
+                self.abandon_file_ingest_with_released_relay_sessions(&request.file_id, &[])?;
+            }
         }
         self.reconcile_space_file_search_rows(&request.space_id);
         Ok(HostMutationAppliedSummary {
@@ -566,6 +558,7 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
         &self,
         file_id: &str,
         space_id: &facets_sync::SpaceId,
+        action: crate::FileAction,
     ) -> Result<super::FileManifestSummary, FilesRuntimeError> {
         self.host.ensure_local_store_open()?;
         let candidate = self.files.permanent_delete_candidate(file_id, space_id)?;
@@ -574,7 +567,7 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
             .current_file_authority_context_for_space(space_id)?;
         let candidate = self
             .files
-            .authorize_permanent_delete_candidate(candidate, &context)?;
+            .authorize_permanent_delete_candidate(candidate, &context, action)?;
         let summary = self.file_manifest_summary(candidate.file_id())?.ok_or({
             FilesRuntimeError::MissingFileMetadata(
                 crate::RuntimeDiagnosticErrorClass::FILES_METADATA_DELETE_FILE_PERMANENTLY_1,
@@ -593,7 +586,8 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
         config: RelayClientConfig,
         publish_files_tree_outbox: impl FnOnce(&facets_sync::SpaceId),
     ) -> Result<super::FileManifestSummary, FilesRuntimeError> {
-        let summary = self.delete_file_permanently(file_id, space_id)?;
+        let summary =
+            self.delete_file_permanently(file_id, space_id, crate::FileAction::DeletePermanently)?;
         publish_files_tree_outbox(space_id);
         let client = ObjectBrokerClient::new(config)?;
         let tombstone = self
@@ -1010,6 +1004,42 @@ fn upload_job_is_unfinished(job: &StoredFileUploadJob) -> bool {
 pub(in crate::files) fn upload_job_is_withdrawn(job: &StoredFileUploadJob) -> bool {
     job.state == FileUploadJobState::FailedClosed
         && job.last_failure.as_deref() == Some(WITHDRAWN_UPLOAD_REASON)
+}
+
+pub(in crate::files) fn upload_session_landed(
+    client: &ObjectBrokerClient,
+    job: &facets_store::StoredFileUploadJob,
+) -> Result<bool, FilesRuntimeError> {
+    use super::super::object_broker_transport::{
+        AbortFileRevisionUploadRequest, FileRevisionUploadSessionLookup, FileRevisionUploadState,
+        FileRevisionUploadStatusRequest,
+    };
+    let Some(upload_session_id) = job.relay_upload_session_id.clone() else {
+        return Ok(false);
+    };
+    if job.state == FileUploadJobState::Completed {
+        return Ok(true);
+    }
+    let Err(refused) = client.abort_file_revision_upload(
+        &job.scope_id,
+        AbortFileRevisionUploadRequest {
+            client_mutation_id: job.job_id.clone(),
+            upload_session_id: upload_session_id.clone(),
+        },
+    ) else {
+        return Ok(false);
+    };
+    match client.file_revision_upload_status(
+        &job.scope_id,
+        FileRevisionUploadStatusRequest { upload_session_id },
+    )? {
+        FileRevisionUploadSessionLookup::Known(status) => match status.state {
+            FileRevisionUploadState::Available => Ok(true),
+            FileRevisionUploadState::Aborted => Ok(false),
+            _ => Err(refused),
+        },
+        FileRevisionUploadSessionLookup::Missing => Ok(false),
+    }
 }
 
 fn upload_was_stopped(error: &FilesRuntimeError) -> bool {

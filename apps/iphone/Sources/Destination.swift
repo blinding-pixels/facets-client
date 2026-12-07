@@ -36,9 +36,20 @@ struct DestinationView: View {
 
     var body: some View {
         if destination.isHome {
-            QuickThoughtsScreen(session: session)
+            homeBody
         } else {
             spaceBody
+        }
+    }
+
+    @ViewBuilder private var homeBody: some View {
+        switch destination.surface {
+        case "spaces": FacetsList { SpacesSection(session: session) }.navigationTitle("Spaces")
+        case "recent": RecentScreen(session: session)
+        case "timeline": SpaceTimelineScreen(session: session, scope: .everySpace)
+        case let surface where OperationalKind(rawValue: surface) != nil:
+            OperationalScreen(session: session, scope: .everySpace, kind: OperationalKind(rawValue: surface)!)
+        default: QuickThoughtsScreen(session: session)
         }
     }
 
@@ -57,6 +68,13 @@ struct DestinationView: View {
         switch (destination.surface, project) {
         case ("documents", let project?):
             DocumentsScreen(session: session, space: space, project: project, open: destination.documentId)
+        case ("members", nil) where space.isActive:
+            MembersScreen(session: session, spaceId: space.spaceId)
+        case ("members", nil):
+            StatePanel(title: "Members unavailable", systemImage: "person.2.slash",
+                       message: "This Space is a read-only copy on this iPhone, so its member list isn't shown.")
+        case ("projects", nil):
+            FacetsList { ProjectsSection(session: session, space: space, projects: projects) }.navigationTitle("Projects")
         case ("files", _):
             if let fileId = destination.fileId {
                 FileDetailScreen(session: session, scope: scope, fileId: fileId, closed: !space.isActive)

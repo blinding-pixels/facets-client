@@ -1,14 +1,14 @@
 use facets_runtime::{
-    space_operational_stream_id, FacetsRuntime, OperationalEventSchedule, OperationalMutation,
-    OperationalMutationFailure, OperationalMutationOutcome, OperationalMutationRefusal,
-    OperationalRecords, OperationalTaskDue, OperationalTaskState, RuntimeStoreAccessError,
-    SpaceSyncGrant,
+    space_operational_stream_id, FacetsRuntime, OperationalEventSchedule, OperationalItemKind,
+    OperationalMutation, OperationalMutationFailure, OperationalMutationOutcome,
+    OperationalMutationRefusal, OperationalRecords, OperationalTaskDue, OperationalTaskState,
+    RuntimeStoreAccessError, SpaceAssignees, SpaceSyncGrant,
 };
 use facets_sync::SpaceId;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{unix_ms_to_iso, CaptureTaskDueDto, SpaceRefusalReasonDto};
+use crate::{unix_ms_to_iso, CaptureEditableKindDto, CaptureTaskDueDto, SpaceRefusalReasonDto};
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -92,6 +92,16 @@ pub struct SpaceOperationalTaskStatusDto {
 }
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct SpaceOperationalAssigneeDto {
+    pub member_id: String,
+    pub name: String,
+    pub is_me: bool,
+}
+
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -103,6 +113,8 @@ pub struct SpaceOperationalTaskDto {
     pub priority: Option<String>,
     pub due: Option<CaptureTaskDueDto>,
     pub updated_at: String,
+    pub assignees: Vec<SpaceOperationalAssigneeDto>,
+    pub for_me: bool,
     #[cfg_attr(
         feature = "specta-types",
         specta(type = specta_typescript::Unknown)
@@ -121,6 +133,8 @@ pub struct SpaceOperationalEventDto {
     pub schedule: SpaceOperationalEventScheduleDto,
     pub location: Option<String>,
     pub updated_at: String,
+    pub assignees: Vec<SpaceOperationalAssigneeDto>,
+    pub for_me: bool,
     #[cfg_attr(
         feature = "specta-types",
         specta(type = specta_typescript::Unknown)
@@ -165,6 +179,8 @@ pub struct SpaceOperationalReminderDto {
     pub lifecycle: SpaceOperationalReminderLifecycleDto,
     pub location: Option<String>,
     pub updated_at: String,
+    pub assignees: Vec<SpaceOperationalAssigneeDto>,
+    pub for_me: bool,
 }
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
@@ -228,6 +244,8 @@ pub enum SpaceOperationalMutationDto {
         due: Option<CaptureTaskDueDto>,
         #[serde(default)]
         recurrence_json: Option<String>,
+        #[serde(default)]
+        assignee_member_ids: Vec<String>,
     },
     CompleteTask {
         item_id: String,
@@ -261,6 +279,8 @@ pub enum SpaceOperationalMutationDto {
         #[serde(default)]
         recurrence_json: Option<String>,
         location: Option<String>,
+        #[serde(default)]
+        assignee_member_ids: Vec<String>,
     },
     DeleteEvent {
         item_id: String,
@@ -278,6 +298,8 @@ pub enum SpaceOperationalMutationDto {
         location: Option<String>,
         #[serde(default)]
         schedule_generation: Option<String>,
+        #[serde(default)]
+        assignee_member_ids: Vec<String>,
     },
     DismissReminder {
         reminder_id: String,
@@ -297,6 +319,12 @@ pub enum SpaceOperationalMutationDto {
         source_project_id: Option<String>,
         #[serde(default)]
         occurrence: Option<String>,
+    },
+    Assign {
+        item_kind: CaptureEditableKindDto,
+        item_id: String,
+        source_project_id: Option<String>,
+        assignee_member_ids: Vec<String>,
     },
 }
 
@@ -404,7 +432,9 @@ impl SpaceOperationalMutationDto {
                 priority,
                 due,
                 recurrence_json,
+                assignee_member_ids,
             } => OperationalMutation::CreateTask {
+                assignee_ids: assignee_accounts(runtime, space_id, &assignee_member_ids)?,
                 item_id: item_id.unwrap_or_else(|| derived("task", &source_project_id)),
                 source_project_id,
                 title,
@@ -458,7 +488,9 @@ impl SpaceOperationalMutationDto {
                 schedule,
                 recurrence_json,
                 location,
+                assignee_member_ids,
             } => OperationalMutation::CreateEvent {
+                assignee_ids: assignee_accounts(runtime, space_id, &assignee_member_ids)?,
                 item_id: item_id.unwrap_or_else(|| derived("event", &source_project_id)),
                 source_project_id,
                 title,
@@ -500,10 +532,12 @@ impl SpaceOperationalMutationDto {
                 recurrence_json,
                 location,
                 schedule_generation,
+                assignee_member_ids,
             } => {
                 let reminder_id =
                     reminder_id.unwrap_or_else(|| derived("reminder", &source_project_id));
                 OperationalMutation::CreateReminder {
+                    assignee_ids: assignee_accounts(runtime, space_id, &assignee_member_ids)?,
                     schedule_generation: schedule_generation
                         .unwrap_or_else(|| format!("schedule:{reminder_id}:{remind_at}")),
                     reminder_id,
@@ -543,86 +577,150 @@ impl SpaceOperationalMutationDto {
                 reminder_id,
                 source_project_id,
             },
+            Self::Assign {
+                item_kind,
+                item_id,
+                source_project_id,
+                assignee_member_ids,
+            } => OperationalMutation::Assign {
+                kind: match item_kind {
+                    CaptureEditableKindDto::Task => OperationalItemKind::Task,
+                    CaptureEditableKindDto::CalendarEvent => OperationalItemKind::Event,
+                    CaptureEditableKindDto::Reminder => OperationalItemKind::Reminder,
+                    CaptureEditableKindDto::Thought => {
+                        return Err(SpaceOperationalMutationRefusalDto::InvalidMutation)
+                    }
+                },
+                item_id,
+                source_project_id,
+                assignee_ids: assignee_accounts(runtime, space_id, &assignee_member_ids)?,
+            },
         })
     }
 }
 
-impl From<OperationalRecords> for SpaceOperationalRecordsDto {
-    fn from(records: OperationalRecords) -> Self {
+pub(crate) fn assignee_accounts(
+    runtime: &FacetsRuntime,
+    space_id: &SpaceId,
+    member_ids: &[String],
+) -> Result<Vec<String>, SpaceOperationalMutationRefusalDto> {
+    if member_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    runtime
+        .space_assignees_or_nobody(space_id)
+        .accounts(member_ids)
+        .ok_or(SpaceOperationalMutationRefusalDto::EntityOutOfScope)
+}
+
+fn assignee_dtos(
+    assignees: &SpaceAssignees,
+    ids: &[String],
+) -> (Vec<SpaceOperationalAssigneeDto>, bool) {
+    (
+        ids.iter()
+            .filter_map(|account| assignees.member(account))
+            .map(|member| SpaceOperationalAssigneeDto {
+                member_id: member.member_id.clone(),
+                name: member.name.clone(),
+                is_me: member.is_me,
+            })
+            .collect(),
+        assignees.alerts_me(ids),
+    )
+}
+
+impl SpaceOperationalRecordsDto {
+    fn new(records: OperationalRecords, roster: &SpaceAssignees) -> Self {
         Self {
             tasks: records
                 .tasks
                 .into_iter()
-                .map(|task| SpaceOperationalTaskDto {
-                    id: task.id,
-                    source_project_id: task.source_project_id,
-                    title: task.title,
-                    status: SpaceOperationalTaskStatusDto {
-                        status: match task.status.status {
-                            OperationalTaskState::Todo => SpaceOperationalTaskStateDto::Todo,
-                            OperationalTaskState::Done => SpaceOperationalTaskStateDto::Done,
+                .map(|task| {
+                    let (assignees, for_me) = assignee_dtos(roster, &task.assignee_ids);
+                    SpaceOperationalTaskDto {
+                        assignees,
+                        for_me,
+                        id: task.id,
+                        source_project_id: task.source_project_id,
+                        title: task.title,
+                        status: SpaceOperationalTaskStatusDto {
+                            status: match task.status.status {
+                                OperationalTaskState::Todo => SpaceOperationalTaskStateDto::Todo,
+                                OperationalTaskState::Done => SpaceOperationalTaskStateDto::Done,
+                            },
+                            completed_at: task.status.completed_at,
                         },
-                        completed_at: task.status.completed_at,
-                    },
-                    priority: task.priority,
-                    due: task.due.map(|due| match due {
-                        OperationalTaskDue::At { at } => CaptureTaskDueDto::At { at },
-                        OperationalTaskDue::Date { date } => CaptureTaskDueDto::Date { date },
-                    }),
-                    updated_at: task.updated_at,
-                    recurrence: task.recurrence,
+                        priority: task.priority,
+                        due: task.due.map(|due| match due {
+                            OperationalTaskDue::At { at } => CaptureTaskDueDto::At { at },
+                            OperationalTaskDue::Date { date } => CaptureTaskDueDto::Date { date },
+                        }),
+                        updated_at: task.updated_at,
+                        recurrence: task.recurrence,
+                    }
                 })
                 .collect(),
             events: records
                 .events
                 .into_iter()
-                .map(|event| SpaceOperationalEventDto {
-                    id: event.id,
-                    source_project_id: event.source_project_id,
-                    title: event.title,
-                    schedule: match event.schedule {
-                        OperationalEventSchedule::At {
-                            start_at,
-                            end_at,
-                            timezone,
-                        } => SpaceOperationalEventScheduleDto::At {
-                            start_at,
-                            end_at,
-                            timezone,
+                .map(|event| {
+                    let (assignees, for_me) = assignee_dtos(roster, &event.assignee_ids);
+                    SpaceOperationalEventDto {
+                        assignees,
+                        for_me,
+                        id: event.id,
+                        source_project_id: event.source_project_id,
+                        title: event.title,
+                        schedule: match event.schedule {
+                            OperationalEventSchedule::At {
+                                start_at,
+                                end_at,
+                                timezone,
+                            } => SpaceOperationalEventScheduleDto::At {
+                                start_at,
+                                end_at,
+                                timezone,
+                            },
+                            OperationalEventSchedule::Date {
+                                start_date,
+                                end_date,
+                            } => SpaceOperationalEventScheduleDto::Date {
+                                start_date,
+                                end_date,
+                            },
                         },
-                        OperationalEventSchedule::Date {
-                            start_date,
-                            end_date,
-                        } => SpaceOperationalEventScheduleDto::Date {
-                            start_date,
-                            end_date,
-                        },
-                    },
-                    location: event.location,
-                    updated_at: event.updated_at,
-                    recurrence: event.recurrence,
+                        location: event.location,
+                        updated_at: event.updated_at,
+                        recurrence: event.recurrence,
+                    }
                 })
                 .collect(),
             reminders: records
                 .reminders
                 .into_iter()
-                .map(|reminder| SpaceOperationalReminderDto {
-                    id: reminder.id,
-                    source_project_id: reminder.source_project_id,
-                    title: reminder.title,
-                    schedule: SpaceOperationalReminderScheduleDto {
-                        remind_at: reminder.schedule.remind_at,
-                        channels: reminder.schedule.channels,
-                        snoozed_until: reminder.schedule.snoozed_until,
-                        recurrence: reminder.schedule.recurrence,
-                        schedule_generation: reminder.schedule.schedule_generation,
-                    },
-                    lifecycle: SpaceOperationalReminderLifecycleDto {
-                        fired_at: reminder.lifecycle.fired_at,
-                        dismissed_at: reminder.lifecycle.dismissed_at,
-                    },
-                    location: reminder.location,
-                    updated_at: reminder.updated_at,
+                .map(|reminder| {
+                    let (assignees, for_me) = assignee_dtos(roster, &reminder.assignee_ids);
+                    SpaceOperationalReminderDto {
+                        assignees,
+                        for_me,
+                        id: reminder.id,
+                        source_project_id: reminder.source_project_id,
+                        title: reminder.title,
+                        schedule: SpaceOperationalReminderScheduleDto {
+                            remind_at: reminder.schedule.remind_at,
+                            channels: reminder.schedule.channels,
+                            snoozed_until: reminder.schedule.snoozed_until,
+                            recurrence: reminder.schedule.recurrence,
+                            schedule_generation: reminder.schedule.schedule_generation,
+                        },
+                        lifecycle: SpaceOperationalReminderLifecycleDto {
+                            fired_at: reminder.lifecycle.fired_at,
+                            dismissed_at: reminder.lifecycle.dismissed_at,
+                        },
+                        location: reminder.location,
+                        updated_at: reminder.updated_at,
+                    }
                 })
                 .collect(),
             schema_version: records.schema_version,
@@ -947,15 +1045,16 @@ fn load_space_operational_surface(
             return unavailable_surface(space_id, Some(authority), reason);
         }
     };
-
+    let roster = runtime.space_assignees_or_nobody(&space_id);
     SpaceOperationalSurfaceDto {
         space_id,
         stream_id,
         accepted_epoch: Some(authority.accepted_epoch),
         grant_epoch: Some(authority.grant_epoch),
-        records: Some(
-            facets_runtime::project_operational_records(composed.state.as_deref()).into(),
-        ),
+        records: Some(SpaceOperationalRecordsDto::new(
+            roster.project(composed.state.as_deref()),
+            &roster,
+        )),
         version: composed
             .latest_sequence
             .map(|sequence| sequence.to_string()),

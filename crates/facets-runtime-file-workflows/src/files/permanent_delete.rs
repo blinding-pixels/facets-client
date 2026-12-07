@@ -166,13 +166,10 @@ impl FilesRuntime {
         &self,
         candidate: PermanentDeleteCandidate,
         context: &FileAuthorityContext,
+        action: crate::FileAction,
     ) -> Result<AuthorizedPermanentDeleteCandidate, FilesRuntimeError> {
         let manifest = candidate.manifest;
-        self.ensure_file_action_permitted(
-            &manifest.file_id,
-            crate::FileAction::DeletePermanently,
-            context,
-        )?;
+        self.ensure_file_action_permitted(&manifest.file_id, action, context)?;
         let projection = build_files_index_entry(self, &manifest.file_id)?;
         if projection.file_id != manifest.file_id || projection.revision_id != manifest.revision_id
         {
@@ -306,7 +303,7 @@ impl FilesRuntime {
         space_id: &facets_sync::SpaceId,
     ) -> Result<PermanentDeletePublication, FilesRuntimeError> {
         let revision = tombstone.target.revision()?;
-        if revision.revision_object_id.is_none() {
+        if revision.revision_object_id.is_none() && revision.cleanup_objects.is_empty() {
             return Ok(PermanentDeletePublication::Published);
         }
         let stream_id = facets_sync::files_tree_stream_id(space_id);

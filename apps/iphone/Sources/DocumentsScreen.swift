@@ -38,6 +38,7 @@ struct DocumentsScreen: View {
             DocumentEditorScreen(session: session, space: space, project: project,
                                  document: listing?.documents.first { $0.documentId == document.documentId } ?? document,
                                  isNew: document.documentId == created)
+                .modifier(HidesBar())
         }
         .toolbar {
             if !readOnly {

@@ -23,10 +23,8 @@ import {
   useOperationalTodayItems,
   useSpaceOperationalSurfacesRuntime,
   type SharedOperationalSurfaceProjectionLabels,
-  type SharedSurfaceCapturePreview,
   type SharedSurfaceContext,
   type SharedSurfaceSelectedItem,
-  type SharedSurfaceTargetOption,
   type SharedSurfaceUnreadNotice,
   type SpaceOperationalSurfaceReadState
 } from "../../shared-surfaces";
@@ -49,7 +47,6 @@ type HomeRouteDataState =
 interface UseHomeRouteRuntimeOptions {
   appRuntime: HomeRouteAppRuntime;
   calendarShown?: boolean;
-  previewCapture?: SharedSurfaceCapturePreview;
   selectedItem?: SharedSurfaceSelectedItem | null;
 }
 
@@ -64,7 +61,6 @@ interface HomeRouteAppRuntime {
 export const useHomeRouteRuntime = ({
   appRuntime,
   calendarShown = false,
-  previewCapture,
   selectedItem = null
 }: UseHomeRouteRuntimeOptions) => {
   const [reloadFailureDescription, setReloadFailureDescription] = useState<string | null>(null);
@@ -157,10 +153,6 @@ export const useHomeRouteRuntime = ({
     [spacesSnapshot, todayItemsFor]
   );
   const streamSpaceOptions = useMemo(() => homeSpaces.map((space) => ({ id: space.id, label: space.name })), [homeSpaces]);
-  const mutationTargets = useMemo<SharedSurfaceTargetOption[]>(
-    () => buildHomeMutationTargets(spacesSnapshot),
-    [spacesSnapshot]
-  );
 
   const loadHomeRuntime = useCallback(async () => {
     setReloadFailureDescription(null);
@@ -223,7 +215,6 @@ export const useHomeRouteRuntime = ({
         {
           kind: "home",
           scopeId: "home",
-          defaultSpaceId: todayDay?.captureSpaceId ?? undefined,
           heading: "Home",
           emptyStateLabel: "Nothing here.",
           selectedItem
@@ -231,13 +222,9 @@ export const useHomeRouteRuntime = ({
         projectedSurfaces,
         homeSurfaceUnread
       ),
-      mutationConfig: {
-        targets: mutationTargets,
-        mutate: operationalSurfaces.mutate,
-        previewCapture
-      }
+      mutate: operationalSurfaces.mutate
     }),
-    [homeSurfaceUnread, mutationTargets, operationalSurfaces.mutate, previewCapture, projectedSurfaces, selectedItem, todayDay?.captureSpaceId]
+    [homeSurfaceUnread, operationalSurfaces.mutate, projectedSurfaces, selectedItem]
   );
   const sharedSurfaceRuntime = useSharedSurfaceRuntime(sharedSurfaceContext, calendarShown);
 
@@ -279,15 +266,3 @@ const buildHomeSurfaceLabels = (
     ])
   );
 };
-
-const buildHomeMutationTargets = (
-  snapshot: QuerySpacesReadModelResponseDto | null
-): SharedSurfaceTargetOption[] =>
-  (snapshot?.spaces ?? [])
-    .filter((space) => space.canPublish)
-    .map((space) => ({
-      id: `${space.spaceId}:space`,
-      label: space.name,
-      spaceId: space.spaceId,
-      sourceProjectId: null
-    }));

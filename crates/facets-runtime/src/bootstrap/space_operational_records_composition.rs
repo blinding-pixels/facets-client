@@ -1,9 +1,10 @@
 use crate::mls::RuntimeMls;
 use crate::runtime_capabilities::{RuntimeReceivedSpaceUpdates, RuntimeYdocMaintenanceAccess};
 use crate::shared_surfaces::{
-    apply_operational_mutation, operational_mutation_alerts_members, operational_search_rows,
-    project_operational_records, OperationalMutation, OperationalMutationRefusal,
-    OperationalRecords, OperationalTaskDue, OperationalTaskState,
+    apply_operational_mutation, operational_item_alerts_account,
+    operational_mutation_alerts_members, operational_search_rows, project_operational_records,
+    OperationalMutation, OperationalMutationRefusal, OperationalRecords, OperationalTaskDue,
+    OperationalTaskState,
 };
 use crate::{
     FacetsRuntime, ReplaceSpaceOperationalSearchRowsRequest, RuntimeStoreAccessError,
@@ -29,7 +30,62 @@ impl From<RuntimeStoreAccessError> for OperationalMutationFailure {
     }
 }
 
+#[derive(Default)]
+pub struct SpaceAssignees {
+    pub members: Vec<crate::SpacesReadModelMember>,
+}
+
+impl SpaceAssignees {
+    pub fn member(&self, account_subject: &str) -> Option<&crate::SpacesReadModelMember> {
+        self.members
+            .iter()
+            .find(|member| member.account_subject == account_subject)
+    }
+
+    pub fn project(&self, state: Option<&[u8]>) -> OperationalRecords {
+        project_operational_records(state)
+            .for_active_members(|account| self.member(account).is_some())
+    }
+
+    pub fn alerts_me(&self, assignee_ids: &[String]) -> bool {
+        let me = self.members.iter().find(|member| member.is_me);
+        operational_item_alerts_account(
+            assignee_ids,
+            me.map_or("", |member| member.account_subject.as_str()),
+        )
+    }
+
+    pub fn accounts(&self, member_ids: &[String]) -> Option<Vec<String>> {
+        member_ids
+            .iter()
+            .map(|id| {
+                self.members
+                    .iter()
+                    .find(|member| member.member_id == *id)
+                    .map(|member| member.account_subject.clone())
+            })
+            .collect()
+    }
+}
+
 impl FacetsRuntime {
+    pub fn space_assignees_or_nobody(&self, space_id: &SpaceId) -> SpaceAssignees {
+        match self.spaces_read_model().load_space_detail(space_id) {
+            Ok(detail) => SpaceAssignees {
+                members: detail.members,
+            },
+            Err(unreadable) => {
+                self.diagnostics.record_runtime_local_failure(
+                    "space-assignees",
+                    crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                    unreadable.diagnostic_class(),
+                    unreadable.diagnostic_retryable(),
+                );
+                SpaceAssignees::default()
+            }
+        }
+    }
+
     pub fn apply_space_operational_mutation(
         &self,
         space_id: &SpaceId,
@@ -96,11 +152,14 @@ impl FacetsRuntime {
                         client_mutation_id,
                     )?;
                     self.maintain_local_ydoc_history_after_save(&stored.update);
-                    if alerts_members && stored.status == OpaqueUpdateAppendStatus::Applied {
+                    if let (Some(only_accounts), OpaqueUpdateAppendStatus::Applied) =
+                        (&alerts_members, &stored.status)
+                    {
                         self.mark_mutation_alerts_members(
                             &scope_id,
                             &stream_id,
                             client_mutation_id,
+                            only_accounts,
                         );
                     }
                     Ok(match stored.status {
@@ -129,13 +188,16 @@ impl RuntimeReceivedSpaceUpdates for FacetsRuntime {
                 &facets_store::space_operational_stream_id(space_id),
                 None,
             )?;
+            let assignees = self.space_assignees_or_nobody(space_id);
+            let records = assignees.project(composed.state.as_deref());
             Ok((
                 read_grant.grant.accepted_epoch,
                 composed.latest_sequence.unwrap_or(0),
-                project_operational_records(composed.state.as_deref()),
+                operational_reminder_intents(&records, &assignees),
+                records,
             ))
         })();
-        let (accepted_epoch, source_sequence, records) = match projected {
+        let (accepted_epoch, source_sequence, intents, records) = match projected {
             Ok(projected) => projected,
             Err(error) => return self.record_space_derived_refresh_failure(&error),
         };
@@ -150,7 +212,7 @@ impl RuntimeReceivedSpaceUpdates for FacetsRuntime {
             source_sequence,
             accepted_epoch,
             &format!("reminder-intents:{source_sequence}"),
-            operational_reminder_intents(&records),
+            intents,
         );
         for failed in [
             searched.err().map(RuntimeStoreAccessError::from),
@@ -177,9 +239,15 @@ impl FacetsRuntime {
 
 pub const TASK_ALERT_PREFIX: &str = "task:";
 
-fn operational_reminder_intents(records: &OperationalRecords) -> Vec<SpaceReminderIntent> {
+fn operational_reminder_intents(
+    records: &OperationalRecords,
+    assignees: &SpaceAssignees,
+) -> Vec<SpaceReminderIntent> {
     let tasks = records.tasks.iter().filter_map(|task| match &task.due {
-        Some(OperationalTaskDue::At { at }) if task.status.status != OperationalTaskState::Done => {
+        Some(OperationalTaskDue::At { at })
+            if task.status.status != OperationalTaskState::Done
+                && assignees.alerts_me(&task.assignee_ids) =>
+        {
             Some(SpaceReminderIntent {
                 reminder_id: format!("{TASK_ALERT_PREFIX}{}", task.id),
                 source_project_id: task.source_project_id.clone(),
@@ -195,7 +263,9 @@ fn operational_reminder_intents(records: &OperationalRecords) -> Vec<SpaceRemind
         .reminders
         .iter()
         .filter(|reminder| {
-            reminder.lifecycle.dismissed_at.is_none() && reminder.lifecycle.fired_at.is_none()
+            reminder.lifecycle.dismissed_at.is_none()
+                && reminder.lifecycle.fired_at.is_none()
+                && assignees.alerts_me(&reminder.assignee_ids)
         })
         .map(|reminder| SpaceReminderIntent {
             reminder_id: reminder.id.clone(),

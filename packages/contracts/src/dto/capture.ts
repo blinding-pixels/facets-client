@@ -4,6 +4,8 @@ import type {
 } from "../generated/capture";
 
 export type {
+  CaptureAssigneeChoiceDto,
+  CaptureAssigneeMemberDto,
   CaptureCalendarEventDraftDto,
   CaptureEditableDraftDto,
   CaptureEditableKindDto,

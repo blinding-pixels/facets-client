@@ -1,3 +1,5 @@
+import type { SpaceOperationalAssigneeDto } from "@facets/contracts";
+
 export type CalendarScope = "relevant" | "all";
 export type CalendarContext = "home" | "space" | "project";
 
@@ -20,6 +22,7 @@ export interface CalendarEventDraft {
   spaceName?: string | null;
   projectId?: string | null;
   projectName?: string | null;
+  assignees?: SpaceOperationalAssigneeDto[];
   relevance: CalendarScope;
 }
 
@@ -33,6 +36,7 @@ export interface CalendarEventView {
   timeLabel: string;
   location: string | null;
   contextLabel: string;
+  assignees: SpaceOperationalAssigneeDto[];
 }
 
 export interface CalendarDayView {

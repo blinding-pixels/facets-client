@@ -10,11 +10,9 @@ import {
   useSharedSurfaceRuntime,
   useSpaceOperationalRecords,
   useSpaceOperationalSurfacesRuntime,
-  type SharedSurfaceCapturePreview,
   type SharedSurfaceContext,
   type SharedSurfaceProjectNames,
-  type SharedSurfaceSelectedItem,
-  type SharedSurfaceTargetOption
+  type SharedSurfaceSelectedItem
 } from "../../shared-surfaces";
 import {
   buildProjectHref,
@@ -49,7 +47,6 @@ interface UseProjectRouteRuntimeOptions extends ProjectRouteRuntimeInput {
   markNotificationRead: (notificationId: string) => Promise<void>;
   navigate: (href: string, options?: { replace?: boolean }) => void;
   notifications: ProjectHubNotificationInput[];
-  previewCapture?: SharedSurfaceCapturePreview;
   refreshShell: () => Promise<void>;
   reportStatus: (message: string) => void;
   selectedItem?: SharedSurfaceSelectedItem | null;
@@ -74,7 +71,6 @@ export const useProjectRouteRuntime = ({
   markNotificationRead,
   navigate,
   notifications,
-  previewCapture,
   refreshShell,
   reportStatus,
   requestedProjectId,
@@ -165,20 +161,6 @@ export const useProjectRouteRuntime = ({
     () => Object.fromEntries(projects.map((project) => [project.sourceProjectId, project.name])),
     [projects]
   );
-  const mutationTargets = useMemo<SharedSurfaceTargetOption[]>(
-    () =>
-      activeProject
-        ? [
-            {
-              id: `${spaceId}:${activeProject.sourceProjectId}`,
-              label: `${space?.name ?? "Space"} / ${activeProject.name}`,
-              spaceId,
-              sourceProjectId: activeProject.sourceProjectId
-            }
-          ]
-        : [],
-    [activeProject, space?.name, spaceId]
-  );
   const operationalReadNotice = useMemo(
     () => spaceOperationalReadNotice(operationalSurface.readState, operationalSurface.unavailableReason),
     [operationalSurface.readState, operationalSurface.unavailableReason]
@@ -197,7 +179,6 @@ export const useProjectRouteRuntime = ({
     });
   }, [localReminderStates, activeProject, operationalSurface.space, projectNames, space?.name, today]);
   const sharedSurfaceContext = useMemo<SharedSurfaceContext>(() => {
-    const spaceName = space?.name ?? "Space";
     const projectName = activeProject?.name ?? "Project";
 
     return {
@@ -206,23 +187,15 @@ export const useProjectRouteRuntime = ({
           kind: "project",
           scopeId: activeProject?.sourceProjectId ?? "project-unavailable",
           heading: projectName,
-          parentSpaceId: spaceId,
-          parentSpaceName: spaceName,
-          activeProjectId: activeProject?.sourceProjectId ?? undefined,
-          activeProjectName: activeProject?.name ?? undefined,
           emptyStateLabel: `Nothing open in ${projectName}.`,
           selectedItem
         },
         projectedSurfaces,
         operationalReadNotice
       ),
-      mutationConfig: {
-        targets: mutationTargets,
-        mutate: operationalSurfaces.mutate,
-        previewCapture
-      }
+      mutate: operationalSurfaces.mutate
     };
-  }, [activeProject, mutationTargets, operationalReadNotice, operationalSurfaces.mutate, previewCapture, projectedSurfaces, selectedItem, space, spaceId]);
+  }, [activeProject, operationalReadNotice, operationalSurfaces.mutate, projectedSurfaces, selectedItem]);
   const sharedSurfaceRuntime = useSharedSurfaceRuntime(sharedSurfaceContext, activeSurface === "calendar");
   const timelineItems = useMemo(
     () => buildSpaceOperationalTimelineItems(projectedSurfaces, today),

@@ -36,6 +36,7 @@ export interface AppShellProps {
     sourceText: string,
     draft: CaptureEditableDraftDto,
     scope: CaptureSurfaceScopeDto,
+    assigneeMemberIds?: string[],
   ) => Promise<CaptureSubmitResponseDto>;
   activeSpaceId?: string | null;
   onCreateProject?: () => void;

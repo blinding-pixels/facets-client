@@ -16,12 +16,14 @@ import type { ProjectRuntimeState } from "../types";
 interface ProjectScreenProps {
   documentsSurface: ReactNode;
   filesSurface: ReactNode;
+  focused?: boolean;
   runtime: ProjectRuntimeState;
 }
 
 export const ProjectScreen = ({
   documentsSurface,
   filesSurface,
+  focused = false,
   runtime
 }: ProjectScreenProps) => {
   const unavailableState = runtime.unavailableState;
@@ -29,7 +31,7 @@ export const ProjectScreen = ({
 
   return (
     <div ref={measurementRef} className="grid gap-lg">
-      {!runtime.isReadOnly ? (
+      {!runtime.isReadOnly && !focused ? (
         <ProjectScratchPadCapture
           activeProjectId={runtime.activeProjectId}
           runtime={runtime.scratchPadCapture}
@@ -52,19 +54,21 @@ export const ProjectScreen = ({
         />
       ) : (
         <>
-          <ProjectRail
-            activeProjectId={runtime.projectRail.activeProjectId}
-            canReorder={!runtime.isReadOnly && runtime.canPublish === true}
-            instructionText={runtime.isReadOnly || runtime.canPublish !== true
-              ? "Left and Right arrows move between Projects."
-              : runtime.projectRail.instructionText}
-            isReordering={runtime.projectRail.isReordering}
-            items={runtime.projectRail.items}
-            onMoveProject={runtime.projectRail.onMoveProject}
-            onSelectProject={runtime.projectRail.onSelectProject}
-            parentSpaceLabel={runtime.parentSpaceLabel}
-            reorderStatus={runtime.projectRail.reorderStatus}
-          />
+          {!focused ? (
+            <ProjectRail
+              activeProjectId={runtime.projectRail.activeProjectId}
+              canReorder={!runtime.isReadOnly && runtime.canPublish === true}
+              instructionText={runtime.isReadOnly || runtime.canPublish !== true
+                ? "Left and Right arrows move between Projects."
+                : runtime.projectRail.instructionText}
+              isReordering={runtime.projectRail.isReordering}
+              items={runtime.projectRail.items}
+              onMoveProject={runtime.projectRail.onMoveProject}
+              onSelectProject={runtime.projectRail.onSelectProject}
+              parentSpaceLabel={runtime.parentSpaceLabel}
+              reorderStatus={runtime.projectRail.reorderStatus}
+            />
+          ) : null}
           <ProjectTabs activeSurface={runtime.activeSurface} onChange={runtime.setActiveSurface} tabs={runtime.surfaceTabs} />
 
           <div

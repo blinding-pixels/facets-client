@@ -134,12 +134,18 @@ impl FacetsRuntime {
         scope_id: &facets_sync::ScopeId,
         stream_id: &str,
         client_mutation_id: &str,
+        only_accounts: &[String],
     ) {
         let marked = self
             .store
             .main_store_handle_lock_or_record_unavailable(&self.diagnostics)
             .and_then(|mut store| {
-                store.mark_opaque_update_alerts_members(scope_id, stream_id, client_mutation_id)
+                store.mark_opaque_update_alerts_members(
+                    scope_id,
+                    stream_id,
+                    client_mutation_id,
+                    only_accounts,
+                )
             });
         if let Err(error) = marked {
             self.record_push_wake_store_failure(&error);
@@ -205,20 +211,20 @@ impl FacetsRuntime {
         let mut alerted = Vec::new();
         let mut members = BTreeMap::<String, PushWakeKind>::new();
         for space in &owed.spaces {
-            let alert = space.alerts_members
+            let space_alert = space.alerts_whole_space
                 && last_alert_unix_ms
                     .get(&space.scope_id)
                     .is_none_or(|last| now_unix_ms.saturating_sub(*last) >= ALERT_BURST_MS);
-            if alert {
+            if space_alert {
                 alerted.push(space.scope_id.clone());
             }
-            let kind = if alert {
-                PushWakeKind::Alert
-            } else {
-                PushWakeKind::Silent
-            };
-            for address in &space.member_wake_addresses {
-                let held = members.entry(address.clone()).or_insert(kind);
+            for member in &space.members {
+                let kind = if space_alert || member.named {
+                    PushWakeKind::Alert
+                } else {
+                    PushWakeKind::Silent
+                };
+                let held = members.entry(member.address.clone()).or_insert(kind);
                 *held = (*held).max(kind);
             }
         }

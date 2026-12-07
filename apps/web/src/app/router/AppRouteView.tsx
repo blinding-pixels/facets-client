@@ -10,6 +10,8 @@ import { SpaceOverviewRouteView } from "./SpaceOverviewRouteView";
 import { SpacesRouteView } from "./SpacesRouteView";
 import { useHomeRouteState } from "./homeRouteState";
 import type { DeleteSpaceRequestTarget } from "../../features/spaces";
+import { SpaceMembersSource } from "../../features/shared-surfaces";
+import { useSpaceMembers } from "../../features/spaces/runtime/queries";
 import type { MatchedAppRoute } from "./routes";
 import type { RouterShellProps } from "./useRouterShellProps";
 
@@ -137,7 +139,7 @@ export const AppRouteView = ({
 
   return (
     <AppShell {...routeShellProps} activeContext={activeContext} contextDescription={contextDescription} contextLabel={contextLabel}>
-      {routeContent}
+      <SpaceMembersSource.Provider value={useSpaceMembers}>{routeContent}</SpaceMembersSource.Provider>
     </AppShell>
   );
 };

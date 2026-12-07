@@ -406,6 +406,9 @@ impl<H: SpacesReadModelRuntimeHost + ?Sized> RuntimeSpacesReadModel<'_, H> {
                 SpacesReadModelMember {
                     space_id: space_id.into(),
                     member_id: member.participant_id.clone(),
+                    account_subject: member.account_subject.clone(),
+                    is_me: requester
+                        .is_some_and(|requester| requester.account_subject == member.account_subject),
                     name: presentation.display_name(),
                     picture_data_url: presentation
                         .picture_jpeg

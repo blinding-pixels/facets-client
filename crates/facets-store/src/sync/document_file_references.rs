@@ -118,7 +118,7 @@ fn is_file_id(candidate: &[u8]) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte))
 }
 
-pub(crate) fn insert_sync_outbox_file_links_in_transaction(
+fn insert_sync_outbox_file_links_in_transaction(
     transaction: &Transaction<'_>,
     outbox_id: u64,
     links: &[SyncOutboxFileLink],
@@ -132,6 +132,31 @@ pub(crate) fn insert_sync_outbox_file_links_in_transaction(
         )?;
     }
     Ok(())
+}
+
+pub(crate) fn link_first_file_entry_publication_in_transaction(
+    transaction: &Transaction<'_>,
+    outbox_id: u64,
+    file_id: &str,
+) -> Result<(), StoreError> {
+    let created: bool = transaction.query_row(
+        "SELECT EXISTS (
+           SELECT 1 FROM sync_outbox_file_links WHERE file_id = ?1 AND link = 'creates'
+         )",
+        params![file_id],
+        |row| row.get(0),
+    )?;
+    if created {
+        return Ok(());
+    }
+    insert_sync_outbox_file_links_in_transaction(
+        transaction,
+        outbox_id,
+        &[SyncOutboxFileLink {
+            file_id: file_id.to_string(),
+            kind: SyncOutboxFileLinkKind::Creates,
+        }],
+    )
 }
 
 pub(crate) fn link_document_items_to_unpublished_file_creates_in_transaction(
@@ -210,14 +235,17 @@ pub(crate) fn unacknowledged_document_edits_embedding_file_from_connection(
 
 fn file_create_not_on_relay(file_id: &str) -> String {
     format!(
-        "(EXISTS (
-            SELECT 1 FROM file_upload_jobs AS original_upload
-            WHERE original_upload.file_id = {file_id}
-              AND original_upload.rendition = 'original'
-              AND original_upload.state IN (
+        "((EXISTS (
+            SELECT 1 FROM file_upload_jobs AS upload
+            WHERE upload.file_id = {file_id}
+              AND upload.state IN (
                 'pending_quota_reservation', 'failed_retryable', 'uploading', 'finalizing'
               )
           )
+          AND NOT EXISTS (
+            SELECT 1 FROM sync_outbox_file_links AS create_link
+            WHERE create_link.file_id = {file_id} AND create_link.link = 'creates'
+          ))
           OR EXISTS (
             SELECT 1 FROM sync_outbox_file_links AS create_link
             JOIN sync_outbox AS create_item ON create_item.id = create_link.outbox_id

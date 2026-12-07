@@ -16,6 +16,7 @@ import {
   type SpaceDestination
 } from "../../features/spaces";
 import { useShellRuntime } from "../providers/ShellProvider";
+import { focusCaptureInput } from "../../ui/CaptureDraft";
 import { useMenuShortcut } from "./useMenuShortcut";
 import { useSearchOverlayHotkey } from "./searchOverlayState";
 import type { MatchedAppRoute } from "./routes";
@@ -52,7 +53,7 @@ export const MenuShortcuts = ({ navigate, openSearch, route }: MenuShortcutsProp
     && projects.some((project) => project.spaceId === routeSpace.id && project.isAccessible)
     ? routeSpace
     : null;
-  const enabled = (["home", "search", "notifications", "quick-thoughts", "settings"] as MenuShortcut[]).concat(
+  const enabled = (["home", "search", "notifications", "quick-thoughts", "settings", "sidebar"] as MenuShortcut[]).concat(
     routeSpace?.membershipStatus === "closed" ? [] : ["capture"],
     documentSpace ? ["new-document"] : [],
     writableSpaces.length > 0 ? ["upload-file"] : []
@@ -81,7 +82,7 @@ export const MenuShortcuts = ({ navigate, openSearch, route }: MenuShortcutsProp
     };
   }, [navigate, shellAdapter]);
   useMenuShortcut("home", () => navigate("/home"));
-  useMenuShortcut("capture", () => document.querySelector<HTMLElement>("[data-shell-capture-input='true']")?.focus());
+  useMenuShortcut("capture", focusCaptureInput);
   useMenuShortcut("notifications", () => openTopBarPanel("notifications"));
   useMenuShortcut("quick-thoughts", () => openTopBarPanel("quick-thoughts"));
   useMenuShortcut("new-document", () => setPicking("new-document"));

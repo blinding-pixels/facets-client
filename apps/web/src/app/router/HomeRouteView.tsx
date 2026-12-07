@@ -17,11 +17,10 @@ interface HomeRouteViewProps {
 
 export const HomeRouteView = ({ onCreateSpace, onLikelySpaceChange, onSelectSpace, routeState }: HomeRouteViewProps) => {
   const appRuntime = useAppRuntime();
-  const { previewCapture, warmCaptureParser } = useShellRuntime();
+  const { warmCaptureParser } = useShellRuntime();
   const runtime = useHomeRouteRuntime({
     appRuntime,
     calendarShown: routeState.activeSection === "calendar",
-    previewCapture,
     selectedItem: selectedSharedItemForHomeRoute(routeState)
   });
 

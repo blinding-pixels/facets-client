@@ -12,9 +12,7 @@ struct SpacesSection: View {
             }
             ForEach(session.today.spaces, id: \.spaceId) { space in
                 let today = session.today.todayWords(space)
-                NavigationLink {
-                    SpaceScreen(session: session, spaceId: space.spaceId)
-                } label: {
+                NavigationLink(value: Destination(spaceId: space.spaceId)) {
                     LabeledContent {
                         Text([space.tag, today].compactMap { $0 }.joined(separator: " · "))
                     } label: {

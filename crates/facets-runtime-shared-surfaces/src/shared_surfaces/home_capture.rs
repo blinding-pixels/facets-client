@@ -153,6 +153,7 @@ impl ResolvedCapture {
         &self,
         recurrence_json: Option<String>,
         client_mutation_id: &str,
+        assignee_ids: Vec<String>,
     ) -> super::OperationalMutation {
         let entity_id = |kind: &str| {
             super::operational_entity_id_for_client_mutation(
@@ -180,6 +181,7 @@ impl ResolvedCapture {
                     }
                 }),
                 recurrence_json,
+                assignee_ids,
             },
             SpaceScopedParsedCapture::Event {
                 title,
@@ -207,6 +209,7 @@ impl ResolvedCapture {
                 },
                 recurrence_json,
                 location: location.clone(),
+                assignee_ids,
             },
             SpaceScopedParsedCapture::Reminder {
                 title,
@@ -222,6 +225,7 @@ impl ResolvedCapture {
                     remind_at: remind_at.clone(),
                     recurrence_json,
                     location: location.clone(),
+                    assignee_ids,
                 }
             }
         }

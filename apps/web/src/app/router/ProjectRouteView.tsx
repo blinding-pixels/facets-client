@@ -14,6 +14,7 @@ import type { SharedSurfaceSelectedItem } from "../../features/shared-surfaces";
 import { useRouteReadyFocus } from "./routeReadyFocus";
 import { useProjectTimelineSources } from "./projectTimelineSources";
 import { useAppRuntime } from "../providers/AppRuntimeProvider";
+import { useSidebarFocus } from "../shell/AppShell/sidebar";
 
 interface ProjectRouteViewProps {
   navigate: (href: string, options?: { replace?: boolean }) => void;
@@ -37,7 +38,6 @@ export const ProjectRouteView = ({
   const {
     markNotificationRead,
     notifications,
-    previewCapture,
     refresh,
     reportStatus,
     submitCapture
@@ -54,7 +54,6 @@ export const ProjectRouteView = ({
     markNotificationRead,
     navigate,
     notifications,
-    previewCapture,
     refreshShell: refresh,
     reportStatus,
     requestedProjectId,
@@ -93,6 +92,9 @@ export const ProjectRouteView = ({
     hostRetractedAt: retractedAtBySpaceId[spaceId],
     target: documentsRuntime.activeDocumentTarget
   });
+  const focused = useSidebarFocus(
+    documentsSurfaceActive && documentsRuntime.activeDocumentTarget ? `${spaceId}:${requestedProjectId}:${documentsRuntime.activeDocumentId}` : null
+  );
   const filesRuntime = useProjectFilesRuntime({
     shown: filesSurfaceActive,
     target: readyRuntime?.filesTarget ?? null,
@@ -112,6 +114,7 @@ export const ProjectRouteView = ({
     <ProjectScreen
       documentsSurface={
         <ProjectDocumentsSurface
+          focused={focused}
           editorSurface={
             documentsRuntime.activeDocumentTarget ? <ProjectDocumentSurface closed={runtime.runtime.isReadOnly} readOnly={runtime.runtime.canPublish !== true} runtime={activeDocumentRuntime} /> : null
           }
@@ -119,6 +122,7 @@ export const ProjectRouteView = ({
           runtime={documentsRuntime}
         />
       }
+      focused={focused}
       filesSurface={<ProjectFilesSurface closed={runtime.runtime.isReadOnly} readOnly={runtime.runtime.canPublish !== true} runtime={filesRuntime} />}
       runtime={runtime.runtime}
     />

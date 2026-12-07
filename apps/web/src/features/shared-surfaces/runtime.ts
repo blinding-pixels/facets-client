@@ -1,32 +1,23 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type {
-  CaptureTaskDueDto,
-  ReminderSnoozeDto,
-  SpaceOperationalEventScheduleDto,
-  SpaceOperationalMutationDto
-} from "@facets/contracts";
+import type { ReminderSnoozeDto, SpaceOperationalMutationDto } from "@facets/contracts";
 import { projectCalendarWeek } from "../../domains/calendar";
 import { projectReminders, type ReminderRecord } from "../../domains/reminder";
-import { projectTasks, type TaskRecord } from "../../domains/task";
+import { projectTasks, type TaskRecord, type TaskScope } from "../../domains/task";
 import type { CalendarViewModel } from "../calendar";
 import { spaceOperationalMutationFailure } from "../../platform/failures";
 import { useFailureReport } from "../../ui/error-slip";
 import { usePlatform } from "../../platform/context";
+import { facetsSounds } from "../../ui/sounds/facetsSounds";
 import { useWallClock } from "../../platform/runtime";
-import { deviceTimeZone, zonedWallClockInstant } from "../../domains/date-time";
+import { deviceTimeZone } from "../../domains/date-time";
 import { operationalDayQueryKeys } from "./queryKeys";
-import { isoToDateTimeLocalInput } from "./runtime/intentPreviewMapping";
 import { useSpaceOperationalSurfacesRuntime } from "./runtime/SpaceOperationalSurfacesProvider";
 import type {
   SharedReminderSource,
-  SharedSurfaceReminderDraft,
   SharedReminderSurfaceState,
   SharedSurfaceContext,
-  SharedSurfaceEventDraftInput,
   SharedSurfaceRuntime,
-  SharedSurfaceTargetOption,
-  SharedSurfaceTaskDraft,
   SharedSurfaceRecordRef,
   SharedSurfaceTimeMove,
   SharedTaskSource,
@@ -34,26 +25,11 @@ import type {
 } from "./types";
 import type { SpaceOperationalMutationOutcome } from "./runtime/useSpaceOperationalSurfaces";
 
-const taskHeadingByContext = {
-  home: "Tasks across your Spaces",
-  space: "Space Tasks",
-  project: "Project Tasks"
-} as const;
-
-const reminderHeadingByContext = {
-  home: "Reminders across your Spaces",
-  space: "Space Reminders",
-  project: "Project Reminders"
-} as const;
-
 const calendarContextLabelByContext = {
   home: "Your Spaces",
   space: "Space",
   project: "Project"
 } as const;
-
-const RELEVANT_ONLY_SCOPE = "relevant" as const;
-
 
 interface SharedSurfaceMutationState {
   isMutating: boolean;
@@ -66,8 +42,6 @@ interface SharedSurfaceMutationController extends SharedSurfaceMutationState {
     operation: () => Promise<SpaceOperationalMutationOutcome>
   ) => Promise<SpaceOperationalMutationOutcome>;
 }
-
-const UNRESOLVED_TARGET_MESSAGE = "This view is unavailable right now.";
 
 const useSharedSurfaceMutation = (): SharedSurfaceMutationController => {
   const report = useFailureReport();
@@ -118,12 +92,13 @@ const useSharedSurfaceMutation = (): SharedSurfaceMutationController => {
 };
 
 export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarShown: boolean): SharedSurfaceRuntime => {
-  const mutate = context.mutationConfig.mutate;
+  const mutate = context.mutate;
   const resetKey = `${context.kind}:${context.scopeId}`;
-  const { sharedSurfacesAdapter, shellAdapter } = usePlatform();
+  const { sharedSurfacesAdapter } = usePlatform();
   const surfaces = useSpaceOperationalSurfacesRuntime();
   const revision = useSyncExternalStore(surfaces.subscribeAll, surfaces.allRevision, surfaces.allRevision);
   const [shown, setShown] = useState<{ weekOf: string | null; day: string | null }>({ weekOf: null, day: null });
+  const [scope, setScope] = useState<TaskScope>("all");
   const taskMutation = useSharedSurfaceMutation();
   const reminderMutation = useSharedSurfaceMutation();
   const calendarMutation = useSharedSurfaceMutation();
@@ -144,16 +119,6 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     calendarMutation.reset();
   }, [resetKey]);
 
-  const targets = context.mutationConfig.targets;
-  const defaultTargetId = useMemo(() => resolveDefaultTargetId(context, targets), [context, targets]);
-  const capturePreview = useMemo(
-    () => ({
-      context,
-      previewCapture: context.mutationConfig.previewCapture
-    }),
-    [context]
-  );
-
   const spaceIds = useMemo(
     () => [...new Set(calendarRecords.flatMap((event) => (event.spaceId ? [event.spaceId] : [])))].sort(),
     [calendarRecords]
@@ -167,8 +132,8 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
       sharedSurfacesAdapter.loadDay({ spaceIds, deviceTimeZone: deviceTimeZone(), range: { kind: "week", of: shown.weekOf } })
   });
   const calendarProjection = useMemo(
-    () => (week.data ? projectCalendarWeek(week.data, calendarRecords, shown.day) : null),
-    [calendarRecords, shown.day, week.data]
+    () => (week.data ? projectCalendarWeek(week.data, calendarRecords, shown.day, scope) : null),
+    [calendarRecords, scope, shown.day, week.data]
   );
   const selectedEventId = context.selectedItem?.kind === "event" ? context.selectedItem.id : null;
   const selectedEventStatus = useMemo(
@@ -191,41 +156,6 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     []
   );
 
-  const createTask = useCallback(
-    async (draft: SharedSurfaceTaskDraft): Promise<boolean> => {
-      const target = resolveTarget(targets, draft.targetId, defaultTargetId);
-      if (!target) {
-        await taskMutation.run(() => Promise.reject(new Error(UNRESOLVED_TARGET_MESSAGE)));
-        return false;
-      }
-      let due: CaptureTaskDueDto | null;
-      try {
-        due = taskDueFromForm(draft.dueDate, draft.dueTime);
-      } catch (error) {
-        await taskMutation.run(() => Promise.reject(error));
-        return false;
-      }
-      const outcome = await runMutation(taskMutation, async () =>
-        mutate(target.spaceId, {
-          kind: "createTask",
-          recurrenceJson: draft.recurrence ? JSON.stringify(draft.recurrence) : null,
-          sourceProjectId: target.sourceProjectId,
-          title: draft.title.trim(),
-          priority: draft.priority,
-          due
-        })
-      );
-      return outcome.status === "applied";
-    },
-    [
-      defaultTargetId,
-      mutate,
-      runMutation,
-      targets,
-      taskMutation.run
-    ]
-  );
-
   const completeTask = useCallback(
     async (ref: SharedSurfaceRecordRef) => {
       const task = taskRecords.find(isRecord(ref));
@@ -234,7 +164,7 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
         await taskMutation.run(() => Promise.reject(new Error("This task is unavailable right now.")));
         return;
       }
-      await runMutation(taskMutation, async () =>
+      const outcome = await runMutation(taskMutation, async () =>
         mutate(spaceId, {
           kind: "completeTask",
           itemId: task.id,
@@ -242,6 +172,9 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
           occurrence: task.recurrenceText ? seenDue(task) : null
         })
       );
+      if (outcome.status === "applied") {
+        facetsSounds.play("done");
+      }
     },
     [mutate, runMutation, taskRecords]
   );
@@ -285,39 +218,25 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     [mutate, runMutation, taskRecords]
   );
 
-  const createReminder = useCallback(
-    async (draft: SharedSurfaceReminderDraft): Promise<boolean> => {
-      const target = resolveTarget(targets, draft.targetId, defaultTargetId);
-      if (!target) {
-        await reminderMutation.run(() => Promise.reject(new Error(UNRESOLVED_TARGET_MESSAGE)));
-        return false;
+  const assignTask = useCallback(
+    async (ref: SharedSurfaceRecordRef, assigneeMemberIds: string[]) => {
+      const task = taskRecords.find(isRecord(ref));
+      const spaceId = task?.spaceId;
+      if (!task || !spaceId) {
+        await taskMutation.run(() => Promise.reject(new Error("This task is unavailable right now.")));
+        return;
       }
-      let remindAtIso: string;
-      try {
-        remindAtIso = toIso(draft.remindAt);
-      } catch (error) {
-        await reminderMutation.run(() => Promise.reject(error));
-        return false;
-      }
-      const outcome = await runMutation(reminderMutation, async () =>
-        mutate(target.spaceId, {
-          kind: "createReminder",
-          sourceProjectId: target.sourceProjectId,
-          title: draft.title.trim(),
-          remindAt: remindAtIso,
-          recurrenceJson: draft.recurrence ? JSON.stringify(draft.recurrence) : null,
-          location: draft.location
+      await runMutation(taskMutation, async () =>
+        mutate(spaceId, {
+          kind: "assign",
+          itemKind: "task",
+          itemId: task.id,
+          sourceProjectId: task.projectId ?? null,
+          assigneeMemberIds
         })
       );
-      return outcome.status === "applied";
     },
-    [
-      defaultTargetId,
-      mutate,
-      reminderMutation.run,
-      runMutation,
-      targets
-    ]
+    [mutate, runMutation, taskRecords]
   );
 
   const changeReminder = useCallback(
@@ -369,39 +288,16 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     [changeReminder]
   );
 
-  const createEvent = useCallback(
-    async (draft: SharedSurfaceEventDraftInput): Promise<boolean> => {
-      const target = resolveTarget(targets, draft.targetId, defaultTargetId);
-      if (!target) {
-        await calendarMutation.run(() => Promise.reject(new Error(UNRESOLVED_TARGET_MESSAGE)));
-        return false;
-      }
-      let schedule: SpaceOperationalEventScheduleDto;
-      try {
-        schedule = eventScheduleFromForm(draft);
-      } catch (error) {
-        await calendarMutation.run(() => Promise.reject(error));
-        return false;
-      }
-      const outcome = await runMutation(calendarMutation, async () =>
-        mutate(target.spaceId, {
-          kind: "createEvent",
-          recurrenceJson: draft.recurrence ? JSON.stringify(draft.recurrence) : null,
-          sourceProjectId: target.sourceProjectId,
-          title: draft.title.trim(),
-          schedule,
-          location: draft.location
-        })
-      );
-      return outcome.status === "applied";
-    },
-    [
-      calendarMutation.run,
-      defaultTargetId,
-      mutate,
-      runMutation,
-      targets
-    ]
+  const assignReminder = useCallback(
+    (ref: SharedSurfaceRecordRef, assigneeMemberIds: string[]) =>
+      changeReminder(ref, (reminder) => ({
+        kind: "assign",
+        itemKind: "reminder",
+        itemId: reminder.id,
+        sourceProjectId: reminder.projectId ?? null,
+        assigneeMemberIds
+      })),
+    [changeReminder]
   );
 
   const deleteEvent = useCallback(
@@ -426,18 +322,27 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     [context.calendarSource.events, mutate, runMutation]
   );
 
-  const endAfterStartMoves = useCallback(
-    async (startAt: string, endAt: string, movedStartAt: string) => {
-      const instant = (value: string) => toIso(value.length === 10 ? `${value}T00:00` : value);
-      const moved = await shellAdapter.eventEndAfterStartMoves({
-        startAt: instant(startAt),
-        endAt: instant(endAt),
-        movedStartAt: instant(movedStartAt),
-        timezone: deviceTimeZone()
-      });
-      return moved.endAt ? isoToDateTimeLocalInput(moved.endAt).slice(0, endAt.length) : endAt;
+  const assignEvent = useCallback(
+    async (ref: SharedSurfaceRecordRef, assigneeMemberIds: string[]) => {
+      const event = context.calendarSource.events.find(isRecord(ref));
+      const spaceId = event?.spaceId;
+      if (!event || !spaceId) {
+        await calendarMutation.run(() =>
+          Promise.reject(new Error("This event is unavailable right now."))
+        );
+        return;
+      }
+      await runMutation(calendarMutation, async () =>
+        mutate(spaceId, {
+          kind: "assign",
+          itemKind: "calendar-event",
+          itemId: event.id,
+          sourceProjectId: event.projectId ?? null,
+          assigneeMemberIds
+        })
+      );
     },
-    [shellAdapter]
+    [context.calendarSource.events, mutate, runMutation]
   );
 
   const moveToTime = useCallback(
@@ -469,25 +374,22 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
   const tasks = useMemo(
     () =>
       buildTaskSurfaceState(context, context.taskSource, {
-        defaultTargetId,
-        targets,
-        capturePreview,
+        scope,
+        setScope,
         mutationState: taskMutation,
-        createTask,
         completeTask,
         reopenTask,
-        deleteTask
+        deleteTask,
+        assignTask
       }),
     [
+      assignTask,
       completeTask,
-      capturePreview,
       context,
       context.taskSource,
-      createTask,
-      defaultTargetId,
       deleteTask,
       reopenTask,
-      targets,
+      scope,
       taskMutation.errorMessage,
       taskMutation.isMutating
     ]
@@ -496,48 +398,43 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
   const reminders = useMemo(
     () =>
       buildReminderSurfaceState(context, context.reminderSource, {
-        defaultTargetId,
-        targets,
-        capturePreview,
+        scope,
+        setScope,
         mutationState: reminderMutation,
-        createReminder,
         dismissReminder,
         snoozeReminder,
-        deleteReminder
+        deleteReminder,
+        assignReminder
       }),
     [
+      assignReminder,
       context,
       context.reminderSource,
-      capturePreview,
-      createReminder,
-      defaultTargetId,
       deleteReminder,
       dismissReminder,
       snoozeReminder,
       reminderMutation.errorMessage,
       reminderMutation.isMutating,
-      targets
+      scope
     ]
   );
 
   return {
     context,
-    capturePreview,
     calendarRuntime,
     calendarUnread: context.calendarSource.unread,
     calendarMutations: {
-      targets,
-      defaultTargetId,
       isMutating: calendarMutation.isMutating,
       errorMessage: calendarMutation.errorMessage,
       selectedEventId,
       selectedEventStatus,
-      createEvent,
-      endAfterStartMoves,
-      deleteEvent
+      deleteEvent,
+      assignEvent
     },
     tasks,
     reminders,
+    scope,
+    setScope,
     moveToTime
   };
 };
@@ -546,22 +443,20 @@ const buildTaskSurfaceState = (
   context: SharedSurfaceContext,
   source: SharedTaskSource,
   actions: {
-    defaultTargetId: string;
-    targets: SharedSurfaceTargetOption[];
-    capturePreview: SharedSurfaceRuntime["capturePreview"];
+    scope: TaskScope;
+    setScope: (scope: TaskScope) => void;
     mutationState: SharedSurfaceMutationState;
-    createTask: (draft: SharedSurfaceTaskDraft) => Promise<boolean>;
     completeTask: (ref: SharedSurfaceRecordRef) => Promise<void>;
     reopenTask: (ref: SharedSurfaceRecordRef) => Promise<void>;
     deleteTask: (ref: SharedSurfaceRecordRef, onlyThisOne?: boolean) => Promise<void>;
+    assignTask: (ref: SharedSurfaceRecordRef, assigneeMemberIds: string[]) => Promise<void>;
   }
 ): SharedTaskSurfaceState => {
   if (source.kind === "deferred") {
     return source;
   }
 
-  const projection = projectTasks(source.records, { scope: RELEVANT_ONLY_SCOPE });
-  const surfaceLabel = taskHeadingByContext[context.kind];
+  const projection = projectTasks(source.records, { scope: actions.scope });
   const selectedTaskId = context.selectedItem?.kind === "task" ? context.selectedItem.id : null;
   const selectedTaskStatus = selectedTaskId
     ? source.records.some((record) => record.id === selectedTaskId)
@@ -571,23 +466,20 @@ const buildTaskSurfaceState = (
 
   return {
     kind: "available",
-    heading: surfaceLabel,
-    listLabel: context.kind === "home" ? surfaceLabel : `${context.heading} tasks`,
-    summaryLabel: `${projection.openTasks} open tasks`,
+    contextKind: context.kind,
+    listLabel: context.kind === "home" ? "Tasks" : `${context.heading} tasks`,
     emptyStateLabel: context.emptyStateLabel,
     records: source.records,
     projection,
-    targets: actions.targets,
-    defaultTargetId: actions.defaultTargetId,
     isMutating: actions.mutationState.isMutating,
     errorMessage: actions.mutationState.errorMessage,
     selectedTaskId,
     selectedTaskStatus,
-    capturePreview: actions.capturePreview,
-    createTask: actions.createTask,
     completeTask: actions.completeTask,
     reopenTask: actions.reopenTask,
-    deleteTask: actions.deleteTask
+    deleteTask: actions.deleteTask,
+    assignTask: actions.assignTask,
+    setScope: actions.setScope
   };
 };
 
@@ -595,22 +487,20 @@ const buildReminderSurfaceState = (
   context: SharedSurfaceContext,
   source: SharedReminderSource,
   actions: {
-    defaultTargetId: string;
-    targets: SharedSurfaceTargetOption[];
-    capturePreview: SharedSurfaceRuntime["capturePreview"];
+    scope: TaskScope;
+    setScope: (scope: TaskScope) => void;
     mutationState: SharedSurfaceMutationState;
-    createReminder: (draft: SharedSurfaceReminderDraft) => Promise<boolean>;
     dismissReminder: (ref: SharedSurfaceRecordRef, occurrence?: string | null) => Promise<void>;
     snoozeReminder: (ref: SharedSurfaceRecordRef, until: ReminderSnoozeDto) => Promise<void>;
     deleteReminder: (ref: SharedSurfaceRecordRef, onlyThisOne?: boolean) => Promise<void>;
+    assignReminder: (ref: SharedSurfaceRecordRef, assigneeMemberIds: string[]) => Promise<void>;
   }
 ): SharedReminderSurfaceState => {
   if (source.kind === "deferred") {
     return source;
   }
 
-  const projection = projectReminders(source.records, { scope: RELEVANT_ONLY_SCOPE });
-  const surfaceLabel = reminderHeadingByContext[context.kind];
+  const projection = projectReminders(source.records, { scope: actions.scope });
   const selectedReminderId = context.selectedItem?.kind === "reminder" ? context.selectedItem.id : null;
   const selectedReminderStatus = selectedReminderId
     ? source.records.some((record) => record.id === selectedReminderId)
@@ -620,100 +510,23 @@ const buildReminderSurfaceState = (
 
   return {
     kind: "available",
-    heading: surfaceLabel,
-    listLabel: context.kind === "home" ? surfaceLabel : `${context.heading} reminders`,
-    summaryLabel: `${projection.activeReminders} active reminders`,
+    listLabel: context.kind === "home" ? "Reminders" : `${context.heading} reminders`,
     emptyStateLabel: context.emptyStateLabel,
     records: source.records,
     projection,
-    targets: actions.targets,
-    defaultTargetId: actions.defaultTargetId,
     isMutating: actions.mutationState.isMutating,
     errorMessage: actions.mutationState.errorMessage,
     selectedReminderId,
     selectedReminderStatus,
-    capturePreview: actions.capturePreview,
-    createReminder: actions.createReminder,
     dismissReminder: actions.dismissReminder,
     snoozeReminder: actions.snoozeReminder,
-    deleteReminder: actions.deleteReminder
+    deleteReminder: actions.deleteReminder,
+    assignReminder: actions.assignReminder,
+    setScope: actions.setScope
   };
-};
-
-const resolveDefaultTargetId = (
-  context: SharedSurfaceContext,
-  targets: SharedSurfaceTargetOption[]
-): string => {
-  const projectTarget = context.activeProjectId
-    ? targets.find((target) => target.sourceProjectId === context.activeProjectId)
-    : null;
-  if (projectTarget) {
-    return projectTarget.id;
-  }
-  const spaceId = context.parentSpaceId ?? context.defaultSpaceId ?? context.scopeId;
-  const spaceTarget = targets.find((target) => target.spaceId === spaceId && target.sourceProjectId === null);
-  return spaceTarget?.id ?? targets[0]?.id ?? "";
 };
 
 const isRecord = ({ spaceId, recordId }: SharedSurfaceRecordRef) => (record: { id: string; spaceId?: string | null }) =>
   record.id === recordId && (record.spaceId ?? null) === spaceId;
 
-const resolveTarget = (
-  targets: SharedSurfaceTargetOption[],
-  targetId: string,
-  defaultTargetId: string
-): SharedSurfaceTargetOption | null => {
-  return (
-    targets.find((target) => target.id === targetId) ??
-    targets.find((target) => target.id === defaultTargetId) ??
-    targets[0] ??
-    null
-  );
-};
-
-const toIso = (value: string): string => {
-  const date = zonedWallClockInstant(value) ?? new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    throw new Error("Invalid date value provided.");
-  }
-  return date.toISOString();
-};
-
 const seenDue = ({ due }: TaskRecord): string | null => (due ? (due.kind === "at" ? due.at : due.date) : null);
-
-const toIsoOrNull = (value: string | null): string | null =>
-  value && value.trim().length > 0 ? toIso(value) : null;
-
-const eventScheduleFromForm = (
-  draft: SharedSurfaceEventDraftInput
-): SpaceOperationalEventScheduleDto => {
-  if (!draft.allDay) {
-    return {
-      kind: "at",
-      startAt: toIso(draft.startAt),
-      endAt: toIsoOrNull(draft.endAt),
-      timezone: draft.timezone
-    };
-  }
-  const startDate = draft.startAt.trim();
-  const endDate = draft.endAt?.trim() || startDate;
-  if (!startDate || endDate < startDate) {
-    throw new Error("Invalid date value provided.");
-  }
-  return { kind: "date", startDate, endDate };
-};
-
-const taskDueFromForm = (
-  date: string | null,
-  time: string | null
-): CaptureTaskDueDto | null => {
-  const day = date?.trim() ?? "";
-  const clock = time?.trim() ?? "";
-  if (!day) {
-    if (clock) {
-      throw new Error("Add a due date to go with the time.");
-    }
-    return null;
-  }
-  return clock ? { kind: "at", at: toIso(`${day}T${clock}`) } : { kind: "date", date: day };
-};

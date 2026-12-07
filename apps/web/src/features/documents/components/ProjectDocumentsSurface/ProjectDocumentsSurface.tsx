@@ -5,12 +5,14 @@ import { BusyButton } from "../../../../ui/BusyButton";
 
 interface ProjectDocumentsSurfaceProps {
   editorSurface: ReactNode;
+  focused?: boolean;
   readOnly?: boolean;
   runtime: ProjectDocumentsRuntime;
 }
 
 export const ProjectDocumentsSurface = ({
   editorSurface,
+  focused = false,
   readOnly = false,
   runtime,
 }: ProjectDocumentsSurfaceProps) => {
@@ -70,11 +72,11 @@ export const ProjectDocumentsSurface = ({
 
   return (
     <section ref={measurementRef} className="grid gap-lg" aria-labelledby="project-documents-heading">
-      <div className="flex flex-wrap items-center justify-between gap-sm">
+      <div className={focused ? "sr-only" : "flex flex-wrap items-center justify-between gap-sm"}>
         <h2 id="project-documents-heading" className="m-0 font-serif text-heading-3 tracking-heading">
           {runtime.heading}
         </h2>
-        {!readOnly ? (
+        {!readOnly && !focused ? (
           <BusyButton
             type="button"
             onClick={runtime.createDocument}
@@ -100,8 +102,8 @@ export const ProjectDocumentsSurface = ({
           </p>
         </section>
       ) : runtime.status === "loading" ? null : (
-        <div className="grid gap-lg xl:grid-cols-[18rem_minmax(0,1fr)]">
-          <section className="paper-card grid content-start gap-sm p-md" aria-labelledby="project-documents-list-heading">
+        <div className={focused ? "grid" : "grid gap-lg xl:grid-cols-[18rem_minmax(0,1fr)]"}>
+          <section hidden={focused} className="paper-card grid content-start gap-sm p-md" aria-labelledby="project-documents-list-heading">
             <div className="grid gap-2xs">
               <h3
                 ref={listHeadingRef}

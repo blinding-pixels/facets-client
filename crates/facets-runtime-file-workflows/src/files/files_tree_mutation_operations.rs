@@ -180,35 +180,54 @@ impl FilesRuntime {
         )
     }
 
-    pub(super) fn prepare_file_create_operation(
+    pub(super) fn prepare_file_entry_publication(
         &self,
         space_id: &facets_sync::SpaceId,
         parent_node_id: Option<&str>,
         display_name: &str,
+        rendition: facets_store::FileRevisionRendition,
         file_index: FilesIndexEntryV1,
         context: &FileAuthorityContext,
     ) -> Result<Option<NewFileTreeOperation>, FilesRuntimeError> {
         ensure_context_matches_space(context, space_id)?;
         let root_node_id = self.ensure_file_tree_root_node(space_id)?;
-        let parent_node_id = parent_node_id.map_or(root_node_id, str::to_string);
         self.ensure_file_tree_trash_node(space_id)?;
         let file_id = file_index.file_id.clone();
-        let prepared = self.prepare_file_tree_operation(
-            space_id,
-            &format!("create-file:{file_id}"),
-            FILES_TREE_FILE_CREATE_MUTATION,
-            context,
-            &parent_node_id,
-            deterministic_file_tree_node_id(space_id, &file_id),
-            RuntimeTreeMetadata {
-                kind: FileTreeNodeKind::File,
-                display_name: display_name.to_string(),
-                sibling_order_key: display_name.to_string(),
-                file_index: Some(file_index),
-                removal: None,
-                link: None,
-            },
-        )?;
+        let create_operation_id =
+            file_create_operation_id(space_id, &file_id, &context.grant().device_id);
+        let created = self
+            .store
+            .files_store_handle_lock()?
+            .list_file_tree_operations(space_id, &facets_sync::files_tree_stream_id(space_id))?
+            .iter()
+            .any(|operation| operation.operation_id == create_operation_id);
+        let prepared = if created {
+            self.prepare_files_index_tree_update(
+                space_id,
+                &file_id,
+                &format!("bind-{}:{file_id}", rendition.as_str()),
+                FILES_TREE_FILE_BIND_MUTATION,
+                file_index,
+                context,
+            )?
+        } else {
+            self.prepare_file_tree_operation(
+                space_id,
+                &format!("create-file:{file_id}"),
+                FILES_TREE_FILE_CREATE_MUTATION,
+                context,
+                parent_node_id.unwrap_or(&root_node_id),
+                deterministic_file_tree_node_id(space_id, &file_id),
+                RuntimeTreeMetadata {
+                    kind: FileTreeNodeKind::File,
+                    display_name: display_name.to_string(),
+                    sibling_order_key: display_name.to_string(),
+                    file_index: Some(file_index),
+                    removal: None,
+                    link: None,
+                },
+            )?
+        };
         Ok(prepared.stored.is_none().then_some(prepared.operation))
     }
 
@@ -1549,6 +1568,7 @@ fn reject_file_tree_mutation_target(node: &StoredFileTreeNode) -> Result<(), Fil
 
 const FILE_TREE_FILE_NODE_PREFIX: &str = "file-tree-node:file:";
 const FILES_TREE_FILE_CREATE_MUTATION: &str = "files.tree.file.create";
+const FILES_TREE_FILE_BIND_MUTATION: &str = "files.tree.file.bind";
 pub(super) const MAX_FILE_TREE_LOCAL_ORDER: u64 = i64::MAX as u64 - 1;
 
 pub(crate) fn deterministic_file_tree_node_id(

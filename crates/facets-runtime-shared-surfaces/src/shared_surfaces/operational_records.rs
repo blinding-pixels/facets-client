@@ -66,6 +66,35 @@ const REMINDER_FIELDS: [&str; 8] = [
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OperationalItemKind {
+    Task,
+    Event,
+    Reminder,
+}
+
+impl OperationalItemKind {
+    fn command_kind(self) -> &'static str {
+        match self {
+            Self::Task => "task",
+            Self::Event => "event",
+            Self::Reminder => "reminder",
+        }
+    }
+}
+
+fn assignee_field(collection: &str) -> &'static str {
+    if collection == OPERATIONAL_EVENT_COLLECTION {
+        "participantUserIds"
+    } else {
+        "assignedUserIds"
+    }
+}
+
+pub fn operational_item_alerts_account(assignee_ids: &[String], account_subject: &str) -> bool {
+    assignee_ids.is_empty() || assignee_ids.iter().any(|id| id == account_subject)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OperationalMutationRefusal {
     InvalidMutation,
     FieldTooLong,
@@ -102,6 +131,7 @@ pub enum OperationalMutation {
         priority: Option<String>,
         due: Option<OperationalTaskDue>,
         recurrence_json: Option<String>,
+        assignee_ids: Vec<String>,
     },
     CompleteTask {
         item_id: String,
@@ -130,6 +160,7 @@ pub enum OperationalMutation {
         schedule: OperationalEventSchedule,
         recurrence_json: Option<String>,
         location: Option<String>,
+        assignee_ids: Vec<String>,
     },
     DeleteEvent {
         item_id: String,
@@ -144,6 +175,7 @@ pub enum OperationalMutation {
         recurrence_json: Option<String>,
         location: Option<String>,
         schedule_generation: String,
+        assignee_ids: Vec<String>,
     },
     DismissReminder {
         reminder_id: String,
@@ -160,6 +192,12 @@ pub enum OperationalMutation {
         reminder_id: String,
         source_project_id: Option<String>,
         occurrence: Option<String>,
+    },
+    Assign {
+        kind: OperationalItemKind,
+        item_id: String,
+        source_project_id: Option<String>,
+        assignee_ids: Vec<String>,
     },
 }
 
@@ -185,6 +223,7 @@ pub struct OperationalTaskRecord {
     pub due: Option<OperationalTaskDue>,
     pub updated_at: String,
     pub recurrence: Value,
+    pub assignee_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -196,6 +235,7 @@ pub struct OperationalEventRecord {
     pub location: Option<String>,
     pub updated_at: String,
     pub recurrence: Value,
+    pub assignee_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -222,6 +262,7 @@ pub struct OperationalReminderRecord {
     pub lifecycle: OperationalReminderLifecycle,
     pub location: Option<String>,
     pub updated_at: String,
+    pub assignee_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -231,6 +272,22 @@ pub struct OperationalRecords {
     pub reminders: Vec<OperationalReminderRecord>,
     pub schema_version: u64,
     pub invalid_record_ids: usize,
+}
+
+impl OperationalRecords {
+    pub fn for_active_members(mut self, is_active: impl Fn(&str) -> bool) -> Self {
+        let keep = |ids: &mut Vec<String>| ids.retain(|id| is_active(id));
+        self.tasks
+            .iter_mut()
+            .for_each(|task| keep(&mut task.assignee_ids));
+        self.events
+            .iter_mut()
+            .for_each(|event| keep(&mut event.assignee_ids));
+        self.reminders
+            .iter_mut()
+            .for_each(|reminder| keep(&mut reminder.assignee_ids));
+        self
+    }
 }
 
 pub fn apply_operational_mutation(
@@ -261,26 +318,77 @@ pub fn operational_entity_id_for_client_mutation(
 pub fn operational_mutation_alerts_members(
     state: Option<&[u8]>,
     mutation: &OperationalMutation,
-) -> bool {
+) -> Option<Vec<String>> {
     let records = || project_operational_records(state);
+    let new_item =
+        |exists: bool, assignee_ids: &Vec<String>| (!exists).then(|| assignee_ids.clone());
     match mutation {
-        OperationalMutation::CreateTask { item_id, due, .. } => !records()
-            .tasks
-            .iter()
-            .any(|task| task.id == *item_id && task.due == *due),
+        OperationalMutation::CreateTask {
+            item_id,
+            due,
+            assignee_ids,
+            ..
+        } => new_item(
+            records()
+                .tasks
+                .iter()
+                .any(|task| task.id == *item_id && task.due == *due),
+            assignee_ids,
+        ),
         OperationalMutation::CreateEvent {
-            item_id, schedule, ..
-        } => !records()
-            .events
-            .iter()
-            .any(|event| event.id == *item_id && event.schedule == *schedule),
+            item_id,
+            schedule,
+            assignee_ids,
+            ..
+        } => new_item(
+            records()
+                .events
+                .iter()
+                .any(|event| event.id == *item_id && event.schedule == *schedule),
+            assignee_ids,
+        ),
         OperationalMutation::CreateReminder {
             reminder_id,
             remind_at,
+            assignee_ids,
             ..
-        } => !records().reminders.iter().any(|reminder| {
-            reminder.id == *reminder_id && reminder.schedule.remind_at == *remind_at
-        }),
+        } => new_item(
+            records().reminders.iter().any(|reminder| {
+                reminder.id == *reminder_id && reminder.schedule.remind_at == *remind_at
+            }),
+            assignee_ids,
+        ),
+        OperationalMutation::Assign {
+            kind,
+            item_id,
+            assignee_ids,
+            ..
+        } => {
+            let records = records();
+            let before = match kind {
+                OperationalItemKind::Task => records
+                    .tasks
+                    .iter()
+                    .find(|task| task.id == *item_id)
+                    .map(|task| &task.assignee_ids),
+                OperationalItemKind::Event => records
+                    .events
+                    .iter()
+                    .find(|event| event.id == *item_id)
+                    .map(|event| &event.assignee_ids),
+                OperationalItemKind::Reminder => records
+                    .reminders
+                    .iter()
+                    .find(|reminder| reminder.id == *item_id)
+                    .map(|reminder| &reminder.assignee_ids),
+            }?;
+            let added: Vec<String> = assignee_ids
+                .iter()
+                .filter(|id| !before.contains(id))
+                .cloned()
+                .collect();
+            (!added.is_empty()).then_some(added)
+        }
         OperationalMutation::CompleteTask { .. }
         | OperationalMutation::ReopenTask { .. }
         | OperationalMutation::RescheduleTask { .. }
@@ -288,7 +396,7 @@ pub fn operational_mutation_alerts_members(
         | OperationalMutation::DeleteEvent { .. }
         | OperationalMutation::DismissReminder { .. }
         | OperationalMutation::SnoozeReminder { .. }
-        | OperationalMutation::DeleteReminder { .. } => false,
+        | OperationalMutation::DeleteReminder { .. } => None,
     }
 }
 
@@ -518,8 +626,10 @@ fn operational_command(authored_at: &str, mutation: &OperationalMutation) -> Any
             priority,
             due,
             recurrence_json,
+            assignee_ids,
         } => object(&[
             ("kind", text("createTask")),
+            ("assignees", ids(assignee_ids)),
             ("itemId", text(item_id)),
             ("sourceProjectId", project(source_project_id)),
             ("title", text(title)),
@@ -563,8 +673,10 @@ fn operational_command(authored_at: &str, mutation: &OperationalMutation) -> Any
             schedule,
             recurrence_json,
             location,
+            assignee_ids,
         } => object(&[
             ("kind", text("createEvent")),
+            ("assignees", ids(assignee_ids)),
             ("itemId", text(item_id)),
             ("sourceProjectId", project(source_project_id)),
             ("title", text(title)),
@@ -585,8 +697,10 @@ fn operational_command(authored_at: &str, mutation: &OperationalMutation) -> Any
             recurrence_json,
             location,
             schedule_generation,
+            assignee_ids,
         } => object(&[
             ("kind", text("createReminder")),
+            ("assignees", ids(assignee_ids)),
             ("reminderId", text(reminder_id)),
             ("sourceProjectId", project(source_project_id)),
             ("title", text(title)),
@@ -623,8 +737,24 @@ fn operational_command(authored_at: &str, mutation: &OperationalMutation) -> Any
             reminder("deleteReminder", reminder_id, source_project_id),
             occurrence,
         ),
+        OperationalMutation::Assign {
+            kind,
+            item_id,
+            source_project_id,
+            assignee_ids,
+        } => object(&[
+            ("kind", text("assign")),
+            ("itemKind", text(kind.command_kind())),
+            ("itemId", text(item_id)),
+            ("sourceProjectId", project(source_project_id)),
+            ("assignees", ids(assignee_ids)),
+        ]),
     };
     object(&[("authoredAt", text(authored_at)), ("mutation", mutation)])
+}
+
+fn ids(values: &[String]) -> Any {
+    Any::Array(values.iter().map(|value| text(value)).collect())
 }
 
 fn occurrence_of(mutation: Any, occurrence: &Option<String>) -> Any {
@@ -663,6 +793,7 @@ enum OperationalOp {
         priority: Any,
         due: Any,
         recurrence: Any,
+        assignees: Any,
     },
     SetTaskStatus {
         id: String,
@@ -689,6 +820,7 @@ enum OperationalOp {
         schedule: Any,
         recurrence: Any,
         location: Any,
+        assignees: Any,
     },
     CreateReminder {
         id: String,
@@ -698,6 +830,7 @@ enum OperationalOp {
         location: Any,
         generation: String,
         recurrence: Any,
+        assignees: Any,
     },
     DismissReminder {
         id: String,
@@ -709,6 +842,12 @@ enum OperationalOp {
         project: Any,
         until: String,
         occurrence: Option<String>,
+    },
+    Assign {
+        collection: &'static str,
+        id: String,
+        project: Any,
+        assignees: Any,
     },
 }
 
@@ -727,6 +866,7 @@ fn validate(mutation: &Any) -> Result<OperationalOp, OperationalMutationRefusal>
             priority: nullable_string(f("priority"), MAX_PRIORITY, InvalidMutation)?,
             due: task_due(f("due"))?,
             recurrence: recurrence(f("recurrenceJson").unwrap_or(&Any::Null))?,
+            assignees: assignees(f("assignees"))?,
         },
         "completeTask" | "reopenTask" => OperationalOp::SetTaskStatus {
             id: identifier(f("itemId"), MAX_IDENTIFIER)?,
@@ -757,6 +897,7 @@ fn validate(mutation: &Any) -> Result<OperationalOp, OperationalMutationRefusal>
             schedule: event_schedule(f("schedule"))?,
             recurrence: recurrence(f("recurrenceJson").unwrap_or(&Any::Null))?,
             location: nullable_string(f("location"), MAX_LOCATION, FieldTooLong)?,
+            assignees: assignees(f("assignees"))?,
         },
         "createReminder" => OperationalOp::CreateReminder {
             id: identifier(f("reminderId"), MAX_IDENTIFIER)?,
@@ -766,6 +907,18 @@ fn validate(mutation: &Any) -> Result<OperationalOp, OperationalMutationRefusal>
             location: nullable_string(f("location"), MAX_LOCATION, FieldTooLong)?,
             generation: identifier(f("scheduleGeneration"), MAX_SCHEDULE_GENERATION)?,
             recurrence: recurrence(f("recurrenceJson").ok_or(InvalidMutation)?)?,
+            assignees: assignees(f("assignees"))?,
+        },
+        "assign" => OperationalOp::Assign {
+            collection: match f("itemKind") {
+                Some(Any::String(kind)) if &**kind == "task" => OPERATIONAL_TASK_COLLECTION,
+                Some(Any::String(kind)) if &**kind == "event" => OPERATIONAL_EVENT_COLLECTION,
+                Some(Any::String(kind)) if &**kind == "reminder" => OPERATIONAL_REMINDER_COLLECTION,
+                _ => return Err(InvalidMutation),
+            },
+            id: identifier(f("itemId"), MAX_IDENTIFIER)?,
+            project: project_id(f("sourceProjectId"))?,
+            assignees: assignees(f("assignees"))?,
         },
         "snoozeReminder" => OperationalOp::SnoozeReminder {
             id: identifier(f("reminderId"), MAX_IDENTIFIER)?,
@@ -839,6 +992,23 @@ fn check(
             occurrence,
             ..
         } => (OPERATIONAL_REMINDER_COLLECTION, id, project, occurrence),
+        OperationalOp::Assign {
+            collection,
+            id,
+            project,
+            assignees,
+        } => {
+            let record = in_project(txn, collection, id, project)?;
+            if record.contains_key(txn, "tombstone") {
+                return Err(OperationalMutationRefusal::EntityOutOfScope);
+            }
+            let current = read_any(txn, &record, assignee_field(collection));
+            return Ok(if current.as_ref() == Some(assignees) {
+                OperationalTarget::Noop
+            } else {
+                OperationalTarget::Record(record)
+            });
+        }
         OperationalOp::Delete {
             collection,
             id,
@@ -949,6 +1119,7 @@ fn write(
                 priority,
                 due,
                 recurrence,
+                assignees,
             },
             _,
         ) => {
@@ -972,7 +1143,7 @@ fn write(
                     ("recurrence", recurrence),
                     ("due", due),
                     ("category", Any::Null),
-                    ("assignedUserIds", Any::Array(Arc::from([]))),
+                    ("assignedUserIds", assignees),
                 ],
             );
         }
@@ -984,6 +1155,7 @@ fn write(
                 schedule,
                 recurrence,
                 location,
+                assignees,
             },
             _,
         ) => {
@@ -1002,7 +1174,7 @@ fn write(
                     ("schedule", schedule),
                     ("recurrence", recurrence),
                     ("location", location),
-                    ("participantUserIds", Any::Array(Arc::from([]))),
+                    ("participantUserIds", assignees),
                 ],
             );
             created.insert(txn, "skipped", MapPrelim::default());
@@ -1016,6 +1188,7 @@ fn write(
                 location,
                 generation,
                 recurrence,
+                assignees,
             },
             _,
         ) => {
@@ -1038,6 +1211,7 @@ fn write(
                     ("updatedAt", text(at)),
                     ("location", location),
                     ("schedule", schedule),
+                    ("assignedUserIds", assignees),
                 ],
             );
             let lifecycle = created.insert(txn, "lifecycle", MapPrelim::default());
@@ -1045,6 +1219,23 @@ fn write(
                 txn,
                 &lifecycle,
                 &[("firedAt", Any::Null), ("dismissedAt", Any::Null)],
+            );
+        }
+        (
+            OperationalOp::Assign {
+                collection,
+                assignees,
+                ..
+            },
+            OperationalTarget::Record(existing),
+        ) => {
+            set(
+                txn,
+                &existing,
+                &[
+                    (assignee_field(collection), assignees),
+                    ("updatedAt", text(at)),
+                ],
             );
         }
         (OperationalOp::SetTaskStatus { done, .. }, OperationalTarget::Record(existing)) => {
@@ -1129,7 +1320,8 @@ fn write(
             | OperationalOp::RescheduleTask { .. }
             | OperationalOp::DismissReminder { .. }
             | OperationalOp::SnoozeReminder { .. }
-            | OperationalOp::Delete { .. },
+            | OperationalOp::Delete { .. }
+            | OperationalOp::Assign { .. },
             OperationalTarget::New,
         ) => {}
     }
@@ -1358,6 +1550,22 @@ fn timestamp(value: Option<&Any>) -> Result<&str, OperationalMutationRefusal> {
     } else {
         Err(OperationalMutationRefusal::InvalidMutation)
     }
+}
+
+fn assignees(value: Option<&Any>) -> Result<Any, OperationalMutationRefusal> {
+    let Some(value) = value else {
+        return Ok(Any::Array(Arc::from([])));
+    };
+    let Any::Array(items) = value else {
+        return Err(OperationalMutationRefusal::InvalidMutation);
+    };
+    let mut seen = std::collections::HashSet::new();
+    for item in items.iter() {
+        if !seen.insert(identifier(Some(item), MAX_IDENTIFIER)?) {
+            return Err(OperationalMutationRefusal::InvalidMutation);
+        }
+    }
+    Ok(value.clone())
 }
 
 fn kind_is(value: Option<&Any>, kind: &str) -> bool {
@@ -1649,7 +1857,7 @@ fn project_task<R: ReadTxn>(txn: &R, id: String, record: &MapRef) -> Option<Oper
         .map(|at| OperationalTaskDue::At { at })
         .or(due);
     read_nullable_string(g("category"))?;
-    read_string_array(g("assignedUserIds"))?;
+    let assignee_ids = read_string_array(g("assignedUserIds"))?;
     let recurrence = passthrough_json(record.get(txn, "recurrence"));
     Some(OperationalTaskRecord {
         id,
@@ -1660,6 +1868,7 @@ fn project_task<R: ReadTxn>(txn: &R, id: String, record: &MapRef) -> Option<Oper
         due,
         updated_at,
         recurrence,
+        assignee_ids,
     })
 }
 
@@ -1688,7 +1897,7 @@ fn project_event<R: ReadTxn>(
         .as_ref()
         .and_then(OperationalEventSchedule::from_any)?;
     let location = read_nullable_string(g("location"))?;
-    read_string_array(g("participantUserIds"))?;
+    let assignee_ids = read_string_array(g("participantUserIds"))?;
     let mut recurrence = passthrough_json(record.get(txn, "recurrence"));
     let skipped: Vec<Value> = match record.get(txn, "skipped") {
         Some(Out::YMap(skipped)) => skipped.keys(txn).map(|date| json!(date)).collect(),
@@ -1707,6 +1916,7 @@ fn project_event<R: ReadTxn>(
         location,
         updated_at,
         recurrence,
+        assignee_ids,
     })
 }
 
@@ -1726,6 +1936,10 @@ fn project_reminder<R: ReadTxn>(
     let updated_at = read_timestamp(g("updatedAt"))?;
     let location = read_nullable_string(g("location"))?;
     let schedule = reminder_schedule(g("schedule"))?;
+    let assignee_ids = match g("assignedUserIds") {
+        None => vec![],
+        value => read_string_array(value)?,
+    };
     let Some(Out::YMap(lifecycle)) = record.get(txn, "lifecycle") else {
         return None;
     };
@@ -1748,6 +1962,7 @@ fn project_reminder<R: ReadTxn>(
         },
         location,
         updated_at,
+        assignee_ids,
     })
 }
 

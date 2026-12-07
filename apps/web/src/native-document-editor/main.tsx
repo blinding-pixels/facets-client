@@ -5,7 +5,7 @@ import "@facets/ui/styles.css";
 import { RootErrorBoundary } from "../app/bootstrap/RootErrorBoundary";
 import { FacetsQueryProvider } from "../app/providers/query";
 import { RuntimeStatusProvider } from "../app/providers/RuntimeStatusProvider";
-import { documentsQueryKeys, ProjectDocumentSurface, useProjectDocumentRuntime, type ProjectDocumentSurfaceTarget } from "../features/documents";
+import { documentsQueryKeys, ProjectDocumentSurface, useProjectDocumentRuntime, type DocumentFormattingCommandId, type ProjectDocumentSurfaceTarget } from "../features/documents";
 import { createFacetsAccountAdapter } from "../platform/account";
 import { createAppRuntimeAdapter } from "../platform/app-runtime";
 import { PlatformContext, type PlatformContextValue } from "../platform/context";
@@ -45,6 +45,7 @@ declare global {
   interface Window {
     __facetsDocument?: (document: NativeDocumentBoot | null) => void;
     __facetsDocumentAuthority?: (authority: NativeDocumentAuthority) => void;
+    __facetsFormatting?: (command: DocumentFormattingCommandId | "palette" | "comment") => void;
   }
 }
 
@@ -101,9 +102,17 @@ const NativeDocumentEditor = () => {
     hostGeneration: host.generation,
     hostRetractedAt: host.retractedAt
   });
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    window.__facetsFormatting = (command) =>
+      command === "palette" ? setPaletteOpen((open) => !open) : command === "comment" ? runtime.openCommentComposer() : runtime.runFormattingCommand(command);
+    return () => {
+      delete window.__facetsFormatting;
+    };
+  });
   return (
     <main className="min-h-screen bg-bg p-md font-sans text-text">
-      <ProjectDocumentSurface closed={boot?.closed ?? true} readOnly={boot?.readOnly ?? true} runtime={runtime} />
+      <ProjectDocumentSurface closed={boot?.closed ?? true} palette={{ open: paletteOpen, setOpen: setPaletteOpen }} readOnly={boot?.readOnly ?? true} runtime={runtime} />
     </main>
   );
 };

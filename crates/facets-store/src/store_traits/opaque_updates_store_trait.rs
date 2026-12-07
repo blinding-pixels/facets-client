@@ -14,6 +14,7 @@ pub trait OpaqueUpdateStore: Send {
         scope_id: &facets_sync::ScopeId,
         stream_id: &str,
         client_mutation_id: &str,
+        only_accounts: &[String],
     ) -> Result<(), StoreError>;
 
     fn commit_received_mls_opaque_update(

@@ -91,6 +91,7 @@ interface ShellRuntimeContextValue {
     sourceText: string,
     draft: CaptureEditableDraftDto,
     scope: CaptureSurfaceScopeDto,
+    assigneeMemberIds?: string[],
   ) => Promise<CaptureSubmitResponseDto>;
   warmCaptureParser: () => void;
   notifications: ShellNotification[];
@@ -294,7 +295,7 @@ export const ShellProvider = ({ children }: { children: ReactNode }) => {
       request: CaptureSubmitRequestDto,
       captureApplyCapability?: string,
     ): Promise<CaptureSubmitResponseDto> => {
-      const { sourceText, draft, scope, clientMutationId } = request;
+      const { sourceText, draft, scope, clientMutationId, assigneeMemberIds } = request;
       const context: CaptureRequestTemporalContext = {
         locale: request.locale ?? "en-US",
         nowIso: request.nowIso ?? new Date().toISOString(),
@@ -312,6 +313,7 @@ export const ShellProvider = ({ children }: { children: ReactNode }) => {
           locale: context.locale,
           scope,
           captureApplyCapability,
+          assigneeMemberIds,
         });
       } catch {
         response = captureUnavailable();
@@ -347,6 +349,7 @@ export const ShellProvider = ({ children }: { children: ReactNode }) => {
       sourceText: string,
       draft: CaptureEditableDraftDto,
       scope: CaptureSurfaceScopeDto,
+      assigneeMemberIds?: string[],
     ) => {
       const lastPreview = lastCapturePreviewRef.current;
       const context =
@@ -362,6 +365,7 @@ export const ShellProvider = ({ children }: { children: ReactNode }) => {
         timezone: context.timezone,
         locale: context.locale,
         scope,
+        assigneeMemberIds,
       });
     },
     [captureRequestContext, submitCaptureRequest, report],

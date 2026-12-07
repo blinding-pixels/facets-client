@@ -1,5 +1,6 @@
 import AudioToolbox
 import AVFoundation
+import Speech
 import UIKit
 
 @MainActor final class FacetsSounds {
@@ -82,5 +83,67 @@ import UIKit
         guard let id = ids[sound] else { return }
         if !muted { AudioServicesPlaySystemSound(id) }
         observe("played \(sound)")
+    }
+}
+
+@MainActor final class Dictation {
+    private var running: Task<Void, Never>?
+
+    func start(_ work: @escaping () async -> Void) {
+        stop()
+        running = Task { await work() }
+    }
+
+    func stop() {
+        running?.cancel()
+        running = nil
+    }
+
+    func listen(_ heard: @escaping (String) -> Void) async throws -> String? {
+        guard await AVAudioApplication.requestRecordPermission() else {
+            return "Facets can't hear you. Turn on the microphone for Facets in Settings to dictate."
+        }
+        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current) else { return "Dictation isn't available in your language." }
+        let transcriber = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+        if let install = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) { try await install.downloadAndInstall() }
+        let audio = AVAudioSession.sharedInstance()
+        try audio.setCategory(.record, mode: .measurement)
+        try audio.setActive(true)
+        let engine = AVAudioEngine()
+        let spoken = engine.inputNode.outputFormat(forBus: 0)
+        guard let wanted = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]),
+              let converter = AVAudioConverter(from: spoken, to: wanted) else { return "Dictation isn't available on this iPhone." }
+        let (inputs, feed) = AsyncStream<AnalyzerInput>.makeStream()
+        engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: spoken) { buffer, _ in
+            let room = AVAudioFrameCount(Double(buffer.frameLength) * wanted.sampleRate / spoken.sampleRate) + 1
+            guard let converted = AVAudioPCMBuffer(pcmFormat: wanted, frameCapacity: room) else { return }
+            var given = false
+            converter.convert(to: converted, error: nil) { _, status in
+                status.pointee = given ? .noDataNow : .haveData
+                defer { given = true }
+                return given ? nil : buffer
+            }
+            feed.yield(AnalyzerInput(buffer: converted))
+        }
+        defer {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            feed.finish()
+            try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        engine.prepare()
+        try engine.start()
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        try await analyzer.start(inputSequence: inputs)
+        var said = AttributedString()
+        try await withTaskCancellationHandler {
+            for try await result in transcriber.results {
+                if result.isFinal { said += result.text }
+                heard(String((result.isFinal ? said : said + result.text).characters))
+            }
+        } onCancel: {
+            Task { await analyzer.cancelAndFinishNow() }
+        }
+        return nil
     }
 }

@@ -5,6 +5,8 @@ export type ApplySpaceOperationalMutationRequestDto = {
 	authoredAt?: string | null,
 };
 
+export type CaptureEditableKindDto = "task" | "calendar-event" | "reminder" | "thought";
+
 export type CaptureTaskDueDto = { kind: "at"; at: string } | { kind: "date"; date: string };
 
 export type QuerySpaceOperationalSurfacesRequestDto = {
@@ -26,6 +28,12 @@ export type ReminderAlertActionRequestDto = {
 
 export type ReminderSnoozeDto = { kind: "inAnHour" } | { kind: "tomorrow"; deviceTimeZone: string } | { kind: "at"; at: string };
 
+export type SpaceOperationalAssigneeDto = {
+	memberId: string,
+	name: string,
+	isMe: boolean,
+};
+
 export type SpaceOperationalEventDto = {
 	id: string,
 	sourceProjectId: string | null,
@@ -33,12 +41,14 @@ export type SpaceOperationalEventDto = {
 	schedule: SpaceOperationalEventScheduleDto,
 	location: string | null,
 	updatedAt: string,
+	assignees: SpaceOperationalAssigneeDto[],
+	forMe: boolean,
 	recurrence: unknown,
 };
 
 export type SpaceOperationalEventScheduleDto = { kind: "at"; startAt: string; endAt: string | null; timezone: string | null } | { kind: "date"; startDate: string; endDate: string };
 
-export type SpaceOperationalMutationDto = { kind: "createTask"; itemId?: string | null; sourceProjectId: string | null; title: string; priority: string | null; due: CaptureTaskDueDto | null; recurrenceJson?: string | null } | { kind: "completeTask"; itemId: string; sourceProjectId: string | null; occurrence?: string | null } | { kind: "reopenTask"; itemId: string; sourceProjectId: string | null } | { kind: "rescheduleTask"; itemId: string; sourceProjectId: string | null; at: string; occurrence?: string | null } | { kind: "deleteTask"; itemId: string; sourceProjectId: string | null; occurrence?: string | null } | { kind: "createEvent"; itemId?: string | null; sourceProjectId: string | null; title: string; schedule: SpaceOperationalEventScheduleDto; recurrenceJson?: string | null; location: string | null } | { kind: "deleteEvent"; itemId: string; sourceProjectId: string | null; occurrence?: string | null } | { kind: "createReminder"; reminderId?: string | null; sourceProjectId: string | null; title: string; remindAt: string; recurrenceJson: string | null; location: string | null; scheduleGeneration?: string | null } | { kind: "dismissReminder"; reminderId: string; sourceProjectId: string | null; occurrence?: string | null } | { kind: "snoozeReminder"; reminderId: string; sourceProjectId: string | null; until: ReminderSnoozeDto; occurrence?: string | null } | { kind: "deleteReminder"; reminderId: string; sourceProjectId: string | null; occurrence?: string | null };
+export type SpaceOperationalMutationDto = { kind: "createTask"; itemId?: string | null; sourceProjectId: string | null; title: string; priority: string | null; due: CaptureTaskDueDto | null; recurrenceJson?: string | null; assigneeMemberIds?: string[] } | { kind: "completeTask"; itemId: string; sourceProjectId: string | null; occurrence?: string | null } | { kind: "reopenTask"; itemId: string; sourceProjectId: string | null } | { kind: "rescheduleTask"; itemId: string; sourceProjectId: string | null; at: string; occurrence?: string | null } | { kind: "deleteTask"; itemId: string; sourceProjectId: string | null; occurrence?: string | null } | { kind: "createEvent"; itemId?: string | null; sourceProjectId: string | null; title: string; schedule: SpaceOperationalEventScheduleDto; recurrenceJson?: string | null; location: string | null; assigneeMemberIds?: string[] } | { kind: "deleteEvent"; itemId: string; sourceProjectId: string | null; occurrence?: string | null } | { kind: "createReminder"; reminderId?: string | null; sourceProjectId: string | null; title: string; remindAt: string; recurrenceJson: string | null; location: string | null; scheduleGeneration?: string | null; assigneeMemberIds?: string[] } | { kind: "dismissReminder"; reminderId: string; sourceProjectId: string | null; occurrence?: string | null } | { kind: "snoozeReminder"; reminderId: string; sourceProjectId: string | null; until: ReminderSnoozeDto; occurrence?: string | null } | { kind: "deleteReminder"; reminderId: string; sourceProjectId: string | null; occurrence?: string | null } | { kind: "assign"; itemKind: CaptureEditableKindDto; itemId: string; sourceProjectId: string | null; assigneeMemberIds: string[] };
 
 export type SpaceOperationalMutationRefusalDto = "invalid-mutation" | "field-too-long" | "entity-id-conflict" | "entity-out-of-scope" | "time-has-passed";
 
@@ -57,6 +67,8 @@ export type SpaceOperationalReminderDto = {
 	lifecycle: SpaceOperationalReminderLifecycleDto,
 	location: string | null,
 	updatedAt: string,
+	assignees: SpaceOperationalAssigneeDto[],
+	forMe: boolean,
 };
 
 export type SpaceOperationalReminderLifecycleDto = {
@@ -106,6 +118,8 @@ export type SpaceOperationalTaskDto = {
 	priority: string | null,
 	due: CaptureTaskDueDto | null,
 	updatedAt: string,
+	assignees: SpaceOperationalAssigneeDto[],
+	forMe: boolean,
 	recurrence: unknown,
 };
 

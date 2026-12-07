@@ -196,7 +196,7 @@ export const mountDocumentEditor = ({
   view.dom.setAttribute("aria-multiline", "true");
   view.dom.setAttribute("role", "textbox");
   view.dom.className =
-    "ProseMirror paper-well min-h-64 whitespace-pre-wrap px-md py-md text-body-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
+    "ProseMirror min-h-64 whitespace-pre-wrap rounded-control px-md py-md text-body text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
 
   diagnostics = observeDocumentEditor(view);
   formattingController.captureSelection(view.state);

@@ -517,6 +517,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             .await;
         match replay {
             Ok(facets_runtime_foundation::JoinerBootstrapControlOutcome::Applied { .. }) => {
+                self.host.note_remote_change_pending_presentation();
                 Ok(RecipientJoinCandidateOutcome::Processed)
             }
             Ok(facets_runtime_foundation::JoinerBootstrapControlOutcome::DerivedStreamEnrollmentFailed(error)) => {

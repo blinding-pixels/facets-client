@@ -26,7 +26,7 @@ export const useStream = (records: StreamRecord[]): StreamViewModel => {
     () =>
       projectStream(records, {
         filter,
-        scope: "relevant",
+        scope: "all",
         sortMode,
         spaceId
       }),

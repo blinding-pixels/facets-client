@@ -678,14 +678,15 @@ pub(crate) fn collect_remote_files_index_projections(
             continue;
         };
         if let Some(deleted_by_device_id) = node.permanently_deleted_by {
+            let binding = node.binding.clone().unwrap_or_default();
             permanently_deleted.push(ReceivedPermanentFileDeleteProjection {
                 deleted_by_device_id: Some(deleted_by_device_id.to_string()),
                 plaintext_size_bytes: entry.plaintext_size_bytes,
                 manifest_generation: entry.manifest_generation,
                 file_id: entry.file_id.clone(),
                 revision_id: entry.revision_id.clone(),
-                revision_object_id: node.binding.clone().flatten().map(|binding| binding.0),
-                preview_object_id: node.binding.clone().flatten().and_then(|binding| binding.1),
+                revision_object_id: binding.revision_object_id,
+                preview_object_id: binding.preview_object_id,
                 preview_relay_address: entry.preview.as_ref().map(|preview| {
                     (
                         preview.relay_file_id.clone(),
@@ -695,11 +696,12 @@ pub(crate) fn collect_remote_files_index_projections(
             });
             continue;
         }
-        let (Some(winner), Some(Some((revision_object_id, preview_relay_object_id)))) =
-            (node.entries.last(), node.binding.clone())
-        else {
+        let (Some(winner), Some(binding)) = (node.entries.last(), node.binding.clone()) else {
             continue;
         };
+        if binding.revision_object_id.is_none() && binding.preview_object_id.is_none() {
+            continue;
+        }
         if !node.uploader_authored {
             continue;
         }
@@ -712,8 +714,8 @@ pub(crate) fn collect_remote_files_index_projections(
             continue;
         };
         projections.push(NewRemoteFilesIndexProjection {
-            revision_object_id: Some(revision_object_id),
-            preview_relay_object_id,
+            revision_object_id: binding.revision_object_id,
+            preview_relay_object_id: binding.preview_object_id,
             manifest,
             project_associations: winner.project_associations.clone(),
         });
@@ -738,7 +740,29 @@ struct FoldedFileNode<'a> {
     excluded: Vec<&'a str>,
     permanently_deleted_by: Option<&'a str>,
     uploader_authored: bool,
-    binding: Option<Option<(String, Option<String>)>>,
+    binding: Option<FileObjectBinding>,
+}
+
+#[derive(Clone, Default)]
+struct FileObjectBinding {
+    revision_object_id: Option<String>,
+    preview_object_id: Option<String>,
+}
+
+impl FileObjectBinding {
+    fn merge(mut self, entry: &FilesIndexEntryV1) -> Option<Self> {
+        for (bound, object_id) in [
+            (&mut self.revision_object_id, &entry.revision_object_id),
+            (&mut self.preview_object_id, &entry.preview_object_id),
+        ] {
+            match (bound.as_ref(), object_id) {
+                (Some(bound), Some(object_id)) if bound != object_id => return None,
+                (None, Some(object_id)) => *bound = Some(object_id.clone()),
+                _ => {}
+            }
+        }
+        Some(self)
+    }
 }
 
 impl<'a> FoldedFileNode<'a> {
@@ -754,7 +778,7 @@ impl<'a> FoldedFileNode<'a> {
             excluded: Vec::new(),
             permanently_deleted_by: None,
             uploader_authored: false,
-            binding: Some(None),
+            binding: Some(FileObjectBinding::default()),
         };
         if !super::tree::is_file_tree_file_node_id(node_id) {
             return node;
@@ -806,7 +830,6 @@ impl<'a> FoldedFileNode<'a> {
         node.entries.sort_by(|left, right| {
             operation_order(left.operation).cmp(&operation_order(right.operation))
         });
-        let mut bindings = BTreeSet::new();
         for valid in &node.entries {
             if operation_is_uploader_authored(
                 authority,
@@ -814,16 +837,12 @@ impl<'a> FoldedFileNode<'a> {
                 &valid.entry.uploader_account_id,
             ) {
                 node.uploader_authored = true;
-                if let Some(binding) = &valid.entry.revision_object_id {
-                    bindings.insert((binding.clone(), valid.entry.preview_object_id.clone()));
-                }
+                node.binding = node
+                    .binding
+                    .take()
+                    .and_then(|binding| binding.merge(&valid.entry));
             }
         }
-        node.binding = match bindings.len() {
-            0 => Some(None),
-            1 => bindings.into_iter().next().map(Some),
-            _ => None,
-        };
         node.permanently_deleted_by = node.entries.first().and_then(|valid| {
             deletions
                 .iter()
@@ -849,11 +868,10 @@ impl<'a> FoldedFileNode<'a> {
         if !entry.hashes_to_its_file_id(space_id)
             || super::tree::deterministic_file_tree_node_id(space_id, &entry.file_id) != node_id
             || (creates_the_file
-                && (entry.revision_object_id.is_none()
-                    || entry.preview.is_some() != entry.preview_object_id.is_some()))
+                && entry.revision_object_id.is_none()
+                && entry.preview_object_id.is_none())
             || entry.preview_object_id.as_deref().is_some_and(|object_id| {
                 entry.preview.is_none()
-                    || entry.revision_object_id.is_none()
                     || facets_crypto::validate_b2_revision_object_id(object_id).is_err()
             })
         {
@@ -927,7 +945,7 @@ enum FoldWitnessKey<'a> {
         uploader_account_id: String,
         file_id: String,
         revision_id: String,
-        revision_object_id: String,
+        revision_object_id: Option<String>,
         preview_object_id: Option<String>,
         hashes_to_its_file_id: bool,
     },
@@ -972,7 +990,7 @@ pub(crate) fn compact_manifest_witnesses(
             };
             if let Some(entry) = metadata.file_index {
                 let hashes_to_its_file_id = entry.hashes_to_its_file_id(&operation.space_id);
-                if let Some(revision_object_id) = &entry.revision_object_id {
+                if entry.revision_object_id.is_some() || entry.preview_object_id.is_some() {
                     keep_earliest(
                         &mut earliest,
                         FoldWitnessKey::UploadBinding {
@@ -980,7 +998,7 @@ pub(crate) fn compact_manifest_witnesses(
                             uploader_account_id: entry.uploader_account_id.clone(),
                             file_id: entry.file_id.clone(),
                             revision_id: entry.revision_id.clone(),
-                            revision_object_id: revision_object_id.clone(),
+                            revision_object_id: entry.revision_object_id.clone(),
                             preview_object_id: entry.preview_object_id.clone(),
                             hashes_to_its_file_id,
                         },

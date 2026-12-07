@@ -1,3 +1,14 @@
+export type CaptureAssigneeChoiceDto = {
+	typed: string,
+	matched: boolean,
+	members: CaptureAssigneeMemberDto[],
+};
+
+export type CaptureAssigneeMemberDto = {
+	memberId: string,
+	name: string,
+};
+
 export type CaptureCalendarEventDraftDto = {
 	title: string | null,
 	schedule: CaptureEventScheduleDto | null,
@@ -127,6 +138,7 @@ export type CaptureSubmitRequestDto = {
 	locale?: string | null,
 	scope: CaptureSurfaceScopeDto,
 	captureApplyCapability?: string | null,
+	assigneeMemberIds?: string[],
 };
 
 export type CaptureSubmitResponseDto = {
@@ -144,6 +156,7 @@ export type CaptureSurfaceScopeDto = { kind: "home"; label: string } | { kind: "
 export type CaptureTaskDraftDto = {
 	title: string,
 	assignees: string[],
+	assigneeChoices: CaptureAssigneeChoiceDto[],
 	projectHint: string | null,
 	tags: string[],
 	priority: CaptureTaskPriorityDto | null,

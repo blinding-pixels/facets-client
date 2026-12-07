@@ -1,6 +1,5 @@
-import { renderSound, soundSampleRate, type SoundName } from "./soundVoice";
+import { renderSound, soundNames as names, soundSampleRate, type SoundName } from "./soundVoice";
 
-const names: SoundName[] = ["unlock", "lock", "notification", "done", "error"];
 const cache = new Map<SoundName, AudioBuffer>();
 let context: AudioContext | null = null;
 let playing: AudioBufferSourceNode | null = null;

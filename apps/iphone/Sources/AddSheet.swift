@@ -40,6 +40,7 @@ struct AddDraft: Equatable {
     var location = ""
     var remindAt: Date
     var recurrence: CaptureRecurrenceDto?
+    var assigneeChoices: [CaptureAssigneeChoiceDto] = []
 
     init(at now: Date) {
         due = now
@@ -52,6 +53,7 @@ struct AddDraft: Equatable {
         case let .task(_, _, _, draft, _), let .calendarEvent(_, _, _, draft, _), let .reminder(_, _, _, draft, _):
             var read = AddDraft(at: now)
             read.apply(draft, in: zone)
+            if case let .task(_, _, task, _, _) = preview { read.assigneeChoices = task.assigneeChoices }
             return read
         default:
             return nil
@@ -63,7 +65,7 @@ struct AddDraft: Equatable {
             if read[keyPath: path] != last[keyPath: path] { self[keyPath: path] = read[keyPath: path] }
         }
         field(\.title); field(\.hasDate); field(\.hasTime); field(\.due); field(\.priority); field(\.allDay)
-        field(\.start); field(\.end); field(\.location); field(\.remindAt); field(\.recurrence)
+        field(\.start); field(\.end); field(\.location); field(\.remindAt); field(\.recurrence); field(\.assigneeChoices)
     }
 
     private mutating func apply(_ draft: CaptureEditablePreviewDraftDto, in zone: TimeZone) {
@@ -122,6 +124,7 @@ struct AddForm: Equatable {
     var clientMutationId = "iphone-add-\(UUID().uuidString)"
     var refusal: String?
     var timePickedFor: AddKind?
+    var assigneePicks: [String: String?] = [:]
 
     init(kind: AddKind? = nil, sentence: String = "", opened: Date = Instant.now) {
         self.kind = kind ?? .thought
@@ -145,6 +148,20 @@ struct AddForm: Equatable {
         parsed = AddDraftDto(kind: kind, sentence: input.sentence)
     }
 
+    mutating func forgetAssignees() {
+        (read.assigneeChoices, draft.assigneeChoices, assigneePicks, parsed) = ([], [], [:], nil)
+    }
+
+    func answer(_ choice: CaptureAssigneeChoiceDto) -> String?? {
+        assigneePicks[choice.typed] ?? (choice.matched ? .some(choice.members.first?.memberId) : nil)
+    }
+
+    var assigneeMemberIds: [String] {
+        guard kind == .task else { return [] }
+        var seen = Set<String>()
+        return draft.assigneeChoices.compactMap { answer($0).flatMap { $0 } }.filter { seen.insert($0).inserted }
+    }
+
     mutating func pickedTimes() -> (at: String?, endAt: String?) {
         let picked: (at: Date, endAt: Date?, byHand: Bool)? = switch kind {
         case .event where !draft.allDay: (draft.start, draft.end, (draft.allDay, draft.start, draft.end) != (read.allDay, read.start, read.end))
@@ -161,6 +178,7 @@ struct AddForm: Equatable {
     func canSave(in today: TodayState) -> Bool {
         let title = (kind == .thought ? sentence : draft.title).trimmingCharacters(in: .whitespacesAndNewlines)
         return !title.isEmpty && (kind == .thought || today.captureSpace(picked: spaceId) != nil)
+            && (kind != .task || draft.assigneeChoices.allSatisfy { answer($0) != nil })
     }
 
     func capture(in zone: TimeZone) -> CaptureEditableDraftDto {
@@ -212,6 +230,9 @@ struct AddSheet: View {
                     TextField(thinking ? "What's on your mind?" : "Type it, like “dentist thursday 3pm”", text: $form.sentence, axis: .vertical)
                         .accessibilityLabel(thinking ? "Thought" : "Describe it in a sentence")
                         .focused($typing)
+                    if session.listening {
+                        Button("Stop dictating", systemImage: "mic.fill") { session.stopDictating() }
+                    }
                 }
                 switch form.kind {
                 case .task: taskFields
@@ -220,6 +241,7 @@ struct AddSheet: View {
                 case .thought: EmptyView()
                 }
                 if form.kind != .thought { spaceSection }
+                if form.kind == .task, !form.draft.assigneeChoices.isEmpty { assigneeSection }
                 if form.kind != .thought {
                     if let refusal = form.refusal {
                         Section {
@@ -231,6 +253,8 @@ struct AddSheet: View {
                 }
             }
             .onChange(of: session.today.zone) { Task { form.parsed = nil; await read() } }
+            .onChange(of: captureSpaceId) { Task { form.forgetAssignees(); await read() } }
+            .task(id: captureSpaceId) { if let captureSpaceId { await session.hold(.space(spaceId: captureSpaceId)) } }
             .navigationTitle("New \(form.kind.title)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -246,7 +270,7 @@ struct AddSheet: View {
                 Button("Cancel", role: .cancel) {}
             }
             .task(id: AddDraftDto(kind: form.kind, sentence: form.sentence)) { await read() }
-            .onAppear { typing = true }
+            .onAppear { typing = !session.listening }
         }
         .interactiveDismissDisabled()
     }
@@ -293,6 +317,29 @@ struct AddSheet: View {
         }
     }
 
+    private var captureSpaceId: String? { session.today.captureSpace(picked: form.spaceId)?.spaceId }
+
+    private var assigneeSection: some View {
+        Section("For") {
+            ForEach(Array(form.draft.assigneeChoices.enumerated()), id: \.offset) { _, choice in
+                Picker(choice.matched ? "For" : "Who is \(choice.typed)?",
+                       selection: Binding(get: { form.answer(choice) }, set: { form.assigneePicks[choice.typed] = $0 })) {
+                    if !choice.matched { Text("Choose someone").tag(String??.none) }
+                    ForEach(choice.matched ? spaceMembers(or: choice.members) : choice.members, id: \.memberId) {
+                        Text($0.name).tag(String??.some($0.memberId))
+                    }
+                    Text(choice.matched ? "Nobody" : "Nobody (leave the name out)").tag(String??.some(nil))
+                }
+                .pickerStyle(.navigationLink)
+            }
+        }
+    }
+
+    private func spaceMembers(or fallback: [CaptureAssigneeMemberDto]) -> [CaptureAssigneeMemberDto] {
+        guard let captureSpaceId, case let .success(roster) = session.roster(captureSpaceId) else { return fallback }
+        return roster.members.map { CaptureAssigneeMemberDto(memberId: $0.memberId, name: $0.name) }
+    }
+
     private var spaceSection: some View {
         Section("Space") {
             if session.today.publishableSpaces.isEmpty {
@@ -326,8 +373,10 @@ struct AddSheet: View {
         let input = AddDraftDto(kind: form.kind, sentence: form.sentence)
         guard !thinking, input != form.parsed, !input.sentence.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         let picked = form.pickedTimes()
-        guard let preview = await session.preview(input.sentence, as: form.kindPicked ? input.kind : nil, picked: picked),
-              input == AddDraftDto(kind: form.kind, sentence: form.sentence), input != form.parsed else { return }
+        let space = session.today.captureSpace(picked: form.spaceId)
+        guard let preview = await session.preview(input.sentence, as: form.kindPicked ? input.kind : nil, picked: picked, in: space),
+              input == AddDraftDto(kind: form.kind, sentence: form.sentence), input != form.parsed,
+              space?.spaceId == captureSpaceId else { return }
         form.take(preview, for: input, in: session.today.zone)
     }
 
@@ -345,7 +394,8 @@ struct AddSheet: View {
             saved = await session.saveThought(form.sentence, clientMutationId: form.clientMutationId)
         } else if let space = session.today.captureSpace(picked: form.spaceId) {
             form.refusal = await session.saveCapture(form.capture(in: session.today.zone), from: form.sentence, in: space,
-                                                     project: project(in: space), clientMutationId: form.clientMutationId)
+                                                     project: project(in: space), for: form.assigneeMemberIds,
+                                                     clientMutationId: form.clientMutationId)
             saved = form.refusal == nil
         } else {
             form.refusal = "Choose a Space you can add to."

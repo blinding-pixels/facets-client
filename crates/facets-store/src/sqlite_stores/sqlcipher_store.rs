@@ -228,6 +228,7 @@ impl OpaqueUpdateStore for SqlcipherLocalUpdateStore {
         scope_id: &facets_sync::ScopeId,
         stream_id: &str,
         client_mutation_id: &str,
+        only_accounts: &[String],
     ) -> Result<(), StoreError> {
         measure_store_call!();
         crate::sync::mark_opaque_update_alerts_members_in_connection(
@@ -235,6 +236,7 @@ impl OpaqueUpdateStore for SqlcipherLocalUpdateStore {
             scope_id,
             stream_id,
             client_mutation_id,
+            only_accounts,
         )
     }
 

@@ -14,6 +14,7 @@ use crate::{FileAction, FilesRuntime, FilesRuntimeError};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileEmbedAvailability {
     Live,
+    BeingAdded,
     Deleted,
 }
 
@@ -313,7 +314,9 @@ impl FilesRuntime {
                 FileEmbedOpenAction::OriginalUploading
             }
             (FileEmbedAvailability::Live, _) => FileEmbedOpenAction::OpenInDefaultApp,
-            (FileEmbedAvailability::Deleted, _) => FileEmbedOpenAction::Unavailable,
+            (FileEmbedAvailability::BeingAdded | FileEmbedAvailability::Deleted, _) => {
+                FileEmbedOpenAction::Unavailable
+            }
         };
         Ok(FileEmbedSummary {
             space_id: manifest.space_id.clone(),

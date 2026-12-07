@@ -4,7 +4,7 @@ import { ObservabilityProvider } from "../providers/ObservabilityProvider";
 import { AppRouter, AppRouterProvider } from "../router/AppRouter";
 import { AppRouterRuntimeGate } from "../router/AppRouterRuntimeGate";
 import { AppRuntimeProvider } from "../providers/AppRuntimeProvider";
-import { CaptureDraftProvider } from "../providers/CaptureDraftProvider";
+import { CaptureDraftProvider } from "../../ui/CaptureDraft";
 import { LiveAnnouncerProvider } from "../../ui/LiveAnnouncer";
 import { ErrorSlipProvider } from "../../ui/error-slip";
 import { PlatformProvider, type PlatformProviderProps } from "../providers/PlatformProvider";

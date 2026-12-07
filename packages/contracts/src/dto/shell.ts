@@ -56,7 +56,8 @@ export type MenuShortcut =
   | "search"
   | "notifications"
   | "quick-thoughts"
-  | "settings";
+  | "settings"
+  | "sidebar";
 
 export interface ShellSection {
   id: ShellSectionId;

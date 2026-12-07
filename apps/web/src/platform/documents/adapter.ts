@@ -21,10 +21,17 @@ import type {
 } from "@facets/contracts";
 import { FACETS_DOCUMENTS_COMMANDS, FACETS_DOCUMENTS_EVENTS } from "@facets/contracts";
 import type { FacetsIpcTransport } from "../ipc";
-import { encodeYdocUpdate } from "../runtime/yjs/ydocUpdateEncoding";
 
 export type EmbedPastedFilesRequest = Omit<EmbedNativeFilesRequestDto, "source">;
 const PAGE_PASTED_FILE_MAX_BYTES = 64 * 1024 * 1024;
+
+const readBase64 = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 
 export interface FacetsDocumentsAdapter {
   listProjectDocuments: (request: QueryProjectDocumentsRequestDto) => Promise<QueryProjectDocumentsResponseDto>;
@@ -49,7 +56,7 @@ const embedFilesFromPage = async (ipc: FacetsIpcTransport, request: EmbedPastedF
       : await ipc.send(FACETS_DOCUMENTS_COMMANDS.embedFile, { request: {
           ...request,
           clientMutationId: `${request.clientMutationId}-${index}`,
-          source: { kind: "pastedFile", fileName: file.name, bytes: encodeYdocUpdate(new Uint8Array(await file.arrayBuffer())) }
+          source: { kind: "pastedFile", fileName: file.name, bytes: await readBase64(file) }
         } }).catch(() => ({ embed: null, unavailableReason: null })));
   }
   return { results };

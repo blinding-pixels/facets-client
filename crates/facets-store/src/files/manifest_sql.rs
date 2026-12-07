@@ -1417,7 +1417,15 @@ pub(crate) fn hide_file_manifest_for_pending_permanent_delete_from_connection(
         params![file_id],
     )?;
     transaction.execute(
-        "DELETE FROM file_upload_jobs WHERE file_id = ?1",
+        "UPDATE file_upload_jobs
+         SET state = 'failed_closed', next_retry_after_unix_ms = NULL, last_failure = ?2,
+             updated_at_unix_ms = updated_at_unix_ms + 1
+         WHERE file_id = ?1 AND state <> 'completed' AND relay_upload_session_id IS NOT NULL",
+        params![file_id, crate::FILE_PERMANENT_DELETE_TOMBSTONE_REASON],
+    )?;
+    transaction.execute(
+        "DELETE FROM file_upload_jobs
+         WHERE file_id = ?1 AND (state = 'completed' OR relay_upload_session_id IS NULL)",
         params![file_id],
     )?;
     transaction.commit()?;

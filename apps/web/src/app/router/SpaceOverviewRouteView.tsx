@@ -1,7 +1,6 @@
 import { useAppRuntime } from "../providers/AppRuntimeProvider";
 import { useEffect } from "react";
 import { UnavailableShellState } from "../shell/states/UnavailableShellState";
-import { useShellRuntime } from "../providers/ShellProvider";
 import { usePlatform } from "../../platform/context";
 import { SpaceOverviewScreen, useSpaceOverviewRuntime } from "../../features/spaces";
 import { useSpaceOverviewRouteState } from "./spaceOverviewRouteState";
@@ -22,7 +21,6 @@ export const SpaceOverviewRouteView = ({
   spaceId
 }: SpaceOverviewRouteViewProps) => {
   const { spacesSnapshot } = useAppRuntime();
-  const { previewCapture } = useShellRuntime();
   const { spacesAdapter } = usePlatform();
   const routeState = useSpaceOverviewRouteState();
   const runtime = useSpaceOverviewRuntime({
@@ -31,7 +29,6 @@ export const SpaceOverviewRouteView = ({
     activeFileId: routeState.activeFileId,
     navigate,
     requestDeleteSpace: onRequestDeleteSpace,
-    previewCapture,
     selectedItem: selectedSharedItemForSpaceRoute(routeState.activeSurface, routeState.activeItemId),
     setActiveFileId: routeState.setActiveFileId,
     setActiveOverviewSurface: routeState.setActiveSurface,

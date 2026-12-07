@@ -123,7 +123,7 @@ extension PhoneSession {
                 draft: .thought(text: thought), nowIso: nil, timezone: TimeZone.current.identifier,
                 locale: Locale.current.identifier,
                 scope: .project(label: project.name, spaceId: space.spaceId, projectId: project.sourceProjectId),
-                captureApplyCapability: nil))
+                captureApplyCapability: nil, assigneeMemberIds: []))
         }.value
         if let response { sounds.play(response.status == .applied ? .done : .error) }
         return response

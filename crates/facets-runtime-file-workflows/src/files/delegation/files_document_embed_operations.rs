@@ -329,14 +329,22 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
             .current_file_authority_context_for_space(space_id)?;
         let mut embeds = Vec::with_capacity(file_ids.len());
         for file_id in file_ids {
-            let manifest = self
-                .files
-                .load_file_manifest_row(file_id)?
-                .filter(|manifest| manifest.space_id == *space_id);
-            let Some(manifest) = manifest else {
-                embeds.push(deleted_file_embed(space_id, file_id));
+            let Some(manifest) = self.files.load_file_manifest_row(file_id)? else {
+                let availability = match self.files.load_file_manifest_tombstone(file_id)? {
+                    Some(_) => FileEmbedAvailability::Deleted,
+                    None => FileEmbedAvailability::BeingAdded,
+                };
+                embeds.push(absent_file_embed(space_id, file_id, availability));
                 continue;
             };
+            if manifest.space_id != *space_id {
+                embeds.push(absent_file_embed(
+                    space_id,
+                    file_id,
+                    FileEmbedAvailability::Deleted,
+                ));
+                continue;
+            }
             let permitted_actions = self
                 .files
                 .file_manifest_summary(file_id, &context)?
@@ -509,14 +517,18 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
     }
 }
 
-fn deleted_file_embed(space_id: &facets_sync::SpaceId, file_id: &str) -> FileEmbedSummary {
+fn absent_file_embed(
+    space_id: &facets_sync::SpaceId,
+    file_id: &str,
+    availability: FileEmbedAvailability,
+) -> FileEmbedSummary {
     FileEmbedSummary {
         space_id: space_id.clone(),
         file_id: file_id.to_string(),
         display_name: String::new(),
         size_bytes: 0,
         extension_hint: None,
-        availability: FileEmbedAvailability::Deleted,
+        availability,
         original_available: false,
         open_action: FileEmbedOpenAction::Unavailable,
         display: FileEmbedDisplay::Attachment,

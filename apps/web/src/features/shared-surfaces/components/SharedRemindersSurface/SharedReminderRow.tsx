@@ -2,6 +2,7 @@ import type { ReminderSnoozeDto } from "@facets/contracts";
 import type { HomeReminderView } from "../../../../domains/reminder";
 import { BusyButton } from "../../../../ui/BusyButton";
 import { ReminderTimeActions } from "../ReminderTimeActions/ReminderTimeActions";
+import { AssigneePicker } from "../AssigneePicker";
 
 interface SharedReminderRowProps {
   busy?: boolean;
@@ -11,9 +12,19 @@ interface SharedReminderRowProps {
   onDismiss: () => void;
   onSnooze: (until: ReminderSnoozeDto) => void;
   onDelete: () => void;
+  onAssign?: (assigneeMemberIds: string[]) => void;
 }
 
-export const SharedReminderRow = ({ busy = false, disabled = false, selected = false, reminder, onDismiss, onSnooze, onDelete }: SharedReminderRowProps) => (
+export const SharedReminderRow = ({
+  busy = false,
+  disabled = false,
+  selected = false,
+  reminder,
+  onDismiss,
+  onSnooze,
+  onDelete,
+  onAssign
+}: SharedReminderRowProps) => (
   <li
     aria-current={selected ? "true" : undefined}
     className={`rounded-control border px-sm py-sm ${
@@ -48,6 +59,9 @@ export const SharedReminderRow = ({ busy = false, disabled = false, selected = f
           onSnooze={onSnooze}
           onClear={onDismiss}
         />
+      ) : null}
+      {onAssign && reminder.spaceId ? (
+        <AssigneePicker spaceId={reminder.spaceId} assignees={reminder.assignees} disabled={disabled} busy={busy} onAssign={onAssign} />
       ) : null}
       <BusyButton
         type="button"

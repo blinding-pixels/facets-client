@@ -55,6 +55,7 @@ final class PhoneSession: ObservableObject {
             if oldValue == .locked, phase == .ready { sounds.play(.unlock) }
             if oldValue == .ready, phase == .locked { sounds.play(.lock) }
             guard phase != .ready else { return }
+            stopDictating()
             heldPass?.cancel()
             heldPass = nil
             heldReads = [:]
@@ -83,8 +84,10 @@ final class PhoneSession: ObservableObject {
     @Published var scratchPads: [String: ScratchDraft] = [:]
     @Published var typedText: [String: String] = [:]
     @Published private(set) var addSheetOpen = false
+    @Published private(set) var listening = false
     @Published var showingPendingInvites = false
     @Published private(set) var addInto: SpaceScope?
+    @Published var pendingDelete: PendingDelete?
     @Published private(set) var remindersWontAlert = false
     @Published private(set) var notificationsUndecided = false
     @Published private(set) var signInClosings = 0
@@ -99,6 +102,7 @@ final class PhoneSession: ObservableObject {
     private var pendingPhraseEntry: PhraseEntryPrompt?
     let notifications = ReminderNotifications()
     let sounds = FacetsSounds(cornersMs: BlossomDesign.cornersMs)
+    let dictation = Dictation()
     private var notificationSound: String?
     private var setupReached = SetupStep.welcome
     private let firstSpaceMutationId = "space-\(UUID().uuidString)"
@@ -108,6 +112,7 @@ final class PhoneSession: ObservableObject {
     @Published var heldReads: [HeldRead: Any] = [:]
     var heldAsks: Set<HeldRead> = []
     var heldPass: Task<Void, Never>?
+    private var todayReadsStarted = 0
     private let reminderWrites = InOrder()
     private let addDraftWrites = InOrder()
     private var addDraftRead = false
@@ -325,6 +330,7 @@ final class PhoneSession: ObservableObject {
         answerShownCode("closed")
         answerPhraseEntry(nil)
         guard locks else { return }
+        await sendPendingDelete()
         phase = .locked
         await read(refusal: CommandWords.refusal) { try await host.facetsVaultLock() }
         await refresh()
@@ -337,7 +343,11 @@ final class PhoneSession: ObservableObject {
         }
     }
 
-    func leftApp() { lockTimer.left() }
+    func leftApp() {
+        lockTimer.left()
+        stopDictating()
+        Task { await sendPendingDelete() }
+    }
 
     func returned() async {
         if lockTimer.mustUnlockOnReturn() {
@@ -348,24 +358,23 @@ final class PhoneSession: ObservableObject {
         }
     }
 
-    func phoneLocked() async {
-        lockTimer.phoneLocked()
-        await lock()
-    }
-
     func loadToday() async {
+        todayReadsStarted += 1
+        let started = todayReadsStarted
         guard case let (snapshot, onDay)? = await read({
             let snapshot = try await host.facetsAppRuntimeSnapshotQuery()
             return (snapshot, try await host.facetsSpaceOperationalDayLoad(request: .init(
                 spaceIds: (snapshot.spaces?.spaces ?? []).map(\.spaceId), deviceTimeZone: TimeZone.current.identifier, range: .today)))
         }).value else { return }
+        let sync = await read { try await self.host.facetsSyncStatus() }.value
+        guard started == todayReadsStarted else { return }
         let spaces = snapshot.spaces?.spaces ?? []
         let names = Dictionary(spaces.map { ($0.spaceId, $0.name) }, uniquingKeysWith: { first, _ in first })
         let items = (onDay.overdue.flatMap(\.items) + (onDay.days.first?.items ?? [])).map { TodayItem($0, spaceName: names[$0.spaceId] ?? "") }
         today = TodayState(
             name: snapshot.profile?.profile.name ?? "", model: snapshot.spaces,
             thoughts: snapshot.home?.quickThoughts ?? [], notifications: snapshot.home?.notifications ?? [],
-            sync: await read { try await self.host.facetsSyncStatus() }.value, dayStartsAt: onDay.days.first?.startsAt,
+            sync: sync, dayStartsAt: onDay.days.first?.startsAt,
             zone: Instant.zone(onDay.timeZone),
             items: items.filter { !$0.backlog }, backlog: items.filter(\.backlog),
             openToday: Dictionary(onDay.openToday.filter { $0.sourceProjectId == nil }.map { ($0.spaceId, $0.count) }, uniquingKeysWith: +),
@@ -483,7 +492,7 @@ final class PhoneSession: ObservableObject {
         addSheetOpen = true
         addInto = scope
         if addForm == nil { addForm = AddForm() }
-        if let scope {
+        if let scope, !scope.isEverySpace {
             addForm?.spaceId = scope.spaceId
             addForm?.projectId = scope.projectId
         }
@@ -515,7 +524,33 @@ final class PhoneSession: ObservableObject {
         Binding(get: { self.typedText[field] ?? "" }, set: { self.typedText[field] = $0 })
     }
 
+    func dictate() {
+        openAddSheet(nil)
+        let before = addForm?.sentence.trimmingCharacters(in: .whitespaces) ?? ""
+        listening = true
+        dictation.start { [weak self] in
+            guard let self else { return }
+            let said = await read(or: "Dictation stopped. Try again.", onScreen: true) {
+                try await self.dictation.listen { words in
+                    guard var form = self.addForm else { return }
+                    form.sentence = before.isEmpty ? words : "\(before) \(words)"
+                    self.keepAddForm(form)
+                }
+            }
+            guard !Task.isCancelled else { return }
+            listening = false
+            let words: String? = switch said { case let .success(words): words; case let .failure(unavailable): unavailable.words }
+            if let words { problem = words }
+        }
+    }
+
+    func stopDictating() {
+        dictation.stop()
+        listening = false
+    }
+
     func closeAddSheet() {
+        stopDictating()
         addSheetOpen = false
         addInto = nil
         addForm = nil
@@ -573,17 +608,18 @@ final class PhoneSession: ObservableObject {
             try await host.facetsSubmitCapture(request: .init(
                 clientMutationId: clientMutationId, sourceText: text,
                 draft: .thought(text: text), nowIso: nil, timezone: TimeZone.current.identifier,
-                locale: Locale.current.identifier, scope: .home(label: "Home"), captureApplyCapability: nil))
+                locale: Locale.current.identifier, scope: .home(label: "Home"), captureApplyCapability: nil, assigneeMemberIds: []))
         }
         await loadToday()
         if saved.value != nil { sounds.play(.done) }
         return saved.value != nil
     }
 
-    func preview(_ text: String, as kind: AddKind?, picked: (at: String?, endAt: String?)) async -> CapturePreviewResultDto? {
+    func preview(_ text: String, as kind: AddKind?, picked: (at: String?, endAt: String?),
+                 in space: SpacesReadModelSpaceDto?) async -> CapturePreviewResultDto? {
         await read { try await self.host.facetsPreviewCapture(request: .init(
             text: kind.map { "\($0.title.lowercased()): \(text)" } ?? text, nowIso: nil, timezone: TimeZone.current.identifier,
-            locale: Locale.current.identifier, knownAssignees: nil, scope: nil,
+            locale: Locale.current.identifier, knownAssignees: nil, scope: space.map { .space(label: $0.name, spaceId: $0.spaceId) },
             pickedTimeAt: picked.at, pickedEndTimeAt: picked.endAt)) }.value
     }
 

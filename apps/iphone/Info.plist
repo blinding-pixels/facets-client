@@ -26,6 +26,8 @@
 	<string>26.0</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Facets scans the link code another of your devices shows.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Facets listens only after you hold Capture, and turns what you say into text on this iPhone.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Facets unlocks your data with Face ID.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

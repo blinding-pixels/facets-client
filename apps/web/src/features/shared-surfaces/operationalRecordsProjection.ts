@@ -95,7 +95,8 @@ const projectTask = (
   spaceName: labels?.spaceName ?? null,
   projectId: task.sourceProjectId,
   projectName: resolveProjectName(task.sourceProjectId, labels),
-  relevance: "relevant"
+  assignees: task.assignees,
+  relevance: task.forMe ? "relevant" : "all"
 });
 
 const projectEvent = (
@@ -118,7 +119,8 @@ const projectEvent = (
     spaceName: labels?.spaceName ?? null,
     projectId: event.sourceProjectId,
     projectName: resolveProjectName(event.sourceProjectId, labels),
-    relevance: "relevant"
+    assignees: event.assignees,
+    relevance: event.forMe ? "relevant" : "all"
   };
 };
 
@@ -144,7 +146,8 @@ const projectReminder = (
   spaceName: labels?.spaceName ?? null,
   projectId: reminder.sourceProjectId,
   projectName: resolveProjectName(reminder.sourceProjectId, labels),
-  relevance: "relevant"
+  assignees: reminder.assignees,
+  relevance: reminder.forMe ? "relevant" : "all"
 });
 };
 

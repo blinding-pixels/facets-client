@@ -126,7 +126,11 @@ fn permanent_delete_tombstone_awaiting_tree_publication_sql(row: &str) -> String
     format!(
         "({row}.state = 'delete_pending'
           AND {row}.reason = '{reason}'
-          AND {row}.revision_object_id IS NOT NULL
+          AND ({row}.revision_object_id IS NOT NULL
+               OR EXISTS (
+                 SELECT 1 FROM file_tombstone_cleanup_objects AS cleanup
+                 WHERE cleanup.tombstone_id = {row}.tombstone_id
+               ))
           AND EXISTS (
             SELECT 1 FROM sync_outbox AS outbox
             WHERE outbox.scope_id = {row}.scope_id

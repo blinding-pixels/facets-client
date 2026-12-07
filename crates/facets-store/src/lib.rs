@@ -448,7 +448,7 @@ pub(crate) use sync::sync_keying::{
 };
 pub use sync::sync_outbox::{
     DocumentSaveOutbox, DocumentSavePlacement, NewDocumentSyncOutboxItem, NewSyncOutboxItem,
-    OwedPushWakes, OwedSpaceWakes, PublishedEnvelopeReplayReceiptOutcome,
+    OwedMemberWake, OwedPushWakes, OwedSpaceWakes, PublishedEnvelopeReplayReceiptOutcome,
     ReplayedDocumentLanePublicationOutcome, StoredSyncOutboxItem, SyncOutboxAuthorship,
     SyncOutboxDocumentAuthoringOutcome, SyncOutboxDocumentMetadata, SyncOutboxFileLink,
     SyncOutboxFileLinkKind, SyncOutboxLocalUpdatePublication, SyncOutboxNativeAuthoringOutcome,

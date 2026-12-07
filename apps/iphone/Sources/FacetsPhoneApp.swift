@@ -148,9 +148,6 @@ struct PhoneRoot: View {
                 guard session.phase == .ready else { return }
                 Task { await session.loadToday() }
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
-                Task { await session.phoneLocked() }
-            }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
                 guard case .unavailable = session.phase else { return }
                 Task { await session.reopen() }

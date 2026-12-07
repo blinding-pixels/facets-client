@@ -5,9 +5,10 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { capturePreviewFailure } from "../../../platform/failures";
-import { useCaptureDraft } from "../../providers/CaptureDraftProvider";
+import { useCaptureDraft, type CaptureKind } from "../../../ui/CaptureDraft";
 import { FacetsIcon } from "../../../ui/primitives/FacetsIcon";
 import { localDateInputValue, parseIso } from "../../../domains/home-read-model";
 import type {
@@ -17,7 +18,12 @@ import type {
   CaptureSurfaceScopeDto,
 } from "@facets/contracts";
 import { BusyButton } from "../../../ui/BusyButton";
-import { NO_SPACE_TO_ADD_TO } from "../../../features/shared-surfaces";
+import {
+  CaptureAssigneeChoices,
+  captureAssigneeAnswers,
+  captureAssigneeKey,
+  captureAssigneeMemberIds,
+} from "./CaptureAssigneeChoices";
 
 interface CaptureBarProps {
   className?: string;
@@ -32,6 +38,7 @@ interface CaptureBarProps {
     sourceText: string,
     draft: CaptureEditableDraftDto,
     scope: CaptureSurfaceScopeDto,
+    assigneeMemberIds?: string[],
   ) => Promise<CaptureSubmitResponseDto>;
 }
 
@@ -43,7 +50,7 @@ export const CaptureBar = ({
   onCapturePreview,
   onCaptureSubmit,
 }: CaptureBarProps) => {
-  const [sourceText, setSourceText] = useCaptureDraft();
+  const { text: sourceText, setText: setSourceText, kind: pickedKind, pickKind } = useCaptureDraft();
   const currentScopeKey = captureScopeKey(currentScope);
   const [selectedScopeKey, setSelectedScopeKey] = useState(currentScopeKey);
   const [preview, setPreview] = useState<CapturePreviewResultDto | null>(null);
@@ -60,14 +67,23 @@ export const CaptureBar = ({
   const submitInFlightRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const dirtyFieldsRef = useRef(dirtyFields);
+  const [assigneeAnswers, setAssigneeAnswers] = useState<Record<string, string>>({});
 
   const selectedScope =
     scopeOptions.find((scope) => captureScopeKey(scope) === selectedScopeKey) ??
     currentScope;
+  const assigneeChoices =
+    editableDraft?.kind === "task" && preview?.kind === "task" && selectedScope.kind !== "home"
+      ? preview.task.assigneeChoices
+      : [];
+  const assigneeScopeKey = captureScopeKey(selectedScope);
+  const assignees = captureAssigneeAnswers(assigneeChoices, assigneeAnswers, assigneeScopeKey);
+  const assigneesUnanswered = assignees.includes("");
 
   useEffect(() => {
     setSelectedScopeKey(currentScopeKey);
-  }, [currentScopeKey]);
+    pickKind(null);
+  }, [currentScopeKey, pickKind]);
 
   useEffect(() => {
     dirtyFieldsRef.current = dirtyFields;
@@ -87,7 +103,7 @@ export const CaptureBar = ({
     latestPreviewRequestRef.current = requestId;
     setPreviewStatus("loading");
     const timer = window.setTimeout(() => {
-      void onCapturePreview(text, selectedScope)
+      void onCapturePreview(pickedKind && pickedKind !== "thought" ? `${KIND_WORDS[pickedKind]}: ${text}` : text, selectedScope)
         .then((result) => {
           if (latestPreviewRequestRef.current !== requestId) {
             return;
@@ -96,7 +112,7 @@ export const CaptureBar = ({
           const draft = "draft" in result ? result.draft : null;
           if (draft) {
             setEditableDraft((current) =>
-              mergeDraft(current, draft, dirtyFieldsRef.current),
+              mergeDraft(current, draft, dirtyFieldsRef.current, pickedKind),
             );
             setPreviewStatus("idle");
           } else {
@@ -114,7 +130,7 @@ export const CaptureBar = ({
     }, 180);
 
     return () => window.clearTimeout(timer);
-  }, [onCapturePreview, selectedScope, sourceText]);
+  }, [onCapturePreview, pickedKind, selectedScope, sourceText]);
 
   const handleSourceChange = (value: string): void => {
     setSourceText(value);
@@ -136,8 +152,8 @@ export const CaptureBar = ({
     );
   };
 
-  const handleKindChange = (kind: CaptureEditableDraftDto["kind"]): void => {
-    setDirtyFields((current) => new Set(current).add("kind"));
+  const handleKindChange = (kind: CaptureKind): void => {
+    pickKind(kind);
     setEditableDraft((current) => draftForKind(kind, current, sourceText));
   };
 
@@ -146,15 +162,20 @@ export const CaptureBar = ({
   ): Promise<void> => {
     event.preventDefault();
     const trimmed = sourceText.trim();
-    if (!trimmed || submitInFlightRef.current) {
+    if (!trimmed || submitInFlightRef.current || assigneesUnanswered) {
       return;
     }
     submitInFlightRef.current = true;
     setIsSubmitting(true);
-    const draft = editableDraft ?? { kind: "thought", text: trimmed };
+    const draft = editableDraft ?? draftForKind(pickedKind ?? "thought", null, trimmed);
     let response: Awaited<ReturnType<typeof onCaptureSubmit>>;
     try {
-      response = await onCaptureSubmit(trimmed, draft, selectedScope);
+      response = await onCaptureSubmit(
+        trimmed,
+        draft,
+        selectedScope,
+        assigneeChoices.length > 0 ? captureAssigneeMemberIds(assignees) : undefined,
+      );
     } finally {
       submitInFlightRef.current = false;
       setIsSubmitting(false);
@@ -166,16 +187,18 @@ export const CaptureBar = ({
     setPreview(null);
     setEditableDraft(null);
     setDirtyFields(new Set());
+    setAssigneeAnswers({});
     setPreviewStatus("idle");
+    pickKind(null);
   };
 
   const detailsOpen = Boolean(editableDraft || preview || previewStatus === "unavailable");
-  const kind = editableDraft?.kind ?? "thought";
+  const kind = editableDraft?.kind ?? pickedKind ?? "thought";
   const saveButton = (
     <BusyButton
       type="submit"
       aria-label="Save capture"
-      busy={isSubmitting}
+      busy={isSubmitting || assigneesUnanswered}
       className="h-[var(--control-height)] min-w-[var(--control-height)] rounded-control border border-border-muted bg-surface px-xs text-text hover:bg-(--color-row-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
     >
       Save
@@ -212,8 +235,15 @@ export const CaptureBar = ({
             aria-autocomplete="list"
             aria-controls={detailsOpen ? previewId : undefined}
             aria-describedby={hintId}
-            placeholder="Capture a task, reminder, event, or thought."
+            placeholder={
+              pickedKind && pickedKind !== "thought"
+                ? `New ${KIND_WORDS[pickedKind]}${selectedScope.label ? ` in ${selectedScope.label}` : ""}`
+                : "Capture a task, reminder, event, or thought."
+            }
             onChange={(event) => handleSourceChange(event.target.value)}
+            onBlur={() => {
+              if (!sourceText.trim()) pickKind(null);
+            }}
           />
           {detailsOpen ? null : saveButton}
         </div>
@@ -229,9 +259,7 @@ export const CaptureBar = ({
                   className="h-xl rounded-control border border-border-muted bg-surface px-xs text-text"
                   value={kind}
                   onChange={(event) =>
-                    handleKindChange(
-                      event.target.value as CaptureEditableDraftDto["kind"],
-                    )
+                    handleKindChange(event.target.value as CaptureKind)
                   }
                 >
                   <option value="task">Task</option>
@@ -259,7 +287,7 @@ export const CaptureBar = ({
                 </label>
               ) : (
                 <p className="m-0 text-label-sm text-text-secondary">
-                  {currentScope.kind === "home" ? NO_SPACE_TO_ADD_TO : `You can't add to ${currentScope.label}.`}
+                  {currentScope.kind === "home" ? "You don't have a Space you can add to yet." : `You can't add to ${currentScope.label}.`}
                 </p>
               )}
               <p
@@ -274,7 +302,21 @@ export const CaptureBar = ({
               <DraftEditor
                 draft={editableDraft}
                 onFieldChange={handleFieldChange}
-              />
+              >
+                {assigneeChoices.length > 0 && selectedScope.kind !== "home" ? (
+                  <CaptureAssigneeChoices
+                    spaceId={selectedScope.spaceId}
+                    choices={assigneeChoices}
+                    answers={assignees}
+                    onAnswer={(index, answer) =>
+                      setAssigneeAnswers((current) => ({
+                        ...current,
+                        [captureAssigneeKey(assigneeScopeKey, index, assigneeChoices[index])]: answer,
+                      }))
+                    }
+                  />
+                ) : null}
+              </DraftEditor>
             ) : null}
             <div className="flex justify-end">{saveButton}</div>
           </div>
@@ -299,6 +341,7 @@ export const CaptureBar = ({
 interface DraftEditorProps {
   draft: CaptureEditableDraftDto;
   onFieldChange: (field: string, value: unknown) => void;
+  children?: ReactNode;
 }
 
 type DraftFields = Record<string, unknown>;
@@ -337,7 +380,7 @@ const SCHEDULE_TEXT_PIN_EDITS: Partial<Record<string, (fields: DraftFields) => D
 
 const draftFieldsClassName = "mt-sm grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-sm";
 
-const DraftEditor = ({ draft, onFieldChange }: DraftEditorProps) => {
+const DraftEditor = ({ draft, onFieldChange, children }: DraftEditorProps) => {
   switch (draft.kind) {
     case "task":
       return (
@@ -373,6 +416,7 @@ const DraftEditor = ({ draft, onFieldChange }: DraftEditorProps) => {
               <option value="low">Low</option>
             </select>
           </label>
+          {children}
         </div>
       );
     case "calendar-event":
@@ -459,18 +503,22 @@ const TextField = ({ wide, label, value, onChange }: TextFieldProps) => (
   </label>
 );
 
+const KIND_WORDS: Record<Exclude<CaptureKind, "thought">, string> = {
+  task: "task",
+  "calendar-event": "event",
+  reminder: "reminder",
+};
+
 const mergeDraft = (
   current: CaptureEditableDraftDto | null,
   incoming: CaptureEditableDraftDto,
   dirtyFields: ReadonlySet<string>,
-): CaptureEditableDraftDto => {
-  if (!current) {
-    return incoming;
-  }
-  if (dirtyFields.has("kind")) {
+  pickedKind: CaptureKind | null,
+): CaptureEditableDraftDto | null => {
+  if (pickedKind && incoming.kind !== pickedKind) {
     return current;
   }
-  if (current.kind !== incoming.kind) {
+  if (!current || current.kind !== incoming.kind) {
     return incoming;
   }
   return Object.fromEntries(
@@ -484,7 +532,7 @@ const mergeDraft = (
 };
 
 const draftForKind = (
-  kind: CaptureEditableDraftDto["kind"],
+  kind: CaptureKind,
   current: CaptureEditableDraftDto | null,
   sourceText: string,
 ): CaptureEditableDraftDto => {

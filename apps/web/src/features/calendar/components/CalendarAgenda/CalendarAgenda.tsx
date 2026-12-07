@@ -8,7 +8,7 @@ interface CalendarAgendaProps {
 
 export const CalendarAgenda = ({ selectedDay }: CalendarAgendaProps) => (
   <div aria-live="polite">
-    <h3 className="mb-sm text-heading-4">{selectedDay.label}</h3>
+    <h2 className="mb-sm text-heading-4">{selectedDay.label}</h2>
     {selectedDay.events.length === 0 ? (
       <CalendarEmptyState dayLabel={selectedDay.label} />
     ) : (

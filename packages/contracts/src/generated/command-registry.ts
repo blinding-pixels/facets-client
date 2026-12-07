@@ -126,6 +126,7 @@ import type {
   ShellMutationResultDto,
   SpaceDetailReadModelDto,
   SpaceMembershipMutationResultDto,
+  SpaceOperationalAssigneeDto,
   SpaceOperationalSurfaceMutationResultDto,
   SpaceRefusalReasonDto,
   SyncActivityDto,
@@ -287,6 +288,8 @@ export type SpaceOperationalDayItemDto = {
 	location: string | null,
 	repeats: string | null,
 	occurrence: string | null,
+	assignees: SpaceOperationalAssigneeDto[],
+	forMe: boolean,
 };
 
 export type SpaceOperationalDayItemKindDto = "event" | "task" | "reminder";

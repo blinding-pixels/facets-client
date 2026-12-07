@@ -56,6 +56,8 @@ pub struct SpacesReadModelProject {
 pub struct SpacesReadModelMember {
     pub space_id: facets_sync::SpaceId,
     pub member_id: String,
+    pub account_subject: String,
+    pub is_me: bool,
     pub name: String,
     pub email: Option<String>,
     pub picture_data_url: Option<String>,

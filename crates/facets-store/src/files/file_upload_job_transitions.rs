@@ -80,20 +80,13 @@ pub(crate) fn complete_file_upload_with_object_binding_to_connection(
             &job.scope_id,
             revision_object_id,
         )?,
-        FileRevisionRendition::Preview => {
-            if binding.is_some() {
-                return Err(StoreError::InvalidFileMaterializationState {
-                    cause: crate::StoreFileMaterializationCause::Direct,
-                });
-            }
-            bind_file_manifest_preview_object_id_in_connection(
-                &transaction,
-                &job.file_id,
-                &job.revision_id,
-                &job.scope_id,
-                revision_object_id,
-            )?
-        }
+        FileRevisionRendition::Preview => bind_file_manifest_preview_object_id_in_connection(
+            &transaction,
+            &job.file_id,
+            &job.revision_id,
+            &job.scope_id,
+            revision_object_id,
+        )?,
     };
     if let Some(NewFileTreeObjectBinding {
         operation,
@@ -111,13 +104,10 @@ pub(crate) fn complete_file_upload_with_object_binding_to_connection(
         else {
             return Ok(crate::FileTreeCommit::BasisMoved);
         };
-        crate::sync::document_file_references::insert_sync_outbox_file_links_in_transaction(
+        crate::sync::document_file_references::link_first_file_entry_publication_in_transaction(
             &transaction,
             stored_outbox.outbox_id,
-            &[crate::SyncOutboxFileLink {
-                file_id: job.file_id.clone(),
-                kind: crate::SyncOutboxFileLinkKind::Creates,
-            }],
+            &job.file_id,
         )?;
     }
     crate::spaces::space_storage_usage_sql::mark_space_storage_usage_due_after_file_change_in_connection(

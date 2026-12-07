@@ -361,7 +361,18 @@ fn submit_operational_capture(
             }
         }
     };
-    let mutation = resolved.operational_mutation(recurrence_json, &request.client_mutation_id);
+    let Ok(assignee_ids) = crate::shared_surfaces::assignee_accounts(
+        runtime,
+        &resolved.space_id,
+        &request.assignee_member_ids,
+    ) else {
+        return capture_unavailable_response(
+            "That person isn't in this Space anymore. Pick someone else.",
+            SpaceRefusalReasonDto::Unavailable,
+        );
+    };
+    let mutation =
+        resolved.operational_mutation(recurrence_json, &request.client_mutation_id, assignee_ids);
     let applied = crate::shared_surfaces::apply_operational_mutation_to_space(
         runtime,
         resolved.space_id.clone(),

@@ -21,6 +21,7 @@ export const projectReminder = (reminder: ReminderRecord): HomeReminderView => {
     recurrenceLabel: reminder.recurrenceText?.trim() || null,
     locationLabel: reminder.location?.trim() || null,
     contextLabel,
+    assignees: reminder.assignees ?? [],
     isDismissed: reminder.status === "dismissed" || reminder.status === "completed"
   };
 };

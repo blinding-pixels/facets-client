@@ -45,6 +45,7 @@ export const projectTask = (task: TaskRecord): HomeTaskView => {
     priority: task.priority ?? null,
     priorityLabel: task.priority ? priorityLabels[task.priority] : null,
     contextLabel,
+    assignees: task.assignees ?? [],
     isComplete: !isTaskOpen(task.status)
   };
 };

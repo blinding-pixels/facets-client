@@ -1,6 +1,7 @@
 import { soundDesign as design } from "./soundDesign";
 
-export type SoundName = "unlock" | "lock" | "notification" | "done" | "error";
+export const soundNames = ["unlock", "lock", "notification", "done", "error"] as const;
+export type SoundName = (typeof soundNames)[number];
 export const soundSampleRate = 48000;
 
 const rate = soundSampleRate;

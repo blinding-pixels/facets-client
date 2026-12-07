@@ -1,15 +1,7 @@
-import type { CaptureSurfaceScopeDto } from "@facets/contracts";
-
 export interface SharedSurfaceQueryScope {
   context: string;
   spaceId?: string | null;
   sourceProjectId?: string | null;
-}
-
-export interface CapturePreviewQueryRequest {
-  intent: "calendar" | "task" | "reminder";
-  scope: CaptureSurfaceScopeDto;
-  sourceText: string;
 }
 
 export const sharedSurfaceQueryKeys = {
@@ -28,11 +20,4 @@ export const sharedSurfaceQueryKeys = {
 
 export const operationalDayQueryKeys = {
   all: ["operational-day"] as const,
-} as const;
-
-export const capturePreviewQueryKeys = {
-  all: ["capture-preview"] as const,
-  inactive: ["capture-preview-inactive"] as const,
-  preview: (request: CapturePreviewQueryRequest) =>
-    ["capture-preview", request] as const,
 } as const;

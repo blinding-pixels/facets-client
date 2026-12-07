@@ -21,13 +21,14 @@ targets=(aarch64-apple-ios aarch64-apple-ios-sim)
 [[ "${2:-}" == "--debug-simulator" ]] && profile=debug && targets=(aarch64-apple-ios-sim)
 release=()
 [[ "$profile" == release ]] && release=(--release)
-cargo build ${release[@]+"${release[@]}"} --locked -p facets-native-bridge --features bindgen --lib --bin uniffi-bindgen
-slice macos "$work/$profile/$library"
-"$work/$profile/uniffi-bindgen" generate --library "$output/lib/macos/$library" --language swift --out-dir "$output/swift"
-[[ "$profile" == release ]] && "$work/release/uniffi-bindgen" generate --library "$output/lib/macos/$library" --language kotlin --out-dir "$output/kotlin" --no-format
+cargo build ${release[@]+"${release[@]}"} --locked -p facets-native-bridge --features bindgen --bin uniffi-bindgen
+cargo rustc ${release[@]+"${release[@]}"} --locked -p facets-native-bridge --features bindgen --lib --crate-type staticlib
+[[ "$profile" == release ]] && slice macos "$work/$profile/$library"
+"$work/$profile/uniffi-bindgen" generate --library "$work/$profile/$library" --language swift --out-dir "$output/swift"
+[[ "$profile" == release ]] && "$work/release/uniffi-bindgen" generate --library "$work/$profile/$library" --language kotlin --out-dir "$output/kotlin" --no-format
 for target in "${targets[@]}"; do
   ORT_LIB_LOCATION="$repository/crates/facets-capture-parser/onnxruntime/$target" \
-    cargo build ${release[@]+"${release[@]}"} --locked -p facets-native-bridge --lib --target "$target"
+    cargo rustc ${release[@]+"${release[@]}"} --locked -p facets-native-bridge --lib --crate-type staticlib --target "$target"
   slice "$target" "$work/$target/$profile/$library"
   [[ "$profile" == release ]] && rm -rf "$work/$target/release/deps" "$work/$target/release/build"
 done

@@ -32,14 +32,15 @@ extension PhoneSession {
     }
 
     func saveCapture(_ draft: CaptureEditableDraftDto, from sentence: String, in space: SpacesReadModelSpaceDto,
-                     project: SpacesReadModelProjectDto?, clientMutationId: String) async -> String? {
+                     project: SpacesReadModelProjectDto?, for assigneeMemberIds: [String], clientMutationId: String) async -> String? {
         let couldNotSave = "Facets couldn't save this. Try again."
         guard let response = await read(or: couldNotSave, {
             try await self.host.facetsSubmitCapture(request: .init(
                 clientMutationId: clientMutationId, sourceText: sentence, draft: draft,
                 nowIso: nil, timezone: TimeZone.current.identifier, locale: Locale.current.identifier,
                 scope: project.map { .project(label: $0.name, spaceId: space.spaceId, projectId: $0.sourceProjectId) }
-                    ?? .space(label: space.name, spaceId: space.spaceId), captureApplyCapability: nil))
+                    ?? .space(label: space.name, spaceId: space.spaceId), captureApplyCapability: nil,
+                assigneeMemberIds: assigneeMemberIds))
         }).value else { return couldNotSave }
         await loadToday()
         switch response.status {
@@ -63,6 +64,33 @@ extension PhoneSession {
         case (.reminder, _): .deleteReminder(reminderId: id, sourceProjectId: project, occurrence: occurrence)
         }
         return await saveRecord(mutation, in: spaceId, clientMutationId: mutationId("operational-save"))
+    }
+
+    func delete(_ item: OperationalItem, _ change: OperationalChange) async {
+        let previous = pendingDelete
+        pendingDelete = PendingDelete(item: item, change: change)
+        await send(previous)
+    }
+
+    func sendPendingDelete() async {
+        let pending = pendingDelete
+        pendingDelete = nil
+        await send(pending)
+    }
+
+    private func send(_ pending: PendingDelete?) async {
+        guard let pending, let words = await change(pending.item, pending.change, in: pending.item.spaceId) else { return }
+        problem = words
+    }
+
+    func assign(_ item: OperationalItem, to memberIds: [String]) async -> String? {
+        let kind: CaptureEditableKindDto = switch item.kind {
+        case .task: .task
+        case .event: .calendarEvent
+        case .reminder: .reminder
+        }
+        return await saveRecord(.assign(itemKind: kind, itemId: item.id, sourceProjectId: item.projectId, assigneeMemberIds: memberIds),
+                                in: item.spaceId, clientMutationId: mutationId("operational-save"))
     }
 
     func clearReminder(_ item: TodayItem) async -> String? {

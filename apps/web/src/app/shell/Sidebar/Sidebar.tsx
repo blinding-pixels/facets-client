@@ -43,7 +43,8 @@ export const Sidebar = ({
   const syncNotes = useSpaceSyncStops(spaces);
   return (
     <aside
-      className="sidebar-fold grid h-screen grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] gap-md overflow-y-auto p-sm text-text"
+      id="shell-sidebar"
+      className="sidebar-fold grid h-screen w-[var(--sidebar-width-expanded)] shrink-0 grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] gap-md overflow-y-auto p-sm text-text"
       aria-label="Sidebar navigation"
     >
       <div className="flex items-center gap-xs px-xs">

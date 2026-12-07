@@ -28,6 +28,7 @@ pub struct FileEmbedDto {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum FileEmbedAvailabilityDto {
     Live,
+    BeingAdded,
     Deleted,
 }
 
@@ -185,6 +186,7 @@ impl From<FileEmbedSummary> for FileEmbedDto {
             extension_hint: summary.extension_hint,
             availability: match summary.availability {
                 FileEmbedAvailability::Live => FileEmbedAvailabilityDto::Live,
+                FileEmbedAvailability::BeingAdded => FileEmbedAvailabilityDto::BeingAdded,
                 FileEmbedAvailability::Deleted => FileEmbedAvailabilityDto::Deleted,
             },
             original: if summary.original_available {

@@ -17,11 +17,14 @@ interface ProjectDocumentSurfaceProps {
   closed?: boolean;
   readOnly?: boolean;
   runtime: ProjectDocumentRuntime;
+  palette?: { open: boolean; setOpen: (open: boolean) => void };
 }
 
-export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runtime }: ProjectDocumentSurfaceProps) => {
+export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runtime, palette }: ProjectDocumentSurfaceProps) => {
   const measurementRef = useReadMeasurementCommit(["large_document"], runtime.status === "ready");
-  const [toolbarDismissed, setToolbarDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const toolbarDismissed = palette ? !palette.open : dismissed;
+  const setToolbarDismissed = (value: boolean) => (palette ? palette.setOpen(!value) : setDismissed(value));
   const [toolbarStatus, setToolbarStatus] = useState<string | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
   const restoreButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -30,7 +33,7 @@ export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runti
 
   useEffect(() => {
     if (runtime.status !== "ready") {
-      setToolbarDismissed(false);
+      setToolbarDismissed(Boolean(palette));
       setToolbarStatus(null);
     }
   }, [runtime.status]);
@@ -72,13 +75,13 @@ export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runti
 
   return (
     <section ref={measurementRef} className="grid gap-lg" aria-labelledby="project-document-heading">
-      <h2 id="project-document-heading" className="m-0 font-serif text-heading-3 tracking-heading">
+      <h2 id="project-document-heading" className={palette ? "sr-only" : "m-0 font-serif text-heading-3 tracking-heading"}>
         {runtime.heading}
       </h2>
 
       {!closed && runtime.status === "ready" ? (
         <>
-          {toolbarDismissed ? (
+          {toolbarDismissed ? (palette ? null : (
             <button
               aria-describedby="document-toolbar-dock-status"
               aria-label="Show document toolbar"
@@ -91,16 +94,17 @@ export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runti
               <CaretUp aria-hidden="true" size={16} />
               Toolbar
             </button>
-          ) : (
+          )) : (
             <div
               aria-label="Document toolbar"
-              className="sticky top-0 z-40"
+              className="sticky top-0 z-40 min-w-0"
               ref={dockRef}
               role="region"
               tabIndex={-1}
             >
               <DocumentToolbar
                 canAddComment={runtime.canAddComment}
+                compact={Boolean(palette)}
                 editable={!readOnly}
                 formattingState={runtime.formattingState}
                 formattingStatus={runtime.formattingStatus}
@@ -140,7 +144,7 @@ export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runti
         </>
       ) : null}
 
-      <div className="grid gap-lg xl:grid-cols-[minmax(0,2fr)_minmax(18rem,22rem)]">
+      <div className={runtime.totalComments > 0 ? "grid gap-lg xl:grid-cols-[minmax(0,2fr)_minmax(18rem,22rem)]" : "grid gap-lg"}>
         {runtime.status === "ready" ? (
           <>
             <div className="grid gap-md">
@@ -158,17 +162,19 @@ export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runti
               ) : null}
             </div>
 
-            <DocumentCommentsRail
-              commentFilter={runtime.commentFilter}
-              comments={runtime.comments}
-              onJumpToAnchor={runtime.focusCommentAnchor}
-              onRecoverAnchor={readOnly ? undefined : runtime.recoverCommentAnchor}
-              onSetFilter={runtime.setCommentFilter}
-              onToggleStatus={readOnly ? undefined : runtime.toggleCommentStatus}
-              openComments={runtime.openComments}
-              resolvedComments={runtime.resolvedComments}
-              totalComments={runtime.totalComments}
-            />
+            {runtime.totalComments > 0 ? (
+              <DocumentCommentsRail
+                commentFilter={runtime.commentFilter}
+                comments={runtime.comments}
+                onJumpToAnchor={runtime.focusCommentAnchor}
+                onRecoverAnchor={readOnly ? undefined : runtime.recoverCommentAnchor}
+                onSetFilter={runtime.setCommentFilter}
+                onToggleStatus={readOnly ? undefined : runtime.toggleCommentStatus}
+                openComments={runtime.openComments}
+                resolvedComments={runtime.resolvedComments}
+                totalComments={runtime.totalComments}
+              />
+            ) : null}
           </>
         ) : runtime.status === "unavailable" ? (
           <section

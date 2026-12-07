@@ -89,6 +89,8 @@ pub struct CaptureSubmitRequestDto {
     pub scope: CaptureSurfaceScopeDto,
     #[serde(default)]
     pub capture_apply_capability: Option<String>,
+    #[serde(default)]
+    pub assignee_member_ids: Vec<String>,
 }
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
@@ -555,6 +557,7 @@ pub struct CaptureRecurrenceExceptionDto {
 pub struct CaptureTaskDraftDto {
     pub title: String,
     pub assignees: Vec<String>,
+    pub assignee_choices: Vec<CaptureAssigneeChoiceDto>,
     pub project_hint: Option<String>,
     pub tags: Vec<String>,
     pub priority: Option<CaptureTaskPriorityDto>,
@@ -567,6 +570,25 @@ pub struct CaptureTaskDraftDto {
     pub recurrence_start_text: Option<String>,
     pub recurrence_end_text: Option<String>,
     pub recurrence_exceptions: Vec<CaptureRecurrenceExceptionDto>,
+}
+
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct CaptureAssigneeChoiceDto {
+    pub typed: String,
+    pub matched: bool,
+    pub members: Vec<CaptureAssigneeMemberDto>,
+}
+
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct CaptureAssigneeMemberDto {
+    pub member_id: String,
+    pub name: String,
 }
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
@@ -820,7 +842,21 @@ pub fn preview_capture_with_account_settings(
     mut request: CapturePreviewRequestDto,
 ) -> CapturePreviewResultDto {
     let record_schedule_failure = schedule_failure_recorder(runtime);
-    match runtime.query_account_settings() {
+    let members = capture_space_members(runtime, request.scope.as_ref());
+    request.known_assignees = Some(
+        request
+            .known_assignees
+            .take()
+            .into_iter()
+            .flatten()
+            .chain(
+                members
+                    .iter()
+                    .flat_map(|member| [member.name.clone(), first_name(&member.name).to_string()]),
+            )
+            .collect(),
+    );
+    let mut result = match runtime.query_account_settings() {
         Ok(settings) => {
             request.timezone = settings.effective_time_zone(&request.timezone);
             run_capture_preview(
@@ -841,6 +877,79 @@ pub fn preview_capture_with_account_settings(
                 );
             preview_capture(host, request, &record_schedule_failure)
         }
+    };
+    if let (CapturePreviewResultDto::Task { task, .. }, false) = (&mut result, members.is_empty()) {
+        task.assignee_choices = task
+            .assignees
+            .iter()
+            .chain(
+                task.project_hint
+                    .iter()
+                    .filter(|hint| !hint.starts_with("Project ")),
+            )
+            .map(|typed| assignee_choice(typed, &members))
+            .collect();
+    }
+    result
+}
+
+fn capture_space_members(
+    runtime: &facets_runtime::FacetsRuntime,
+    scope: Option<&CaptureSurfaceScopeDto>,
+) -> Vec<CaptureAssigneeMemberDto> {
+    let space_id = match scope {
+        Some(
+            CaptureSurfaceScopeDto::Space { space_id, .. }
+            | CaptureSurfaceScopeDto::Project { space_id, .. },
+        ) => Some(space_id.clone()),
+        _ => match runtime.shared_surfaces().capture_default_space() {
+            Ok(space_id) => space_id,
+            Err(unreadable) => {
+                runtime
+                    .runtime_diagnostics_recorder()
+                    .record_runtime_local_failure(
+                        "capture-assignees",
+                        facets_runtime::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                        unreadable.diagnostic_class(),
+                        unreadable.diagnostic_retryable(),
+                    );
+                None
+            }
+        },
+    };
+    space_id
+        .map(|space_id| runtime.space_assignees_or_nobody(&space_id).members)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|member| CaptureAssigneeMemberDto {
+            member_id: member.member_id,
+            name: member.name,
+        })
+        .collect()
+}
+
+fn first_name(name: &str) -> &str {
+    name.split_whitespace().next().unwrap_or(name)
+}
+
+fn assignee_choice(typed: &str, members: &[CaptureAssigneeMemberDto]) -> CaptureAssigneeChoiceDto {
+    let wanted = typed.trim().trim_start_matches('@').to_lowercase();
+    let matching: Vec<_> = members
+        .iter()
+        .filter(|member| {
+            member.name.to_lowercase() == wanted
+                || first_name(&member.name).to_lowercase() == wanted
+        })
+        .cloned()
+        .collect();
+    CaptureAssigneeChoiceDto {
+        typed: typed.to_string(),
+        matched: matching.len() == 1,
+        members: if matching.is_empty() {
+            members.to_vec()
+        } else {
+            matching
+        },
     }
 }
 
@@ -1196,6 +1305,7 @@ fn capture_work_draft_to_dto(
     CaptureTaskDraftDto {
         title: preview.title,
         assignees: preview.assignees,
+        assignee_choices: vec![],
         project_hint: preview.project_hint,
         tags: preview.tags,
         priority: preview

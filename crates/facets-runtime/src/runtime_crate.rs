@@ -91,7 +91,9 @@ pub use bootstrap::{
     AccountDeletionProgress, AccountDeletionRequestError, AccountDeletionRequestOutcome,
     AccountDeletionStillBilling,
 };
-pub use bootstrap::{OperationalMutationFailure, OperationalMutationOutcome, TASK_ALERT_PREFIX};
+pub use bootstrap::{
+    OperationalMutationFailure, OperationalMutationOutcome, SpaceAssignees, TASK_ALERT_PREFIX,
+};
 pub(crate) use cloud_session::CloudSessionAuthority;
 pub(crate) use cloud_session::CloudSessionFencedSyncTransport;
 pub(crate) use cloud_session::CloudSessionFencedTransport;
@@ -213,7 +215,7 @@ pub use search::{
 pub use shared_surfaces::{
     apply_operational_mutation, operational_entity_id_for_client_mutation,
     project_operational_records, OperationalEventRecord, OperationalEventSchedule,
-    OperationalMutation, OperationalMutationRefusal, OperationalRecords,
+    OperationalItemKind, OperationalMutation, OperationalMutationRefusal, OperationalRecords,
     OperationalReminderLifecycle, OperationalReminderRecord, OperationalReminderSchedule,
     OperationalTaskDue, OperationalTaskRecord, OperationalTaskState, OperationalTaskStatus,
 };

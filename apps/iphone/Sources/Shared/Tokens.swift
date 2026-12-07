@@ -69,6 +69,16 @@ enum Tokens {
         static let border = paired(light: Palette.colorPrimary.opacity(0.08), dark: Palette.inkLine)
         static let shade = Palette.colorText.opacity(0.05)
 
+        static func priority(_ word: String?) -> Color {
+            switch word {
+            case "urgent": Palette.colorDanger
+            case "high": Palette.colorPrimary
+            case "medium": Palette.facetOchre
+            case "low": Palette.facetMoss
+            default: .clear
+            }
+        }
+
         private static func paired(light: Color, dark: Color) -> Paired {
             Paired(light: light, dark: dark)
         }
@@ -105,6 +115,8 @@ enum Tokens {
         static let inkPaper = rgb(240, 235, 224)
         static let inkSecondary = rgb(178, 169, 156)
         static let inkPomegranate = rgb(191, 54, 56)
+        static let facetOchre = rgb(135, 98, 36)
+        static let facetMoss = rgb(85, 105, 70)
 
         private static func rgb(_ red: Double, _ green: Double, _ blue: Double) -> Color {
             Color(.sRGB, red: red / 255, green: green / 255, blue: blue / 255)

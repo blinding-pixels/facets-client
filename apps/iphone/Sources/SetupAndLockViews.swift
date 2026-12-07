@@ -145,7 +145,7 @@ struct LockSettingsView: View {
                 .pickerStyle(.inline)
             }
             Section {
-                Text("When you leave Facets, it stays open for this long. Locking your iPhone always locks Facets.")
+                Text("When you leave Facets or lock your iPhone, Facets stays open for this long.")
             }
         }
         .inlineTitle("Lock")

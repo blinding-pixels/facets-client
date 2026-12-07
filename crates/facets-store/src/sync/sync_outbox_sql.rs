@@ -4265,16 +4265,25 @@ fn owe_space_push_wake_in_transaction(
     outbox_id: u64,
 ) -> Result<(), StoreError> {
     transaction.execute(
-        "INSERT INTO push_wakes_owed (scope_id, alerts_members)
-         SELECT outbox.scope_id, EXISTS (
-                  SELECT 1 FROM opaque_update_mutation_ledger AS ledger
-                  WHERE ledger.scope_id = outbox.scope_id
-                    AND ledger.stream_id = COALESCE(outbox.native_logical_stream_id, outbox.stream_id)
-                    AND ledger.alerts_members = 1
-                    AND ledger.sequence BETWEEN outbox.local_update_sequence
-                      AND COALESCE(outbox.local_update_sequence_through, outbox.local_update_sequence))
+        "WITH alerting AS (
+           SELECT ledger.alert_account_subjects
+           FROM sync_outbox AS outbox
+           JOIN opaque_update_mutation_ledger AS ledger
+             ON ledger.scope_id = outbox.scope_id
+            AND ledger.stream_id = COALESCE(outbox.native_logical_stream_id, outbox.stream_id)
+            AND ledger.alerts_members = 1
+            AND ledger.sequence BETWEEN outbox.local_update_sequence
+              AND COALESCE(outbox.local_update_sequence_through, outbox.local_update_sequence)
+           WHERE outbox.id = ?1)
+         INSERT INTO push_wakes_owed (scope_id, alerts_members, alert_account_subjects)
+         SELECT outbox.scope_id,
+                EXISTS (SELECT 1 FROM alerting WHERE alert_account_subjects IS NULL), NULL
          FROM sync_outbox AS outbox
-         WHERE outbox.id = ?1",
+         WHERE outbox.id = ?1
+         UNION ALL
+         SELECT outbox.scope_id, 1, alerting.alert_account_subjects
+         FROM sync_outbox AS outbox, alerting
+         WHERE outbox.id = ?1 AND alerting.alert_account_subjects IS NOT NULL",
         params![to_i64(
             outbox_id,
             crate::StoreNumericField::PushWakesOwedWriteOutboxId
@@ -4303,11 +4312,17 @@ pub(crate) fn owed_push_wakes_from_connection(
         return Ok(None);
     };
     let mut owed = connection.prepare(
-        "SELECT scope_id, MAX(alerts_members)
+        "SELECT scope_id,
+                MAX(CASE WHEN alert_account_subjects IS NULL THEN alerts_members ELSE 0 END)
          FROM push_wakes_owed
          WHERE owed_id <= ?1 AND scope_id IS NOT NULL
          GROUP BY scope_id
          ORDER BY scope_id",
+    )?;
+    let mut alerted_accounts = connection.prepare(
+        "SELECT DISTINCT account.value
+         FROM push_wakes_owed AS owed, json_each(owed.alert_account_subjects) AS account
+         WHERE owed.owed_id <= ?1 AND owed.scope_id = ?2 AND owed.alerts_members = 1",
     )?;
     let scopes = owed
         .query_map(params![through], |row| {
@@ -4315,7 +4330,7 @@ pub(crate) fn owed_push_wakes_from_connection(
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut members = connection.prepare(
-        "SELECT DISTINCT profile.wake_address
+        "SELECT DISTINCT profile.wake_address, profile.account_subject
          FROM sync_participant_authority AS participant
          JOIN member_profiles AS profile ON profile.account_subject = participant.account_subject
          WHERE participant.scope_id = ?1
@@ -4329,21 +4344,30 @@ pub(crate) fn owed_push_wakes_from_connection(
         through_owed_id: from_i64(through, crate::StoreNumericField::PushWakesOwedReadThrough)?,
         spaces: Vec::with_capacity(scopes.len()),
     };
-    for (scope_id, alerts_members) in scopes {
-        let member_wake_addresses = members
+    for (scope_id, alerts_whole_space) in scopes {
+        let alerted = alerted_accounts
+            .query_map(params![through, scope_id], |row| row.get::<_, String>(0))?
+            .collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+        let members = members
             .query_map(
                 params![
                     scope_id,
                     facets_sync::SPACE_AUTHORITY_STREAM_ID,
                     own_account_subject
                 ],
-                |row| row.get::<_, String>(0),
+                |row| {
+                    let account: String = row.get(1)?;
+                    Ok(crate::OwedMemberWake {
+                        address: row.get(0)?,
+                        named: alerted.contains(&account),
+                    })
+                },
             )?
             .collect::<Result<Vec<_>, _>>()?;
         wakes.spaces.push(crate::OwedSpaceWakes {
             scope_id: scope_id.into(),
-            alerts_members,
-            member_wake_addresses,
+            alerts_whole_space,
+            members,
         });
     }
     Ok(Some(wakes))

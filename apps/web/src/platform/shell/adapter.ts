@@ -2,8 +2,6 @@ import { FACETS_CAPTURE_COMMANDS, FACETS_CAPTURE_EVENTS, FACETS_SHELL_COMMANDS, 
 import type {
   CaptureApplyRequestEventDto,
   CaptureApplyResultRequestDto,
-  CaptureEventEndDto,
-  CaptureEventEndRequestDto,
   CapturePreviewRequestDto,
   CapturePreviewResultDto,
   CaptureSubmitRequestDto,
@@ -22,7 +20,6 @@ import type { FacetsIpcTransport } from "../ipc";
 export interface ShellAdapter {
   completeCaptureApply: (request: CaptureApplyResultRequestDto) => Promise<void>;
   dismissQuickThought: (request: DismissShellQuickThoughtRequestDto) => Promise<ShellMutationResultDto>;
-  eventEndAfterStartMoves: (request: CaptureEventEndRequestDto) => Promise<CaptureEventEndDto>;
   markNotificationRead: (request: MarkShellNotificationReadRequestDto) => Promise<ShellMutationResultDto>;
   openLegalPage?: (page: LegalPageKindDto) => Promise<boolean>;
   previewCapture: (request: CapturePreviewRequestDto) => Promise<CapturePreviewResultDto>;
@@ -40,7 +37,6 @@ export interface ShellAdapter {
 export const createShellAdapter = (ipc: FacetsIpcTransport): ShellAdapter => ({
   completeCaptureApply: (request) => ipc.send(FACETS_CAPTURE_COMMANDS.applyViaShellResult, request),
   dismissQuickThought: (request) => ipc.send(FACETS_SHELL_COMMANDS.dismissQuickThought, { request }),
-  eventEndAfterStartMoves: (request) => ipc.send(FACETS_CAPTURE_COMMANDS.eventEndAfterStartMoves, { request }),
   markNotificationRead: (request) => ipc.send(FACETS_SHELL_COMMANDS.markNotificationRead, { request }),
   openLegalPage: (page) => ipc.send(FACETS_SHELL_COMMANDS.openLegalPage, { page }),
   previewCapture: (request) => ipc.send(FACETS_CAPTURE_COMMANDS.preview, { request }),

@@ -6,11 +6,9 @@ import {
   useSharedSurfaceRuntime,
   useSpaceOperationalRecords,
   useSpaceOperationalSurfacesRuntime,
-  type SharedSurfaceCapturePreview,
   type SharedSurfaceContext,
   type SharedSurfaceProjectNames,
-  type SharedSurfaceSelectedItem,
-  type SharedSurfaceTargetOption
+  type SharedSurfaceSelectedItem
 } from "../../shared-surfaces";
 import { useWallClock } from "../../../platform/runtime";
 import { spaceOperationalReadNotice } from "./spaceOperationalReadNotice";
@@ -23,7 +21,6 @@ interface SpaceOverviewSharedSurfaceProject {
 
 interface UseSpaceOverviewSharedSurfaceRuntimeOptions {
   calendarShown: boolean;
-  previewCapture?: SharedSurfaceCapturePreview;
   projects: SpaceOverviewSharedSurfaceProject[];
   selectedItem: SharedSurfaceSelectedItem | null;
   spaceId: string;
@@ -32,7 +29,6 @@ interface UseSpaceOverviewSharedSurfaceRuntimeOptions {
 
 export const useSpaceOverviewSharedSurfaceRuntime = ({
   calendarShown,
-  previewCapture,
   projects,
   selectedItem,
   spaceId,
@@ -61,25 +57,6 @@ export const useSpaceOverviewSharedSurfaceRuntime = ({
     () => spaceOperationalReadNotice(operationalSurface.readState, operationalSurface.unavailableReason),
     [operationalSurface.readState, operationalSurface.unavailableReason]
   );
-  const mutationTargets = useMemo<SharedSurfaceTargetOption[]>(
-    () => [
-      {
-        id: `${spaceId}:space`,
-        label: spaceName,
-        spaceId,
-        sourceProjectId: null
-      },
-      ...projects
-        .filter((project) => project.isAccessible)
-        .map((project) => ({
-          id: `${spaceId}:${project.sourceProjectId}`,
-          label: `${spaceName} / ${project.name}`,
-          spaceId,
-          sourceProjectId: project.sourceProjectId
-        }))
-    ],
-    [projects, spaceId, spaceName]
-  );
   const sharedSurfaceContext = useMemo<SharedSurfaceContext>(
     () => ({
       ...createSharedSurfaceContext(
@@ -93,16 +70,10 @@ export const useSpaceOverviewSharedSurfaceRuntime = ({
         projectedSurfaces,
         readNotice
       ),
-      mutationConfig: {
-        targets: mutationTargets,
-        mutate: operationalSurfaces.mutate,
-        previewCapture
-      }
+      mutate: operationalSurfaces.mutate
     }),
     [
-      mutationTargets,
       operationalSurfaces.mutate,
-      previewCapture,
       projectedSurfaces,
       readNotice,
       selectedItem,

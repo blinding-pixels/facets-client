@@ -99,7 +99,7 @@ pub(crate) use runtime::{
     LocalStoreHandle, VaultBootstrapStoreHandle,
 };
 pub use space_operational_records_composition::{
-    OperationalMutationFailure, OperationalMutationOutcome, TASK_ALERT_PREFIX,
+    OperationalMutationFailure, OperationalMutationOutcome, SpaceAssignees, TASK_ALERT_PREFIX,
 };
 pub(crate) use store_traits::*;
 pub use sync_service_host_round::{

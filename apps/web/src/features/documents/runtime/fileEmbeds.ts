@@ -8,7 +8,7 @@ import type {
 import { Plugin, PluginKey } from "prosemirror-state";
 import { ySyncPluginKey } from "y-prosemirror";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
-import type { EditorView, NodeView } from "prosemirror-view";
+import { Decoration, DecorationSet, type EditorView, type NodeView } from "prosemirror-view";
 import type { EmbedPastedFilesRequest, FacetsDocumentsAdapter } from "../../../platform/documents/adapter";
 import { formatBytes } from "../../files";
 import { fileEmbedIdsInDocument } from "./markdown";
@@ -92,16 +92,36 @@ const element = <K extends keyof HTMLElementTagNameMap>(
   return created;
 };
 
+interface LocalCopy {
+  url: string;
+  name: string;
+}
+
+const localCopyImage = ({ url, name }: LocalCopy): HTMLImageElement => {
+  const img = element("img", "block max-w-full h-auto rounded-sm");
+  img.alt = name;
+  img.src = url;
+  return img;
+};
+
 class FileEmbedNodeView implements NodeView {
   dom: HTMLElement;
   private node: ProseMirrorNode;
   private readonly binding: DocumentFileEmbedsBinding;
   private readonly unsubscribe: () => void;
+  private readonly localCopy: string | undefined;
   private showingImage = false;
 
-  constructor(node: ProseMirrorNode, binding: DocumentFileEmbedsBinding, load: (fileId: string) => Promise<FileEmbedDto | null>) {
+  constructor(
+    node: ProseMirrorNode,
+    binding: DocumentFileEmbedsBinding,
+    load: (fileId: string) => Promise<FileEmbedDto | null>,
+    localCopies: Map<string, string>
+  ) {
     this.node = node;
     this.binding = binding;
+    this.localCopy = localCopies.get(String(node.attrs.fileId));
+    localCopies.delete(String(node.attrs.fileId));
     this.dom = element("div", "my-xs");
     this.dom.contentEditable = "false";
     this.dom.dataset.fileEmbed = String(node.attrs.fileId);
@@ -116,14 +136,20 @@ class FileEmbedNodeView implements NodeView {
 
   private render(embed: FileEmbedDto | null): void {
     if (!embed) {
-      this.dom.replaceChildren();
+      this.dom.replaceChildren(...(this.localCopy ? [localCopyImage({ url: this.localCopy, name: String(this.node.attrs.alt) })] : []));
       return;
     }
     const name = embed.displayName || "File";
-    if (embed.availability === "deleted") {
+    if (embed.availability !== "live") {
       this.showingImage = false;
       this.dom.replaceChildren(
-        element("p", "text-body-sm text-text-secondary", embed.displayName ? `${name} was deleted` : "This file was deleted")
+        element(
+          "p",
+          "text-body-sm text-text-secondary",
+          embed.availability === "beingAdded"
+            ? "Adding a file…"
+            : embed.displayName ? `${name} was deleted` : "This file was deleted"
+        )
       );
       return;
     }
@@ -137,7 +163,7 @@ class FileEmbedNodeView implements NodeView {
         img.height = display.pixelHeight;
         img.style.aspectRatio = `${display.pixelWidth} / ${display.pixelHeight}`;
         img.decoding = "async";
-        img.src = fileEmbedUrl(embed.spaceId, embed.fileId, "preview");
+        img.src = this.localCopy ?? fileEmbedUrl(embed.spaceId, embed.fileId, "preview");
         const button = element("button", "block p-0 border-0 bg-transparent cursor-zoom-in");
         button.type = "button";
         button.setAttribute("aria-label", `Open ${img.alt}`);
@@ -208,12 +234,14 @@ class FileEmbedNodeView implements NodeView {
 
   destroy(): void {
     this.unsubscribe();
+    if (this.localCopy) URL.revokeObjectURL(this.localCopy);
   }
 }
 
 interface PendingFileEmbedRange {
   from: number;
   to: number;
+  copies: readonly (LocalCopy | null)[];
 }
 
 interface PendingFileEmbedChange {
@@ -231,32 +259,41 @@ const insertEmbeds = async (
   view: EditorView,
   binding: DocumentFileEmbedsBinding,
   droppedAt: number | null,
-  send: (request: EmbedPastedFilesRequest) => Promise<EmbedNativeFilesResponseDto>
+  send: (request: EmbedPastedFilesRequest) => Promise<EmbedNativeFilesResponseDto>,
+  files: readonly File[] = [],
+  localCopies = new Map<string, string>()
 ): Promise<void> => {
   const dropped = droppedAt === null ? null : Math.min(droppedAt, view.state.doc.content.size);
   const { from, to } = dropped === null ? view.state.selection : { from: dropped, to: dropped };
   const id = crypto.randomUUID();
-  view.dispatch(view.state.tr.setMeta(pendingFileEmbedsKey, { add: { id, from, to } } satisfies PendingFileEmbedChange));
+  const copies = files.map((file) => (file.type.startsWith("image/") ? { url: URL.createObjectURL(file), name: file.name } : null));
+  view.dispatch(view.state.tr.setMeta(pendingFileEmbedsKey, { add: { id, from, to, copies: [...copies] } } satisfies PendingFileEmbedChange));
   try {
     const { results } = await send({
       scope: binding.scope,
       clientMutationId: crypto.randomUUID(),
       documentTitle: binding.documentTitle()
     });
-    for (const response of results) {
+    for (const [index, response] of results.entries()) {
       if (!response.embed) {
         binding.onEmbedNotAdded(response.unavailableReason);
         continue;
       }
       const range = view.isDestroyed ? undefined : pendingFileEmbedsKey.getState(view.state)?.get(id);
       if (range === undefined) return;
+      const copy = results.length === copies.length ? copies[index] : null;
+      if (copy) {
+        localCopies.set(response.embed.fileId, copy.url);
+        copies[index] = null;
+      }
       const transaction = view.state.tr.replaceWith(range.from, range.to, documentSchema.nodes.file_embed.create({ fileId: response.embed.fileId }));
       const after = transaction.mapping.map(range.to);
-      view.dispatch(transaction.setMeta(pendingFileEmbedsKey, { add: { id, from: after, to: after } } satisfies PendingFileEmbedChange));
+      view.dispatch(transaction.setMeta(pendingFileEmbedsKey, { add: { id, from: after, to: after, copies: copies.slice(index + 1) } } satisfies PendingFileEmbedChange));
     }
   } catch {
     binding.onEmbedNotAdded(null);
   } finally {
+    copies.forEach((copy) => copy && URL.revokeObjectURL(copy.url));
     if (!view.isDestroyed) {
       view.dispatch(view.state.tr.setMeta(pendingFileEmbedsKey, { remove: id } satisfies PendingFileEmbedChange));
     }
@@ -295,6 +332,7 @@ const embedFilesDroppedOnView = (view: EditorView, binding: DocumentFileEmbedsBi
 
 export const createFileEmbedPlugin = (binding: DocumentFileEmbedsBinding): Plugin => {
   const load = createEmbedBatcher(binding);
+  const localCopies = new Map<string, string>();
   return new Plugin({
     key: pendingFileEmbedsKey,
     view: (view) => embedFilesDroppedOnView(view, binding),
@@ -305,9 +343,12 @@ export const createFileEmbedPlugin = (binding: DocumentFileEmbedsBinding): Plugi
         if (!change && (pending.size === 0 || !transaction.docChanged)) return pending;
         const next = new Map([...pending].map(([id, range]) => {
           const from = transaction.mapping.map(range.from);
-          return [id, { from, to: Math.max(from, transaction.mapping.map(range.to)) }];
+          return [id, { ...range, from, to: Math.max(from, transaction.mapping.map(range.to)) }];
         }));
-        if (change?.add) next.set(change.add.id, { from: change.add.from, to: change.add.to });
+        if (change?.add) {
+          const { id, ...range } = change.add;
+          next.set(id, range);
+        }
         if (change?.remove) next.delete(change.remove);
         return next;
       }
@@ -325,13 +366,20 @@ export const createFileEmbedPlugin = (binding: DocumentFileEmbedsBinding): Plugi
       return null;
     },
     props: {
+      decorations: (state) =>
+        DecorationSet.create(
+          state.doc,
+          [...(pendingFileEmbedsKey.getState(state)?.values() ?? [])].flatMap((range) =>
+            range.copies.flatMap((copy) => (copy ? [Decoration.widget(range.from, () => localCopyImage(copy), { key: copy.url })] : []))
+          )
+        ),
       nodeViews: {
-        file_embed: (node) => new FileEmbedNodeView(node, binding, load)
+        file_embed: (node) => new FileEmbedNodeView(node, binding, load, localCopies)
       },
       handlePaste(view, event) {
         const files = [...(event.clipboardData?.files ?? [])];
         if (files.length === 0) return false;
-        embedFiles(view, binding, null, (request) => binding.adapter.embedPastedFiles(request, files));
+        embedFiles(view, binding, null, (request) => binding.adapter.embedPastedFiles(request, files), files, localCopies);
         return true;
       }
     }

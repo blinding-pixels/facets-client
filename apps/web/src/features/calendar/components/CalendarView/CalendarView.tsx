@@ -1,22 +1,23 @@
 import { CalendarAgenda } from "../CalendarAgenda";
 import { CalendarDayList } from "../CalendarDayList";
-import { CalendarHeader } from "../CalendarHeader";
 import { CalendarWeekNavigation } from "../CalendarWeekNavigation";
+import type { ReactNode } from "react";
 import type { CalendarViewModel } from "../../useCalendar";
 
 interface CalendarViewProps {
+  children?: ReactNode;
   runtime: CalendarViewModel;
 }
 
-export const CalendarView = ({ runtime }: CalendarViewProps) => {
+export const CalendarView = ({ children, runtime }: CalendarViewProps) => {
   const { projection } = runtime;
 
   return (
     <section
       className="grid gap-md rounded-panel border border-border-muted bg-surface p-md shadow-soft-subtle"
-      aria-labelledby={`calendar-${runtime.context}-context calendar-${runtime.context}-heading`}
+      aria-label={`${runtime.contextLabel} calendar`}
     >
-      <CalendarHeader context={runtime.context} contextLabel={runtime.contextLabel} />
+      {children}
       {projection ? (
         <>
           <CalendarWeekNavigation contextLabel={runtime.contextLabel} weekLabel={projection.weekLabel} onShiftWeek={runtime.shiftWeek} />

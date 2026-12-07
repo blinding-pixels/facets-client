@@ -12,9 +12,7 @@ struct ProjectsSection: View {
     var body: some View {
         Section("Projects in this Space") {
             ForEach(Array(projects.enumerated()), id: \.element.sourceProjectId) { index, project in
-                NavigationLink {
-                    ProjectScreen(session: session, spaceId: space.spaceId, projectId: project.sourceProjectId)
-                } label: {
+                NavigationLink(value: Destination(spaceId: space.spaceId, projectId: project.sourceProjectId)) {
                     HStack {
                         Text(project.name)
                         Spacer()

@@ -40,7 +40,7 @@ export type EmbedNativeFilesResponseDto = {
 
 export type EmbedNativeFilesSourceDto = { kind: "clipboard" } | { kind: "drop"; dropId: string };
 
-export type FileEmbedAvailabilityDto = "live" | "deleted";
+export type FileEmbedAvailabilityDto = "live" | "beingAdded" | "deleted";
 
 export type FileEmbedDisplayDto = { kind: "image"; pixelWidth: number; pixelHeight: number; local: FileEmbedLocalImageDto } | { kind: "pdf"; pageCount: number | null; preview: FileEmbedPreviewSizeDto | null } | { kind: "attachment" };
 

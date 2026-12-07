@@ -17,6 +17,7 @@ import {
   MagnifyingGlass,
   Plus,
   Pulse,
+  SidebarSimple,
   SquaresFour,
   Trash,
   type Icon,
@@ -39,6 +40,7 @@ export type FacetsIconName =
   | "plus"
   | "projects"
   | "search"
+  | "sidebar"
   | "spaces"
   | "tasks"
   | "thought"
@@ -65,6 +67,7 @@ const icons: Record<FacetsIconName, Icon> = {
   plus: Plus,
   projects: Kanban,
   search: MagnifyingGlass,
+  sidebar: SidebarSimple,
   spaces: SquaresFour,
   tasks: CheckSquare,
   thought: ChatTeardropText,

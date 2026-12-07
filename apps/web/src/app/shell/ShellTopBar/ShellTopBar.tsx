@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { CaptureBar } from "../CaptureBar";
 import { FacetsIcon } from "../../../ui/primitives/FacetsIcon";
 import type {
@@ -38,6 +38,7 @@ interface ShellTopBarProps {
     sourceText: string,
     draft: CaptureEditableDraftDto,
     scope: CaptureSurfaceScopeDto,
+    assigneeMemberIds?: string[],
   ) => Promise<CaptureSubmitResponseDto>;
   onCreateProject?: () => void;
   onQuickThoughtsOpenChange?: (
@@ -51,6 +52,7 @@ interface ShellTopBarProps {
   notificationsBlocked?: boolean;
   captureReadOnly?: boolean;
   projectActionSpaceName?: string | null;
+  sidebarToggle?: ReactNode;
 }
 
 const notificationsPanelId = "shell-notifications-panel";
@@ -75,6 +77,7 @@ export const ShellTopBar = ({
   onQuickThoughtsOpenChange,
   onSubmitQuickThought,
   projectActionSpaceName,
+  sidebarToggle,
   quickThoughts,
   quickThoughtsOpen,
   notifications: userNotifications,
@@ -122,14 +125,17 @@ export const ShellTopBar = ({
   return (
     <header className="section-scored -mx-lg -mt-lg bg-surface px-md py-md">
       <div className="grid min-h-[calc(var(--space-xl)+var(--space-xl))] grid-cols-[minmax(0,1fr)_auto] items-center gap-md xl:grid-cols-[minmax(0,max-content)_minmax(16rem,1fr)_minmax(0,auto)]">
-        <h1
-          data-route-focus-target="true"
-          className="col-span-2 row-start-1 m-0 min-w-0 truncate font-serif text-heading-1 tracking-heading xl:col-span-1 xl:col-start-1"
-          title={contextLabel}
-          aria-label={contextDescription ? `${contextLabel}, ${contextDescription}` : undefined}
-        >
-          {contextLabel}
-        </h1>
+        <div className="col-span-2 row-start-1 flex min-w-0 items-center gap-xs xl:col-span-1 xl:col-start-1">
+          {sidebarToggle}
+          <h1
+            data-route-focus-target="true"
+            className="m-0 min-w-0 truncate font-serif text-heading-1 tracking-heading"
+            title={contextLabel}
+            aria-label={contextDescription ? `${contextLabel}, ${contextDescription}` : undefined}
+          >
+            {contextLabel}
+          </h1>
+        </div>
         {!captureReadOnly ? <CaptureBar
           className="col-start-1 row-start-2 min-w-0 w-full xl:col-start-2 xl:row-start-1"
           currentScope={captureScope}

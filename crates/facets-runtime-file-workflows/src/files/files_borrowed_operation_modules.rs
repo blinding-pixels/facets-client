@@ -28,6 +28,6 @@ mod runtime_facade;
 #[path = "delegation/files_tree_topology_operations.rs"]
 mod tree_topology;
 
-pub(in crate::files) use cloud_lifecycle::upload_job_is_withdrawn;
+pub(in crate::files) use cloud_lifecycle::{upload_job_is_withdrawn, upload_session_landed};
 pub use document_embeds::{DocumentFileUsage, EmbedFileInDocumentRequest, EmbedFileSource};
 pub use runtime_facade::report_files_failure;

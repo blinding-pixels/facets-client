@@ -10,9 +10,9 @@ use serde_json::Value;
 
 use crate::{
     load_space_operational_surfaces, CaptureTaskDueDto, QuerySpaceOperationalSurfacesRequestDto,
-    SpaceOperationalEventDto, SpaceOperationalEventScheduleDto, SpaceOperationalRecordsDto,
-    SpaceOperationalReminderDto, SpaceOperationalSurfaceDto, SpaceOperationalTaskDto,
-    SpaceOperationalTaskStateDto,
+    SpaceOperationalAssigneeDto, SpaceOperationalEventDto, SpaceOperationalEventScheduleDto,
+    SpaceOperationalRecordsDto, SpaceOperationalReminderDto, SpaceOperationalSurfaceDto,
+    SpaceOperationalTaskDto, SpaceOperationalTaskStateDto,
 };
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
@@ -95,6 +95,8 @@ pub struct SpaceOperationalDayItemDto {
     pub location: Option<String>,
     pub repeats: Option<String>,
     pub occurrence: Option<String>,
+    pub assignees: Vec<SpaceOperationalAssigneeDto>,
+    pub for_me: bool,
 }
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
@@ -523,6 +525,8 @@ struct Record<'a> {
     overdue_at: Option<DateTime<Utc>>,
     span: Option<Duration>,
     ahead: bool,
+    assignees: &'a [SpaceOperationalAssigneeDto],
+    for_me: bool,
 }
 
 impl<'a> Record<'a> {
@@ -542,6 +546,8 @@ impl<'a> Record<'a> {
             overdue_at: None,
             span: None,
             ahead: false,
+            assignees: &task.assignees,
+            for_me: task.for_me,
         }
     }
 
@@ -558,6 +564,8 @@ impl<'a> Record<'a> {
             overdue_at: None,
             span: Some(span),
             ahead,
+            assignees: &event.assignees,
+            for_me: event.for_me,
         }
     }
 
@@ -583,6 +591,8 @@ impl<'a> Record<'a> {
             overdue_at,
             span: None,
             ahead: false,
+            assignees: &reminder.assignees,
+            for_me: reminder.for_me,
         }
     }
 
@@ -645,6 +655,8 @@ impl<'a> Record<'a> {
                 .and_then(Value::as_str)
                 .map(str::to_owned),
             occurrence,
+            assignees: self.assignees.to_vec(),
+            for_me: self.for_me,
         }
     }
 }

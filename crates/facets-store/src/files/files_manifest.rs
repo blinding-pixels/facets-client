@@ -423,7 +423,7 @@ pub(crate) fn validate_remote_files_index_projection(
     if let Some(object_id) = projection.preview_relay_object_id.as_deref() {
         facets_crypto::validate_b2_revision_object_id(object_id)
             .map_err(StoreError::InvalidFileMaterializationStateB2SpaceNamespace)?;
-        if projection.manifest.preview.is_none() || projection.revision_object_id.is_none() {
+        if projection.manifest.preview.is_none() {
             return Err(StoreError::InvalidFileMaterializationState {
                 cause: crate::StoreFileMaterializationCause::Direct,
             });

@@ -21,6 +21,7 @@ const FILE_SHORTCUTS: [Shortcut; 3] = [
     ("new-document", "New Document…", "CmdOrCtrl+Shift+D"),
     ("upload-file", "Upload File…", "CmdOrCtrl+Shift+F"),
 ];
+const SIDEBAR_SHORTCUT: Shortcut = ("sidebar", "Toggle Sidebar", "Cmd+Ctrl+S");
 const GO_SHORTCUTS: [Shortcut; 4] = [
     ("home", "Home", "CmdOrCtrl+Shift+H"),
     ("search", "Search…", "CmdOrCtrl+K"),
@@ -105,20 +106,25 @@ pub(crate) fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         &shortcut_item(SETTINGS_SHORTCUT)?,
     )?;
 
-    let file_menu = menu
-        .items()?
-        .into_iter()
-        .find_map(|item| match item {
-            MenuItemKind::Submenu(submenu) if submenu.text().is_ok_and(|text| text == "File") => {
-                Some(submenu)
-            }
-            _ => None,
-        })
-        .ok_or_else(|| menu_not_created("File menu"))?;
+    let submenu = |name: &str| -> tauri::Result<Submenu<R>> {
+        menu.items()?
+            .into_iter()
+            .find_map(|item| match item {
+                MenuItemKind::Submenu(submenu) if submenu.text().is_ok_and(|text| text == name) => {
+                    Some(submenu)
+                }
+                _ => None,
+            })
+            .ok_or_else(|| menu_not_created(&format!("{name} menu")))
+    };
+    let file_menu = submenu("File")?;
     for (position, shortcut) in FILE_SHORTCUTS.into_iter().enumerate() {
         file_menu.insert(&shortcut_item(shortcut)?, position)?;
     }
     file_menu.insert(&PredefinedMenuItem::separator(app)?, FILE_SHORTCUTS.len())?;
+    let view_menu = submenu("View")?;
+    view_menu.insert(&shortcut_item(SIDEBAR_SHORTCUT)?, 0)?;
+    view_menu.insert(&PredefinedMenuItem::separator(app)?, 1)?;
 
     let go_menu = Submenu::new(app, "Go", true)?;
     for shortcut in GO_SHORTCUTS {
@@ -185,7 +191,7 @@ pub(crate) fn handle_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     if let Some((name, ..)) = FILE_SHORTCUTS
         .iter()
         .chain(&GO_SHORTCUTS)
-        .chain([&SETTINGS_SHORTCUT])
+        .chain([&SETTINGS_SHORTCUT, &SIDEBAR_SHORTCUT])
         .find(|(id, ..)| event.id() == *id)
     {
         emit_to_main_window(

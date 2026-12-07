@@ -1,4 +1,4 @@
-# Facets Client Source (v0.1.5)
+# Facets Client Source (v0.1.6)
 
 This repository contains the source-available client code for **Facets**
 (macOS and iPhone) published for security review and inspection.

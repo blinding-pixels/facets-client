@@ -2209,11 +2209,19 @@ pub(crate) fn mark_opaque_update_alerts_members_in_connection(
     scope_id: &facets_sync::ScopeId,
     stream_id: &str,
     client_mutation_id: &str,
+    only_accounts: &[String],
 ) -> Result<(), StoreError> {
+    let only_accounts = (!only_accounts.is_empty())
+        .then(|| serde_json::Value::from(only_accounts.to_vec()).to_string());
     connection.execute(
-        "UPDATE opaque_update_mutation_ledger SET alerts_members = 1
+        "UPDATE opaque_update_mutation_ledger SET alerts_members = 1, alert_account_subjects = ?4
          WHERE scope_id = ?1 AND stream_id = ?2 AND client_mutation_id = ?3",
-        params![scope_id.as_str(), stream_id, client_mutation_id],
+        params![
+            scope_id.as_str(),
+            stream_id,
+            client_mutation_id,
+            only_accounts
+        ],
     )?;
     Ok(())
 }

@@ -1,7 +1,7 @@
 import type { SpaceOperationalDaysDto } from "@facets/contracts";
 import { currentDateTimeDisplay, formatDateTimeInDisplay, formatDaySpan } from "../date-time";
 import { calendarAllDayLabel } from "./eventSchedule";
-import type { CalendarDayView, CalendarEventDraft, CalendarProjection } from "./types";
+import type { CalendarDayView, CalendarEventDraft, CalendarProjection, CalendarScope } from "./types";
 
 const calendarDate = (dateKey: string): Date => {
   const [year, month, day] = dateKey.split("-").map(Number);
@@ -34,11 +34,16 @@ const recordKey = (spaceId: string | null | undefined, recordId: string): string
 export const projectCalendarWeek = (
   week: SpaceOperationalDaysDto,
   events: readonly CalendarEventDraft[],
-  selectedDateKey: string | null
+  selectedDateKey: string | null,
+  scope: CalendarScope
 ): CalendarProjection => {
   const display = { ...currentDateTimeDisplay(), timeZone: week.timeZone };
   const time = (at: string) => formatDateTimeInDisplay(display, new Date(at), { hour: "numeric", minute: "2-digit" });
-  const records = new Map(events.map((event) => [recordKey(event.spaceId, event.id), event]));
+  const records = new Map(
+    events
+      .filter((event) => scope === "all" || event.relevance === "relevant")
+      .map((event) => [recordKey(event.spaceId, event.id), event])
+  );
   const days: CalendarDayView[] = week.days.map((day) => {
     const date = calendarDate(day.date);
     return {
@@ -61,7 +66,8 @@ export const projectCalendarWeek = (
           occurrence: item.occurrence,
           timeLabel: formatDaySpan(item.at, item.endsAt, time) ?? allDay,
           location: event.location ?? null,
-          contextLabel: event.projectName ?? event.spaceName ?? "Calendar"
+          contextLabel: event.projectName ?? event.spaceName ?? "Calendar",
+          assignees: event.assignees ?? []
         }];
       })
     };

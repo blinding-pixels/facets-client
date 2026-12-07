@@ -1,3 +1,4 @@
+import type { SpaceOperationalAssigneeDto } from "@facets/contracts";
 import type { TaskDue } from "./taskDue";
 
 export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
@@ -17,6 +18,7 @@ export interface TaskRecord {
   spaceName?: string | null;
   projectId?: string | null;
   projectName?: string | null;
+  assignees?: SpaceOperationalAssigneeDto[];
   relevance: TaskScope;
 }
 
@@ -31,6 +33,7 @@ export interface HomeTaskView {
   priority: TaskPriority;
   priorityLabel: string | null;
   contextLabel: string | null;
+  assignees: SpaceOperationalAssigneeDto[];
   isComplete: boolean;
 }
 

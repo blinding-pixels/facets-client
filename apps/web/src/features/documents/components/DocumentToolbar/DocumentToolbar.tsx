@@ -9,6 +9,7 @@ import { findFocusableIndex, firstEnabledButtonIndex, normalizeToolbarIndex } fr
 
 interface DocumentToolbarProps {
   canAddComment: boolean;
+  compact?: boolean;
   editable: boolean;
   formattingState: DocumentFormattingState;
   formattingStatus: string | null;
@@ -44,6 +45,7 @@ const iconSize = 17;
 
 export const DocumentToolbar = ({
   canAddComment,
+  compact = false,
   editable,
   formattingState,
   formattingStatus,
@@ -360,10 +362,10 @@ export const DocumentToolbar = ({
         </form>
       ) : null}
 
-      <div className="flex items-start gap-xs">
-        <div aria-label={editable ? `Document formatting controls${formattingState.blockStyle === "mixed" ? ", mixed block style" : ""}` : "Document controls"} className="widget-toolbar flex flex-1 flex-wrap items-center gap-2xs p-2xs" onKeyDown={handleToolbarKeyDown} role="toolbar">
+      <div className="flex min-w-0 items-start gap-xs">
+        <div aria-label={editable ? `Document formatting controls${formattingState.blockStyle === "mixed" ? ", mixed block style" : ""}` : "Document controls"} className={`widget-toolbar flex flex-1 ${compact ? "min-w-0 flex-nowrap overflow-x-auto" : "flex-wrap"} items-center gap-2xs p-2xs`} onKeyDown={handleToolbarKeyDown} role="toolbar">
           {controlGroups.map((group, groupIndex) => (
-            <div aria-label={groupLabel(groupIndex)} className="flex flex-wrap items-center gap-2xs border-r border-border-ghost pr-2xs last:border-r-0 last:pr-0" key={groupLabel(groupIndex)} role="group">
+            <div aria-label={groupLabel(groupIndex)} className={`flex ${compact ? "shrink-0" : "flex-wrap"} items-center gap-2xs border-r border-border-ghost pr-2xs last:border-r-0 last:pr-0`} key={groupLabel(groupIndex)} role="group">
               {group.map((button) => {
                 const currentIndex = buttonIndex;
                 buttonIndex += 1;
@@ -400,7 +402,7 @@ export const DocumentToolbar = ({
             </div>
           ))}
         </div>
-        <div className="flex items-center gap-xs">
+        {compact ? null : <div className="flex items-center gap-xs">
           {updatedAtLabel ? <p className="m-0 text-label-sm text-text-secondary">Updated {updatedAtLabel}</p> : null}
           <button
             aria-label="Hide document toolbar"
@@ -411,7 +413,7 @@ export const DocumentToolbar = ({
           >
             <X aria-hidden="true" size={iconSize} />
           </button>
-        </div>
+        </div>}
       </div>
 
       <div className="grid gap-2xs">

@@ -49,30 +49,6 @@ extension View {
 
 let addMorphID = "add"
 
-struct AddControl<Choices: View>: View {
-    let morph: Namespace.ID
-    let add: () -> Void
-    @ViewBuilder let choices: Choices
-
-    var body: some View {
-        Menu(content: { choices }, label: { symbol }, primaryAction: add)
-            .accessibilityLabel("Add")
-            .accessibilityHint("Opens the sentence box.")
-            .accessibilityActions { choices }
-            .buttonStyle(.plain)
-            .modifier(ControlSurface(prominent: true))
-            .matchedTransitionSource(id: addMorphID, in: morph)
-    }
-
-    private var symbol: some View {
-        Image(systemName: "plus")
-            .font(Tokens.Typeface.screenTitle)
-            .foregroundStyle(Tokens.Tint.onPrimary)
-            .frame(width: Tokens.Size.floatingControl, height: Tokens.Size.floatingControl)
-            .contentShape(Rectangle())
-    }
-}
-
 struct StatePanel: View {
     let title: String
     let systemImage: String

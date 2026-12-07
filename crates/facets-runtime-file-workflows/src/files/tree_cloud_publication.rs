@@ -1,6 +1,6 @@
 use crate::files::{FilesRuntimeHost, RuntimeFiles};
 use facets_store::{
-    FileTreeCommit, FileTreeWriteBasis, FileUploadJobState, NewFileTreeObjectBinding,
+    FileRevisionRendition, FileTreeWriteBasis, FileUploadJobState, NewFileTreeObjectBinding,
     NewFileUploadJob, StoredFileUploadJob,
 };
 
@@ -40,35 +40,25 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
                 )
                 .map_err(FilesRuntimeError::from)
         };
-        let completion = match completed.rendition {
-            facets_store::FileRevisionRendition::Preview => complete(None)?,
-            facets_store::FileRevisionRendition::Original => {
-                let space_id = self
-                    .files
-                    .file_tree_space_id_for_scope(&completed.scope_id)?;
-                FileTreeCommit::Committed(self.files.commit_file_tree_write_on_current_basis(
-                    &space_id,
-                    |basis| {
-                        complete(self.prepare_file_create_with_object_binding(
-                            &completed,
-                            revision_object_id,
-                            basis,
-                        )?)
-                    },
+        let space_id = self
+            .files
+            .file_tree_space_id_for_scope(&completed.scope_id)?;
+        self.files
+            .commit_file_tree_write_on_current_basis(&space_id, |basis| {
+                complete(self.prepare_file_entry_object_binding(
+                    &completed,
+                    revision_object_id,
+                    basis,
                 )?)
-            }
-        };
-        match completion {
-            FileTreeCommit::Committed(Some(job)) => Ok(job),
-            FileTreeCommit::Committed(None) | FileTreeCommit::BasisMoved => Err(
-                FilesRuntimeError::Authority(crate::FilesAuthorityError::RuntimeUnavailable(
+            })?
+            .ok_or(FilesRuntimeError::Authority(
+                crate::FilesAuthorityError::RuntimeUnavailable(
                     crate::SyncGateRefusal::StaleFileUploadJob,
-                )),
-            ),
-        }
+                ),
+            ))
     }
 
-    fn prepare_file_create_with_object_binding(
+    fn prepare_file_entry_object_binding(
         &self,
         completed: &NewFileUploadJob,
         revision_object_id: &str,
@@ -87,11 +77,15 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
             self.files,
             &manifest.file_id,
         )?;
-        file_index.revision_object_id = Some(revision_object_id.to_string());
-        let Some(mut operation) = self.files.prepare_file_create_operation(
+        *match completed.rendition {
+            FileRevisionRendition::Original => &mut file_index.revision_object_id,
+            FileRevisionRendition::Preview => &mut file_index.preview_object_id,
+        } = Some(revision_object_id.to_string());
+        let Some(mut operation) = self.files.prepare_file_entry_publication(
             &manifest.space_id,
             manifest.initial_tree_parent_node_id.as_deref(),
             &manifest.display_name,
+            completed.rendition,
             file_index,
             &context,
         )?

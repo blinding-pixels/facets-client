@@ -6,11 +6,13 @@ struct TodayView: View {
     @State private var showingAccount = false
     @State private var rescheduling: TodayItem?
     @State private var reminderError: String?
+    @StateObject private var places = Places()
+    @State private var barHidden = false
     @Namespace private var addMorph
     @Environment(\.times) private var times
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $places.path) {
             FacetsList {
                 Section {
                     Text(session.today.dayStartsAt.map { times.words($0, .longDay) } ?? "")
@@ -35,8 +37,8 @@ struct TodayView: View {
                     Section("Backlog") { ForEach(session.today.backlog, content: row) }
                 }
                 Section("Across your Spaces") {
-                    NavigationLink("Tasks") { OperationalScreen(session: session, scope: .everySpace, kind: .tasks) }
-                    NavigationLink("Timeline") { SpaceTimelineScreen(session: session, scope: .everySpace) }
+                    NavigationLink("Tasks", value: Destination(spaceId: "", surface: "tasks"))
+                    NavigationLink("Timeline", value: Destination(spaceId: "", surface: "timeline"))
                 }
                 SpacesSection(session: session)
                 if !session.today.thoughts.isEmpty {
@@ -58,27 +60,7 @@ struct TodayView: View {
                     NotificationsButton(session: session)
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                AddControl(morph: addMorph, add: { session.openAddSheet(nil) }) {
-                    ForEach(AddKind.allCases) { kind in
-                        Button(kind.title) { session.openAddSheet(kind) }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.horizontal, Tokens.Spacing.regular)
-                .padding(.bottom, Tokens.Spacing.tight)
-            }
-            .sheet(isPresented: Binding(get: { session.addSheetOpen && session.addInto == nil }, set: { _ in })) {
-                AddSheet(session: session).modifier(MorphsFrom(id: addMorphID, in: addMorph)).platformPrompts(session)
-            }
             .sheet(isPresented: $showingAccount) { AccountSheet(session: session).platformPrompts(session) }
-            .sheet(isPresented: $session.showingPendingInvites) {
-                NavigationStack {
-                    ReceivedInvitesScreen(session: session)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { session.showingPendingInvites = false } } }
-                }
-                .platformPrompts(session)
-            }
             .sheet(item: $rescheduling) { item in
                 if let at = session.today.nextHour.flatMap(Instant.date) {
                     RescheduleSheet(item: item, at: at, close: { rescheduling = nil }, save: { act(item, .at(at: $0)) })
@@ -86,6 +68,22 @@ struct TodayView: View {
                 }
             }
             .navigationDestination(for: Destination.self) { DestinationView(session: session, destination: $0) }
+        }
+        .id(places.homeResets)
+        .environment(\.barHidden, $barHidden)
+        .environment(\.recentPlaces, places.recent)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !barHidden { PhoneBar(session: session, places: places, morph: addMorph) }
+        }
+        .sheet(isPresented: Binding(get: { session.addSheetOpen && session.addInto == nil }, set: { _ in })) {
+            AddSheet(session: session).modifier(MorphsFrom(id: addMorphID, in: addMorph)).platformPrompts(session)
+        }
+        .sheet(isPresented: $session.showingPendingInvites) {
+            NavigationStack {
+                ReceivedInvitesScreen(session: session)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { session.showingPendingInvites = false } } }
+            }
+            .platformPrompts(session)
         }
     }
 

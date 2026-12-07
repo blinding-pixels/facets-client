@@ -12,7 +12,6 @@ import { useWallClock, type WallClockChangeInstants } from "../../../platform/ru
 import {
   useOperationalDay,
   useSpaceOperationalTodayItems,
-  type SharedSurfaceCapturePreview,
   type SharedSurfaceSelectedItem,
 } from "../../shared-surfaces";
 import { buildProjectHref, SPACE_OVERVIEW_SURFACE_TABS } from "../navigation";
@@ -49,7 +48,6 @@ interface UseSpaceOverviewRuntimeOptions {
   activeOverviewSurface: SpaceOverviewSurfaceId;
   activeFileId?: string | null;
   navigate: (href: string) => void;
-  previewCapture?: SharedSurfaceCapturePreview;
   requestDeleteSpace: (
     space: DeleteSpaceRequestTarget,
     invoker?: HTMLElement | null,
@@ -87,7 +85,6 @@ export const useSpaceOverviewRuntime = ({
   activeOverviewSurface,
   activeFileId = null,
   navigate,
-  previewCapture,
   requestDeleteSpace,
   selectedItem = null,
   setActiveFileId,
@@ -254,7 +251,6 @@ export const useSpaceOverviewRuntime = ({
     today,
   } = useSpaceOverviewSharedSurfaceRuntime({
     calendarShown: activeOverviewSurface === "calendar",
-    previewCapture,
     projects,
     selectedItem,
     spaceId,
