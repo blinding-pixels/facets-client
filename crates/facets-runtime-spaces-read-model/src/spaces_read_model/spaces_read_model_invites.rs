@@ -38,12 +38,14 @@ impl<H: SpacesReadModelRuntimeHost + ?Sized> RuntimeSpacesReadModel<'_, H> {
     pub fn load_pending_space_invites(
         &self,
     ) -> Result<QueryPendingSpaceInvitesResponse, RuntimeStoreAccessError> {
-        self.load_pending_space_invites_at_unix_ms(facets_sync::positive_unix_time_ms().ok_or(
-            RuntimeStoreAccessError::Store(StoreError::StoreUnavailable {
-                cause: facets_store::StoreUnavailableCause::Direct,
-                prior_cause: None,
-            }),
-        )?)
+        self.load_pending_space_invites_at_unix_ms(
+            facets_clock_entropy::positive_unix_time_ms().ok_or(RuntimeStoreAccessError::Store(
+                StoreError::StoreUnavailable {
+                    cause: facets_store::StoreUnavailableCause::Direct,
+                    prior_cause: None,
+                },
+            ))?,
+        )
     }
 
     #[cfg(feature = "test-support")]
@@ -389,7 +391,7 @@ impl<H: SpacesReadModelRuntimeHost + ?Sized> RuntimeSpacesReadModel<'_, H> {
                 .into(),
             );
         };
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(
             RuntimeStoreAccessError::Store(StoreError::StoreUnavailable {
                 cause: facets_store::StoreUnavailableCause::Direct,
                 prior_cause: None,
@@ -600,7 +602,7 @@ impl<H: SpacesReadModelRuntimeHost + ?Sized> RuntimeSpacesReadModel<'_, H> {
             }
         })?;
         let accepted_epoch = authority.snapshot.authority.accepted_epoch;
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(
             RuntimeStoreAccessError::Store(StoreError::StoreUnavailable {
                 cause: facets_store::StoreUnavailableCause::Direct,
                 prior_cause: None,

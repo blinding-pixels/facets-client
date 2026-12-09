@@ -24,7 +24,6 @@ use facets_sync::RelayClientConfig;
 impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
     pub fn drain_pending_file_uploads_against_configured_relay(
         &self,
-        clock: &crate::FileUploadClock,
     ) -> Result<FileUploadDrainReport, FilesRuntimeError> {
         let store_generation = self.authority.store_access_generation();
         let Some(store_ticket) = self
@@ -55,7 +54,7 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
             Ok(prepared) => prepared,
             Err(error) => {
                 self.files
-                    .defer_due_upload_jobs(upload_clock_now_unix_ms(clock)?)?;
+                    .defer_due_upload_jobs(upload_clock_now_unix_ms()?)?;
                 return Err(error);
             }
         };
@@ -67,7 +66,6 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
             &client,
             Some(&verifier),
             Some(&configured.cloud_session_fence),
-            clock,
         )
     }
 
@@ -83,20 +81,16 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
     ) -> Result<FileUploadDrainReport, FilesRuntimeError> {
         self.host.ensure_local_store_open()?;
         self.files.recover_file_upload_jobs()?;
-        self.drain_pending_file_uploads_with_relay_config(
-            config,
-            &facets_sync::positive_unix_time_ms,
-        )
+        self.drain_pending_file_uploads_with_relay_config(config)
     }
 
     pub fn drain_pending_file_uploads_with_relay_config(
         &self,
         config: RelayClientConfig,
-        clock: &crate::FileUploadClock,
     ) -> Result<FileUploadDrainReport, FilesRuntimeError> {
         self.require_remote_file_authority()?;
         let client = ObjectBrokerClient::new(config)?;
-        self.drain_pending_file_uploads_with_broker(&client, None, None, clock)
+        self.drain_pending_file_uploads_with_broker(&client, None, None)
     }
 
     fn drain_pending_file_uploads_with_broker(
@@ -104,13 +98,11 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
         client: &ObjectBrokerClient,
         cloud_session_verifier: Option<&RuntimeCloudSessionFenceVerifier<'_>>,
         cloud_session_fence: Option<&crate::RuntimeCloudSessionRequestFence>,
-        clock: &crate::FileUploadClock,
     ) -> Result<FileUploadDrainReport, FilesRuntimeError> {
         self.release_withdrawn_file_uploads(client);
         drain_file_upload_jobs(
             self.files,
             &self.authority.store_access_gate(),
-            clock,
             |job, claim| {
                 let result = self
                     .upload_file_job_with_authority(client, job, cloud_session_verifier, claim)
@@ -698,10 +690,9 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
 
     pub fn drain_pending_file_deletes_against_configured_relay_if_available(
         &self,
-        clock: &crate::FileUploadClock,
     ) -> Result<FileDeleteDrainReport, FilesRuntimeError> {
         self.host.ensure_local_store_open()?;
-        let now_unix_ms = upload_clock_now_unix_ms(clock)?;
+        let now_unix_ms = upload_clock_now_unix_ms()?;
         let mut report = FileDeleteDrainReport::default();
         let sessionless = self
             .host
@@ -1085,7 +1076,6 @@ fn claimable_upload_jobs(
 fn drain_file_upload_jobs<Attempt, RecordFailure>(
     files: &super::super::FilesRuntime,
     teardown_gate: &facets_runtime_foundation::runtime_authority::teardown_gate::RuntimeStoreAccessGate,
-    clock: &crate::FileUploadClock,
     attempt: Attempt,
     record_failure: RecordFailure,
 ) -> Result<FileUploadDrainReport, FilesRuntimeError>
@@ -1093,7 +1083,7 @@ where
     Attempt: Fn(StoredFileUploadJob, &FileUploadClaim<'_>) -> Result<(), FilesRuntimeError> + Sync,
     RecordFailure: Fn(&FilesRuntimeError, bool) + Sync,
 {
-    let now_unix_ms = upload_clock_now_unix_ms(clock)?;
+    let now_unix_ms = upload_clock_now_unix_ms()?;
     let scheduler = &files.upload_scheduler;
     let store_generation = teardown_gate.store_access_generation();
     let workers = scheduler.reserve_workers();
@@ -1166,7 +1156,6 @@ where
                         files,
                         job,
                         result.as_ref().map(|_| ()),
-                        clock,
                         &record_failure,
                     );
                     let mut report = report
@@ -1233,7 +1222,6 @@ fn record_upload_outcome(
     files: &super::super::FilesRuntime,
     job: StoredFileUploadJob,
     result: Result<(), &FilesRuntimeError>,
-    clock: &crate::FileUploadClock,
     record_failure: &(dyn Fn(&FilesRuntimeError, bool) + Sync),
 ) -> Result<FileUploadOutcome, FilesRuntimeError> {
     let error = match result {
@@ -1244,7 +1232,7 @@ fn record_upload_outcome(
         return Ok(FileUploadOutcome::Stopped);
     }
     record_failure(error, upload_failure_is_retryable(error));
-    let failed_at_unix_ms = upload_clock_now_unix_ms(clock)?;
+    let failed_at_unix_ms = upload_clock_now_unix_ms()?;
     let file_id = job.file_id.clone();
     let Some(latest_job) = files.reload_upload_job_for_failure(&job)? else {
         return Ok(FileUploadOutcome::Stopped);

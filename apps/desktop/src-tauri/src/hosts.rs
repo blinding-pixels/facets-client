@@ -21,3 +21,7 @@ pub(crate) use bridge::*;
 pub(crate) use document_search_reindex::*;
 pub(crate) use sync_service::*;
 pub(crate) use updater::*;
+
+pub(crate) fn tauri_runtime() -> tokio::runtime::Handle {
+    tauri::async_runtime::handle().inner().clone()
+}

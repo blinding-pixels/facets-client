@@ -89,17 +89,23 @@ impl UnlockOrchestrator {
         let expires_at_unix_ms = code.expires_at_unix_ms;
         let window = run_screen(host, move || shown.show_code(&text, expires_at_unix_ms));
         let sent = tokio::select! {
-            sent = account.wait_and_send_device_link_payload() => sent,
-            closed = window => {
-                account.cancel_adding_device()?;
-                return Err(shown_code_refusal(closed));
-            }
-            () = code_expiry(expires_at_unix_ms) => {
-                account.cancel_adding_device()?;
-                screen.close_code();
-                return Err(facets_runtime::RuntimeDeviceLinkFailure::CodeExpired);
-            }
+            sent = async {
+                account.wait_for_device_link_reply().await?;
+                let (request, response) = self
+                    .capture_fresh_proof(host, facets_runtime::RuntimePlatformUnlockPurpose::AddDevice)
+                    .await
+                    .map_err(|reason| {
+                        facets_runtime::RuntimeDeviceLinkFailure::from_reason(reason)
+                            .unwrap_or(facets_runtime::RuntimeDeviceLinkFailure::Cancelled)
+                    })?;
+                account.send_device_link_payload(request, &response).await
+            } => sent,
+            closed = window => Err(shown_code_refusal(closed)),
+            () = code_expiry(expires_at_unix_ms) => Err(facets_runtime::RuntimeDeviceLinkFailure::CodeExpired),
         };
+        if sent.is_err() {
+            account.cancel_adding_device()?;
+        }
         screen.close_code();
         sent
     }
@@ -141,36 +147,8 @@ impl UnlockOrchestrator {
             }
             _ => return unavailable_command(COMMAND, runtime, "device-link-not-a-new-device"),
         }
-        let session = match facets_runtime::RuntimeAccountRecoveryLinkSession::create(None) {
-            Ok(session) => session,
-            Err(error) => return unavailable_command(COMMAND, runtime, error.reason()),
-        };
         let since = self.account_recovery_epoch();
-        if !host.open_sign_in(session.website_url(), session.callback_uri()) {
-            return unavailable_command(COMMAND, runtime, "external-browser-unavailable");
-        }
-        let signed_in = self.unless_account_recovery_cancelled(since, async {
-            loop {
-                if let Err(reason) = self.ensure_process_exit_not_pending() {
-                    return Err(reason.as_str());
-                }
-                match runtime
-                    .account()
-                    .account_recovery_link_signed_in(&session)
-                    .await
-                {
-                    Ok(true) => return Ok(()),
-                    Ok(false) => {}
-                    Err(error) if error.retryable() => {}
-                    Err(error) => return Err(error.reason()),
-                }
-                tokio::time::sleep(LINK_POLL).await;
-            }
-        });
-        if let Err(reason) = signed_in.await.unwrap_or(Err("device-link-cancelled")) {
-            return unavailable_command(COMMAND, runtime, reason);
-        }
-        let expires_at_unix_ms = facets_sync::positive_unix_time_ms()
+        let expires_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .map_or(0, |now| now.saturating_add(CODE_LIFETIME_MS));
         let screen = std::sync::Arc::new(screen);
         let reader = std::sync::Arc::clone(&screen);
@@ -205,10 +183,10 @@ impl UnlockOrchestrator {
             }
             let account = runtime.account();
             let received = if answered {
-                account.receive_device_link_payload(&session).await
+                account.receive_device_link_payload().await
             } else {
                 account
-                    .begin_linking_this_device(&session, &code_text)
+                    .begin_linking_this_device(&code_text)
                     .await
                     .map(|()| false)
             };
@@ -218,7 +196,7 @@ impl UnlockOrchestrator {
                 Err(facets_runtime::RuntimeDeviceLinkFailure::Offline) => {}
                 Err(failure) => return unavailable_command(COMMAND, runtime, failure.reason()),
             }
-            tokio::time::sleep(LINK_POLL).await;
+            facets_clock_entropy::sleep(LINK_POLL).await;
         }
         let request = match runtime
             .account()
@@ -231,14 +209,38 @@ impl UnlockOrchestrator {
             Ok(created) => created,
             Err(error) => return unavailable_command(COMMAND, runtime, error),
         };
+        loop {
+            if let Err(reason) = self.ensure_process_exit_not_pending() {
+                return unavailable_command(COMMAND, runtime, reason.as_str());
+            }
+            match runtime.account().redeem_device_link_grant(&request).await {
+                Ok(()) => break,
+                Err(facets_runtime::RuntimeDeviceLinkFailure::Offline) => {}
+                Err(failure) => return unavailable_command(COMMAND, runtime, failure.reason()),
+            }
+            facets_clock_entropy::sleep(LINK_POLL).await;
+        }
         run_runtime(host, move |runtime| {
-            match runtime
+            let installed = match runtime
                 .account()
                 .device_link_bootstrap_input_from_unlock_key_response(request, &response)
             {
                 Ok(input) => facets_ipc::vault_recover_bootstrap(runtime, input),
-                Err(report) => command_from_report(COMMAND, runtime, report),
+                Err(report) => return command_from_report(COMMAND, runtime, report),
+            };
+            if installed.status == BackendCommandStatusDto::Applied {
+                if let Err(report) = runtime.account().finish_linking_this_device() {
+                    runtime
+                        .runtime_diagnostics_recorder()
+                        .record_runtime_local_failure(
+                            COMMAND,
+                            facets_runtime::RuntimeDiagnosticStage::ACCOUNT_AUTH,
+                            report.reason.unwrap_or(Class::DEVICE_LINK_MESSAGE_REFUSED),
+                            false,
+                        );
+                }
             }
+            installed
         })
         .await
         .unwrap_or_else(|reason| unavailable_command(COMMAND, runtime, reason))
@@ -246,9 +248,9 @@ impl UnlockOrchestrator {
 }
 
 async fn code_expiry(expires_at_unix_ms: u64) {
-    let remaining = facets_sync::positive_unix_time_ms()
+    let remaining = facets_clock_entropy::positive_unix_time_ms()
         .map_or(0, |now| expires_at_unix_ms.saturating_sub(now));
-    tokio::time::sleep(std::time::Duration::from_millis(remaining)).await;
+    facets_clock_entropy::sleep(std::time::Duration::from_millis(remaining)).await;
 }
 
 fn shown_code_refusal(closed: DeviceLinkCodeEntry) -> facets_runtime::RuntimeDeviceLinkFailure {

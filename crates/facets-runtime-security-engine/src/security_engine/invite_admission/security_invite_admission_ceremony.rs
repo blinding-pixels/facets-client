@@ -901,7 +901,7 @@ impl InviteAdmissionCeremony<'_> {
                 completed_steps,
             );
         }
-        let now_unix_ms = match facets_sync::positive_unix_time_ms() {
+        let now_unix_ms = match facets_clock_entropy::positive_unix_time_ms() {
             Some(now) => now,
             None => {
                 return ProcessDeliveredClaimPackageReport::unavailable(

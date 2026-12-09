@@ -19,6 +19,7 @@ test-support = ["facets-crypto/test-support", "facets-store/test-support", "face
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 facets-capture-parser = { path = "../facets-capture-parser" }
+facets-clock-entropy = { path = "../facets-clock-entropy" }
 facets-crypto = { path = "../facets-crypto" }
 facets-store = { path = "../facets-store" }
 facets-sync = { path = "../facets-sync" }

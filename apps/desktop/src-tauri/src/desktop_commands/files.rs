@@ -143,7 +143,7 @@ pub(super) async fn facets_files_materialize(
         &app,
         facets_runtime::TaskFailureSite::DesktopFileMaterializeTask,
         move |host| {
-            let started = std::time::Instant::now();
+            let started = facets_clock_entropy::monotonic_now();
             let response = facets_host::facets_files_materialize(&host, request);
             let backend =
                 facets_ipc::status_from_runtime(facets_ipc::MembershipMutationHost::runtime(&host));

@@ -4,8 +4,6 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::ThreadId;
 use std::time::Duration;
 
-use crate::runtime_foundation::runtime_wait_clock::{RuntimeWait, RuntimeWaits};
-
 const OS_HANDOFF_SETTLE_WAIT: Duration = Duration::from_millis(200);
 
 pub(crate) type PendingNotificationWithdrawal = Arc<dyn Fn() + Send + Sync>;
@@ -61,7 +59,6 @@ impl TeardownGateState {
 pub struct TeardownGate {
     state: Mutex<TeardownGateState>,
     settled: Condvar,
-    waits: RuntimeWaits,
 }
 
 #[derive(Clone)]
@@ -99,14 +96,6 @@ pub struct TeardownGateClosed<'a> {
 }
 
 impl TeardownGate {
-    pub fn new(waits: RuntimeWaits) -> Self {
-        Self {
-            state: Mutex::default(),
-            settled: Condvar::new(),
-            waits,
-        }
-    }
-
     pub fn store_access_gate(self: &Arc<Self>) -> RuntimeStoreAccessGate {
         RuntimeStoreAccessGate {
             gate: Arc::clone(self),
@@ -175,13 +164,9 @@ impl TeardownGate {
 
     pub fn settle_presentation_lock(&self) {
         let state = self.state();
-        let (state, _) = self.waits.wait_while(
-            RuntimeWait::PresentationLockSettle,
-            &self.settled,
-            state,
-            None,
-            |state| state.presentations_in_flight > 0,
-        );
+        let (state, _) = facets_clock_entropy::wait_while(&self.settled, state, None, |state| {
+            state.presentations_in_flight > 0
+        });
         let (state, _) = self.settle_os_handoffs(state);
         let withdraw = state.withdraw_pending.clone();
         drop(state);
@@ -196,14 +181,10 @@ impl TeardownGate {
         &self,
         state: MutexGuard<'a, TeardownGateState>,
     ) -> (MutexGuard<'a, TeardownGateState>, bool) {
-        let deadline = self.waits.deadline(OS_HANDOFF_SETTLE_WAIT);
-        self.waits.wait_while(
-            RuntimeWait::TeardownOsHandoffSettle,
-            &self.settled,
-            state,
-            deadline,
-            |state| state.os_handoffs_in_flight > 0,
-        )
+        let deadline = facets_clock_entropy::monotonic_now().checked_add(OS_HANDOFF_SETTLE_WAIT);
+        facets_clock_entropy::wait_while(&self.settled, state, deadline, |state| {
+            state.os_handoffs_in_flight > 0
+        })
     }
 
     fn state(&self) -> MutexGuard<'_, TeardownGateState> {
@@ -233,16 +214,11 @@ impl TeardownGateClosed<'_> {
         let held_here = state.store_accesses_held_by_this_thread();
         state.store_accesses_held_by_settling_threads += held_here;
         self.gate.settled.notify_all();
-        let (mut state, _) = self.gate.waits.wait_while(
-            RuntimeWait::TeardownStoreAccessSettle,
-            &self.gate.settled,
-            state,
-            None,
-            |state| {
+        let (mut state, _) =
+            facets_clock_entropy::wait_while(&self.gate.settled, state, None, |state| {
                 state.store_accesses_in_flight > state.store_accesses_held_by_settling_threads
                     || state.presentations_in_flight > 0
-            },
-        );
+            });
         state.store_accesses_held_by_settling_threads -= held_here;
         let _settled = self.gate.settle_os_handoffs(state);
     }

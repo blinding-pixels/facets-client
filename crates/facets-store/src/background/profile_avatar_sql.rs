@@ -15,7 +15,7 @@ pub(crate) fn save_local_profile_avatar_asset_to_connection(
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let existing =
         load_local_profile_avatar_asset_from_connection(&transaction, &asset.account_id)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::BackgroundProfileAvatarSqlSaveLocalProfileAvatarAssetToConnectionCheckClock, prior_cause: None })?;
     let created_at = existing
         .as_ref()

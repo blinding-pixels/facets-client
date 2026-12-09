@@ -15,7 +15,8 @@ impl<H: SpacesReadModelRuntimeHost + ?Sized> RuntimeSpacesReadModel<'_, H> {
             .main_store_handle_lock_or_record_unavailable(self.diagnostics)
             .map_err(RuntimeStoreAccessError::Store)?;
         let stored = store.load_space_storage_usage(space_id)?;
-        if let Some(now_unix_ms) = facets_sync::positive_unix_time_ms().filter(|_| stored.is_some())
+        if let Some(now_unix_ms) =
+            facets_clock_entropy::positive_unix_time_ms().filter(|_| stored.is_some())
         {
             store.mark_space_storage_usage_due(
                 space_id,

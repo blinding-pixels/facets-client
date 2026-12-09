@@ -4,8 +4,9 @@ use facets_crypto::{
     IdentityAssertionVerificationError, VerifiedIdentityAssertion,
 };
 use facets_store::{ClerkKeyHistoryStore, NewClerkKeyHistoryEntry, StoreError};
+use facets_sync::BlockingRelayHttp as Client;
 use facets_sync::{validate_response_limit, RelayClientError, RelayPayloadLimits};
-use reqwest::{blocking::Client, StatusCode, Url};
+use reqwest::{StatusCode, Url};
 use std::{cell::RefCell, io::Read};
 
 use crate::LocalStoreHandle;
@@ -55,6 +56,23 @@ pub fn verify_archived_identity_assertion<S: ClerkKeyHistoryStore + ?Sized>(
             )),
         },
     }
+}
+
+pub(crate) fn archived_jwks_snapshot_holding_signing_key<S: ClerkKeyHistoryStore + ?Sized>(
+    store: &mut S,
+    compact_jws_token: &str,
+) -> Result<Option<Vec<u8>>, StoreError> {
+    Ok(store
+        .load_directly_trusted_clerk_key_history(usize::MAX)?
+        .into_iter()
+        .find(|entry| {
+            facets_crypto::clerk_counter_jwt_field_from_compact_token(
+                compact_jws_token,
+                &entry.jwks_snapshot_bytes,
+            )
+            .is_ok_and(|field| field.key_history_entry_id == entry.entry_id)
+        })
+        .map(|entry| entry.jwks_snapshot_bytes))
 }
 
 struct StoredClerkJwksResolver<'a, S: ?Sized> {
@@ -162,8 +180,7 @@ pub(crate) fn fetch_clerk_jwks_from_explicit_origin(
     jwks_url.set_query(None);
     jwks_url.set_fragment(None);
     let response = client
-        .get(jwks_url)
-        .send()
+        .exchange(client.get(jwks_url))
         .map_err(RelayClientError::from_reqwest_transport)
         .map_err(|error| {
             diagnostics.record_runtime_local_cause(

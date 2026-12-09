@@ -146,8 +146,7 @@ pub trait InviteArrivalPresentationHost {
 }
 
 pub trait InviteOrchestrationRuntimeHost:
-    facets_runtime_foundation::RuntimeUnixClockAccess
-    + crate::runtime_capabilities::SpaceAuthorityChangeDelivery
+    crate::runtime_capabilities::SpaceAuthorityChangeDelivery
     + crate::runtime_capabilities::RuntimeSyncProgressReportingAccess
     + crate::runtime_capabilities::RuntimeRemoteChangePresentation
     + Sync
@@ -162,6 +161,7 @@ pub trait InviteOrchestrationRuntimeHost:
     + InviteRecoveryExecutionHost
     + InviteArrivalPresentationHost
 {
+    fn space_epoch_owner(&self) -> &facets_runtime_foundation::SpaceEpochOwner;
     fn returning_space_device_label(
         &self,
         space_id: &facets_sync::SpaceId,
@@ -360,6 +360,7 @@ pub trait InviteOrchestrationRuntimeHost:
         inviter_display_name: Option<&str>,
     ) -> Result<Vec<u8>, SecurityFailure>;
     fn inviter_push_wake(&self) -> std::sync::Arc<dyn Fn(String) + Send + Sync>;
+    fn own_push_wake_address(&self) -> Option<String>;
     fn issued_invite_admission_mailbox_capability(
         &self,
         invite_id: &str,

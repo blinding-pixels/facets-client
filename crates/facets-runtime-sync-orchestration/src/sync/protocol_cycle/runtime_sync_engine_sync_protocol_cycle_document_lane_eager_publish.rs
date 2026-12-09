@@ -34,8 +34,6 @@ pub(crate) struct EagerDocumentLanePublish {
     diagnostics: Arc<crate::RuntimeDiagnosticsRecorder>,
     authority: SyncAuthorityState,
     author: SpaceSyncGrant,
-    unix_clock:
-        facets_runtime_foundation::runtime_foundation::runtime_unix_clock::RuntimeUnixClockHandle,
 }
 
 enum EagerTransmission {
@@ -168,7 +166,6 @@ impl<H: crate::sync::OrderedLaneRuntimeHost> crate::sync::RuntimeOrderedLaneEngi
             outbox_id: committed.outbox_id,
             preceding_outbox_count,
             diagnostics: Arc::clone(self.diagnostics),
-            unix_clock: self.host.handle(),
         })
     }
 
@@ -238,7 +235,7 @@ impl EagerDocumentLanePublish {
             );
             return;
         }
-        let Some(now_unix_ms) = self.unix_clock.now_unix_ms() else {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             self.diagnostics.record_runtime_local_cause(
                 crate::RuntimeDiagnosticStage::OUTBOX_PUBLISH,
                 crate::RuntimeDiagnosticErrorClass::SYNC_SOURCE_EAGER_CLAIM_CLOCK,

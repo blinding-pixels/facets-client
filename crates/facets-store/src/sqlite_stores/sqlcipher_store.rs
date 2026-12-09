@@ -16,11 +16,13 @@ use crate::invites::invite_relay_package_upload_sql::{
     mark_invite_relay_package_upload_accepted_in_connection,
     mark_invite_relay_package_upload_awaiting_recipient_in_connection,
     mark_invite_relay_package_upload_failure_in_connection,
+    owe_invite_relay_package_uploads_awaiting_recipient_in_connection,
     space_has_unsent_open_invite_seat_release_from_connection, start_invite_delivery_in_connection,
 };
 use crate::{
     advance_vault_bootstrap_manifest_generation_to_connection,
     align_account_authority_to_pinned_generation_in_connection,
+    another_membership_change_holds_space_epoch_in_connection,
     append_direct_clerk_key_history_entry_to_connection,
     append_idempotent_document_update_and_sync_outbox_item_to_connection,
     append_idempotent_update_and_sync_outbox_item_to_connection,
@@ -585,7 +587,7 @@ impl SurfaceBindingStore for SqlcipherLocalUpdateStore {
         crate::apply_surface_binding_deletion_in_transaction(
             &transaction,
             &binding,
-            facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSpaceAuthorityChangeDeliveryReplayLanePageTowardRemovalCutoffAsyncCheckClock, prior_cause: None })?,
+            facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSpaceAuthorityChangeDeliveryReplayLanePageTowardRemovalCutoffAsyncCheckClock, prior_cause: None })?,
         )?;
         transaction.commit()?;
         Ok(())
@@ -2172,6 +2174,19 @@ impl SpaceMembershipReconciliationStore for SqlcipherLocalUpdateStore {
         )
     }
 
+    fn another_membership_change_holds_space_epoch(
+        &mut self,
+        space_id: &facets_sync::SpaceId,
+        client_mutation_id: &str,
+    ) -> Result<bool, StoreError> {
+        measure_store_call!();
+        another_membership_change_holds_space_epoch_in_connection(
+            &self.connection,
+            space_id,
+            client_mutation_id,
+        )
+    }
+
     fn load_space_membership_epoch_transition_candidate(
         &mut self,
         job_id: &str,
@@ -3319,7 +3334,7 @@ impl InviteAdmissionStore for SqlcipherLocalUpdateStore {
             &mut self.connection,
             record,
             envelope,
-            InviteRelayPackageUploadStatus::Accepted,
+            InviteRelayPackageUploadStatus::AwaitingRecipient,
             now_unix_ms,
             crate::invites::PendingInviteAuthorization::SiblingIssued,
         )
@@ -3612,6 +3627,17 @@ impl InviteAdmissionStore for SqlcipherLocalUpdateStore {
             &mut self.connection,
             upload_id,
             next_retry_unix_ms,
+            now_unix_ms,
+        )
+    }
+
+    fn owe_invite_relay_package_uploads_awaiting_recipient(
+        &mut self,
+        now_unix_ms: u64,
+    ) -> Result<(), StoreError> {
+        measure_store_call!();
+        owe_invite_relay_package_uploads_awaiting_recipient_in_connection(
+            &mut self.connection,
             now_unix_ms,
         )
     }
@@ -4349,6 +4375,17 @@ impl crate::AccountNotificationStore for SqlcipherLocalUpdateStore {
             &self.connection,
             notification_id,
             read_at,
+        )
+    }
+
+    fn merge_account_notifications(
+        &mut self,
+        notifications: &[crate::AccountNotification],
+    ) -> Result<(Vec<String>, bool), StoreError> {
+        measure_store_call!();
+        crate::account_notifications::merge_account_notifications_to_connection(
+            &mut self.connection,
+            notifications,
         )
     }
 }

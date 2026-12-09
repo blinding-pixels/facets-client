@@ -904,7 +904,7 @@ fn validate_client_mutation_id(
 }
 
 fn current_iso_timestamp() -> Result<String, StoreError> {
-    OffsetDateTime::from(facets_sync::system_time_now())
+    OffsetDateTime::from(facets_clock_entropy::wall_now())
         .format(&Rfc3339)
         .map_err(|_| StoreError::TimeFormat)
 }

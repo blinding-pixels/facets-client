@@ -129,8 +129,17 @@ pub(super) fn facets_spaces_create_project(
 pub(super) fn facets_spaces_reorder_projects(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::ReorderSpaceProjectsRequestDto,
-) -> facets_ipc::ReorderSpaceProjectsResponseDto {
+) -> facets_ipc::SpaceProjectMutationResponseDto {
     facets_host::facets_spaces_reorder_projects(&DesktopCommandHost::new(&app), request)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub(super) fn facets_spaces_delete_project(
+    app: tauri::AppHandle<Wry>,
+    request: facets_ipc::DeleteProjectRequestDto,
+) -> facets_ipc::SpaceProjectMutationResponseDto {
+    facets_host::facets_spaces_delete_project(&DesktopCommandHost::new(&app), request)
 }
 
 #[tauri::command]
@@ -169,7 +178,7 @@ pub(super) fn facets_spaces_open_space(
 pub(super) fn facets_spaces_forget_space(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::ForgetSpaceRequestDto,
-) -> facets_ipc::ForgetSpaceResponseDto {
+) -> facets_ipc::SpaceProjectMutationResponseDto {
     facets_host::facets_spaces_forget_space(&DesktopCommandHost::new(&app), request)
 }
 

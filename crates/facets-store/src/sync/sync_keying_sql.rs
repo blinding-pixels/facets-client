@@ -721,7 +721,7 @@ fn install_sync_mls_keying_epoch_with_derived_fanout_in_transaction(
         &StoredSyncMlsProcessedCommitEvidence {
             epoch: structure_epoch_number,
             update_path_present,
-            created_at_unix_ms: facets_sync::positive_unix_time_ms()
+            created_at_unix_ms: facets_clock_entropy::positive_unix_time_ms()
                 .ok_or(StoreError::NumericRange {
                 field:
                     crate::StoreNumericField::SyncSyncKeyingSqlInstallSyncMlsKeyingEpochWithDerivedFanoutInTransactionCheckClock, prior_cause: None })?,

@@ -1100,9 +1100,19 @@ impl FacetsHost {
     pub async fn facets_spaces_reorder_projects(
         &self,
         request: facets_ipc::ReorderSpaceProjectsRequestDto,
-    ) -> Result<facets_ipc::ReorderSpaceProjectsResponseDto, NativeBridgeError> {
+    ) -> Result<facets_ipc::SpaceProjectMutationResponseDto, NativeBridgeError> {
         self.run("facets_spaces_reorder_projects", move |host| {
             Ok(facets_host::facets_spaces_reorder_projects(&host, request))
+        })
+        .await
+    }
+
+    pub async fn facets_spaces_delete_project(
+        &self,
+        request: facets_ipc::DeleteProjectRequestDto,
+    ) -> Result<facets_ipc::SpaceProjectMutationResponseDto, NativeBridgeError> {
+        self.run("facets_spaces_delete_project", move |host| {
+            Ok(facets_host::facets_spaces_delete_project(&host, request))
         })
         .await
     }
@@ -1130,7 +1140,7 @@ impl FacetsHost {
     pub async fn facets_spaces_forget_space(
         &self,
         request: facets_ipc::ForgetSpaceRequestDto,
-    ) -> Result<facets_ipc::ForgetSpaceResponseDto, NativeBridgeError> {
+    ) -> Result<facets_ipc::SpaceProjectMutationResponseDto, NativeBridgeError> {
         self.run("facets_spaces_forget_space", move |host| {
             Ok(facets_host::facets_spaces_forget_space(&host, request))
         })
@@ -1309,6 +1319,7 @@ crate::scenario_host::scenario_commands! {
         facets_spaces_create_space,
         facets_spaces_create_project,
         facets_spaces_reorder_projects,
+        facets_spaces_delete_project,
         facets_spaces_delete_space,
         facets_spaces_open_space,
         facets_spaces_forget_space,

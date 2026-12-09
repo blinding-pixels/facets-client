@@ -1,5 +1,4 @@
 use bip39::{Language, Mnemonic};
-use rand_core::{OsRng, RngCore};
 use zeroize::Zeroizing;
 
 use facets_zeroizing_buffer::FixedCapacityZeroizingBuffer;
@@ -71,7 +70,7 @@ impl RecoveryPhraseWords {
 
 pub fn generate_recovery_phrase() -> RecoveryPhraseWords {
     let mut entropy = Zeroizing::new([0_u8; RECOVERY_ENTROPY_LEN]);
-    OsRng.fill_bytes(&mut *entropy);
+    facets_clock_entropy::fill_bytes(&mut *entropy);
     let mnemonic = Mnemonic::from_entropy_in(Language::English, entropy.as_ref())
         .expect("256-bit recovery entropy should form a BIP-39 mnemonic");
     RecoveryPhraseWords::from_mnemonic(mnemonic)

@@ -179,6 +179,7 @@ pub(crate) fn invite_admission_space_authority_refusal(
         | InviteAdmissionRefusal::AdmissionLeaseCoolDown
         | InviteAdmissionRefusal::AdmissionLeaseDeadline
         | InviteAdmissionRefusal::AdmissionLeaseHeld
+        | InviteAdmissionRefusal::AdmissionEpochHeldOnDevice
         | InviteAdmissionRefusal::IssuanceAdmissionPending
         | InviteAdmissionRefusal::JoinContentSendPending
         | InviteAdmissionRefusal::RelayScopeBootstrapPending => {

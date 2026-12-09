@@ -12,6 +12,7 @@ base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 chrono-tz = "0.10"
 facets-capture-parser = { path = "../facets-capture-parser" }
+facets-clock-entropy = { path = "../facets-clock-entropy" }
 facets-crypto = { path = "../facets-crypto" }
 facets-runtime = { path = "../facets-runtime" }
 facets-store = { path = "../facets-store" }

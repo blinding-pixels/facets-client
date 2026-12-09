@@ -1,16 +1,11 @@
 use crate::RelayClientDiagnosticClass as SourceClass;
 #[cfg(any(test, feature = "test-support"))]
-use reqwest::blocking::{Client as BlockingClient, RequestBuilder as BlockingRequestBuilder};
-use reqwest::{
-    header::CONTENT_TYPE, Client as AsyncClient, RequestBuilder as AsyncRequestBuilder, Url,
-};
+use reqwest::blocking::RequestBuilder as BlockingRequestBuilder;
+use reqwest::{header::CONTENT_TYPE, RequestBuilder as AsyncRequestBuilder, Url};
 use serde::de::DeserializeOwned;
 #[cfg(any(test, feature = "test-support"))]
 use std::io::Read;
-use std::sync::Arc;
 
-#[cfg(any(test, feature = "test-support"))]
-use crate::RelayTransport;
 use crate::{
     classify_relay_client_error, encode_publish_request_within_limit, validate_envelope_limit,
     validate_membership_reconciliation_request_limit, validate_membership_roster_response,
@@ -26,43 +21,41 @@ use crate::{
     SpaceMembershipRosterResponse, StreamHeadRequest, StreamHeadResponse, RELAY_ACCOUNT_ID_HEADER,
     RELAY_ACCOUNT_PUBLIC_KEY_HEADER, RELAY_DEVICE_ID_HEADER,
 };
+#[cfg(any(test, feature = "test-support"))]
+use crate::{BlockingRelayHttp, RelayTransport};
 
 const MAX_ERROR_RESPONSE_BYTES: usize = 16 * 1024;
 pub const HISTORY_GENERATION_HEADER: &str = "x-facets-relay-history-generation";
 
 mod account_recovery;
 mod device_link;
-pub use device_link::DeviceLinkRecoveryLink;
 
 pub struct HttpRelayClient {
     #[cfg(any(test, feature = "test-support"))]
-    blocking_client: Option<BlockingClient>,
-    async_client: Arc<AsyncClient>,
+    blocking_client: Option<BlockingRelayHttp>,
+    http: crate::RelayHttp,
     config: RelayClientConfig,
     base_url: String,
     last_history_generation: Option<String>,
 }
 
 pub struct HttpRelayClientFactory {
-    async_client: Arc<AsyncClient>,
+    http: crate::RelayHttp,
     config: RelayClientConfig,
     base_url: String,
 }
 
 #[derive(Clone)]
 pub struct HttpRelayConnectionPool {
-    async_client: Arc<AsyncClient>,
+    http: crate::RelayHttp,
 }
 
 impl HttpRelayConnectionPool {
     pub fn new() -> Result<Self, RelayClientError> {
-        let async_client = AsyncClient::builder()
-            .default_headers(crate::relay_client_default_headers())
-            .build()
+        let http = crate::RelayDestination::RELAY
+            .connect()
             .map_err(RelayClientError::from_reqwest_transport)?;
-        Ok(Self {
-            async_client: Arc::new(async_client),
-        })
+        Ok(Self { http })
     }
 }
 
@@ -78,7 +71,7 @@ impl HttpRelayClientFactory {
     ) -> Result<Self, RelayClientError> {
         let base_url = normalize_base_url(&config.base_url, config.allow_insecure_http)?;
         Ok(Self {
-            async_client: Arc::clone(&pool.async_client),
+            http: pool.http.clone(),
             config,
             base_url,
         })
@@ -88,7 +81,7 @@ impl HttpRelayClientFactory {
         HttpRelayClient {
             #[cfg(any(test, feature = "test-support"))]
             blocking_client: None,
-            async_client: Arc::clone(&self.async_client),
+            http: self.http.clone(),
             config: self.config.clone(),
             base_url: self.base_url.clone(),
             last_history_generation: None,
@@ -116,8 +109,8 @@ impl HttpRelayClient {
         let url = format!("{}/healthz", self.base_url);
         let request = self.blocking_client()?.get(url);
         let response = self
-            .authorized_blocking(request)
-            .send()
+            .blocking_http()?
+            .exchange(self.authorized_blocking(request))
             .map_err(RelayClientError::from_reqwest_transport)?;
         if !response.status().is_success() {
             return Err(relay_error_from_blocking_response(
@@ -134,8 +127,8 @@ impl HttpRelayClient {
         let url = format!("{}/readyz", self.base_url);
         let request = self.blocking_client()?.get(url);
         let response = self
-            .authorized_blocking(request)
-            .send()
+            .blocking_http()?
+            .exchange(self.authorized_blocking(request))
             .map_err(RelayClientError::from_reqwest_transport)?;
         if !response.status().is_success() {
             return Err(relay_error_from_blocking_response(
@@ -153,8 +146,8 @@ impl HttpRelayClient {
 
     async fn probe_async(&mut self, path: &'static str) -> Result<(), RelayClientError> {
         let response = self
-            .authorized_async(self.async_client.get(format!("{}/{path}", self.base_url)))
-            .send()
+            .http
+            .exchange(self.authorized_async(self.http.get(format!("{}/{path}", self.base_url))))
             .await
             .map_err(RelayClientError::from_reqwest_transport)?;
         if !response.status().is_success() {
@@ -225,7 +218,7 @@ impl HttpRelayClient {
             self.base_url, space_id, operation
         );
         let request = self
-            .async_client
+            .http
             .post(&url)
             .header(CONTENT_TYPE, "application/json")
             .body(body.clone());
@@ -242,13 +235,13 @@ impl HttpRelayClient {
         validate_request_limit(bytes.len(), self.config.payload_limits)?;
         let url = format!("{}/v1/control/scopes/{}/closed", self.base_url, scope_id);
         let request = self
-            .async_client
+            .http
             .post(&url)
             .header(CONTENT_TYPE, "application/json")
             .body(bytes.to_vec());
         let response = self
-            .space_signed_async(request, scope_id, "POST", &url, bytes, false)?
-            .send()
+            .http
+            .exchange(self.space_signed_async(request, scope_id, "POST", &url, bytes, false)?)
             .await
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NO_CONTENT {
@@ -267,7 +260,7 @@ impl HttpRelayClient {
             serde_json::to_vec(request).map_err(|error| RelayClientError::Decode(error.into()))?;
         validate_request_limit(body.len(), self.config.payload_limits)?;
         let request = self
-            .async_client
+            .http
             .post(format!("{}/v1/control/account/delete", self.base_url))
             .header(CONTENT_TYPE, "application/json")
             .body(body);
@@ -282,7 +275,7 @@ impl HttpRelayClient {
         headers: &RelayControlPlaneHeaders,
     ) -> Result<crate::relay::transport::account_deletion::SoloOwnedSpacesResponse, RelayClientError>
     {
-        let request = self.async_client.post(format!(
+        let request = self.http.post(format!(
             "{}/v1/control/account/solo-owned-spaces",
             self.base_url
         ));
@@ -302,7 +295,7 @@ impl HttpRelayClient {
             serde_json::to_vec(request).map_err(|error| RelayClientError::Decode(error.into()))?;
         validate_request_limit(body.len(), self.config.payload_limits)?;
         let request = self
-            .async_client
+            .http
             .post(format!(
                 "{}/v1/control/account/solo-owned-spaces/close",
                 self.base_url
@@ -467,7 +460,7 @@ impl HttpRelayClient {
     ) -> Result<SpaceMembershipRosterResponse, RelayClientError> {
         validate_path_segment(space_id)?;
         let url = format!("{}/v1/control/spaces/{}/members", self.base_url, space_id);
-        let request = self.async_client.get(&url);
+        let request = self.http.get(&url);
         let request = self.space_signed_async(request, space_id, "GET", &url, &[], false)?;
         let response: SpaceMembershipRosterResponse = self.send_json_async(request).await?;
         validate_response_space(space_id, &response.space_id)?;
@@ -485,7 +478,7 @@ impl HttpRelayClient {
             "{}/v1/control/spaces/{}/paid-billing",
             self.base_url, space_id
         );
-        let request = self.async_client.get(&url);
+        let request = self.http.get(&url);
         let request = self.space_signed_async(request, space_id, "GET", &url, &[], false)?;
         let response: crate::PaidSpaceBillingStatusResponse =
             match self.send_json_async(request).await {
@@ -516,7 +509,7 @@ impl HttpRelayClient {
         .map_err(|error| RelayClientError::Decode(error.into()))?;
         let url = format!("{}/v1/files/storage-usage", self.base_url);
         let request = self
-            .async_client
+            .http
             .post(&url)
             .header(CONTENT_TYPE, "application/json")
             .body(body.clone());
@@ -531,7 +524,7 @@ impl HttpRelayClient {
         RelayClientError,
     > {
         let request = self.with_configured_control_plane_headers_async(
-            self.async_client
+            self.http
                 .get(format!("{}/v1/data-backups/generations", self.base_url)),
         );
         self.send_json_async(self.authorized_async(request)).await
@@ -551,12 +544,13 @@ impl HttpRelayClient {
             self.base_url, space_id
         );
         let request = self
-            .async_client
+            .http
             .post(&url)
             .header(CONTENT_TYPE, "application/json")
             .body(bytes.clone());
         let response = self
-            .space_signed_for_device_async(
+            .http
+            .exchange(self.space_signed_for_device_async(
                 request,
                 space_id,
                 Some(device_label),
@@ -564,8 +558,7 @@ impl HttpRelayClient {
                 &url,
                 &bytes,
                 true,
-            )?
-            .send()
+            )?)
             .await
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NO_CONTENT {
@@ -586,7 +579,7 @@ impl HttpRelayClient {
             self.base_url,
             crate::relay::transport::account_sealed_record::account_sealed_record_route(kind)
         );
-        let request = self.async_client.get(url);
+        let request = self.http.get(url);
         let request = self.with_configured_control_plane_headers_async(request);
         let request = self.authorized_async(request);
         match self.send_json_async(request).await {
@@ -607,7 +600,7 @@ impl HttpRelayClient {
         &mut self,
     ) -> Result<crate::AccountBillingStatusResponse, RelayClientError> {
         let url = format!("{}/v1/account/billing", self.base_url);
-        let request = self.async_client.get(url);
+        let request = self.http.get(url);
         let request = self.with_configured_control_plane_headers_async(request);
         let request = self.authorized_async(request);
         let response: crate::AccountBillingStatusResponse = self.send_json_async(request).await?;
@@ -631,7 +624,7 @@ impl HttpRelayClient {
             self.base_url,
             crate::relay::transport::account_sealed_record::profile_route(locator)
         );
-        match self.send_json_async(self.async_client.get(url)).await {
+        match self.send_json_async(self.http.get(url)).await {
             Ok(record) => Ok(Some(record)),
             Err(error)
                 if matches!(
@@ -694,12 +687,14 @@ impl HttpRelayClient {
         let bytes =
             serde_json::to_vec(request).map_err(|error| RelayClientError::Decode(error.into()))?;
         let response = self
-            .async_client
-            .post(format!("{}{route}", self.base_url))
-            .timeout(self.config.timeout)
-            .header(CONTENT_TYPE, "application/json")
-            .body(bytes)
-            .send()
+            .http
+            .exchange(
+                self.http
+                    .post(format!("{}{route}", self.base_url))
+                    .timeout(self.config.timeout)
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(bytes),
+            )
             .await
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status().is_success() {
@@ -723,7 +718,7 @@ impl HttpRelayClient {
             crate::relay::transport::account_sealed_record::account_sealed_record_route(kind)
         );
         let request = self
-            .async_client
+            .http
             .put(url)
             .header(CONTENT_TYPE, "application/json")
             .body(bytes);
@@ -801,7 +796,7 @@ impl HttpRelayClient {
             )
             .await?;
         }
-        let http_request = self.async_client.get(url.as_str());
+        let http_request = self.http.get(url.as_str());
         let http_request = self.space_signed_for_device_async(
             http_request,
             &request.scope_id,
@@ -985,24 +980,22 @@ impl HttpRelayClient {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    fn blocking_client(&mut self) -> Result<&BlockingClient, RelayClientError> {
+    fn blocking_client(&mut self) -> Result<&BlockingRelayHttp, RelayClientError> {
         if self.blocking_client.is_none() {
-            self.blocking_client = Some(Self::build_blocking_client(&self.config)?);
+            self.blocking_client = Some(
+                crate::RelayDestination::relay_within(self.config.timeout)
+                    .connect_blocking()
+                    .map_err(RelayClientError::from_reqwest_transport)?,
+            );
         }
-        self.blocking_client
-            .as_ref()
-            .ok_or_else(|| RelayClientError::Transport("blocking relay client unavailable".into()))
+        self.blocking_http()
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    fn build_blocking_client(
-        config: &RelayClientConfig,
-    ) -> Result<BlockingClient, RelayClientError> {
-        BlockingClient::builder()
-            .default_headers(crate::relay_client_default_headers())
-            .timeout(config.timeout)
-            .build()
-            .map_err(RelayClientError::from_reqwest_transport)
+    fn blocking_http(&self) -> Result<&BlockingRelayHttp, RelayClientError> {
+        self.blocking_client
+            .as_ref()
+            .ok_or_else(|| RelayClientError::Transport("blocking relay client unavailable".into()))
     }
 
     fn with_control_plane_headers_async(
@@ -1032,8 +1025,9 @@ impl HttpRelayClient {
         &self,
         request: BlockingRequestBuilder,
     ) -> Result<(T, reqwest::header::HeaderMap), RelayClientError> {
-        let response = request
-            .send()
+        let response = self
+            .blocking_http()?
+            .exchange(request)
             .map_err(RelayClientError::from_reqwest_transport)?;
         if !response.status().is_success() {
             return Err(relay_error_from_blocking_response(
@@ -1062,8 +1056,9 @@ impl HttpRelayClient {
         &self,
         request: AsyncRequestBuilder,
     ) -> Result<(T, reqwest::header::HeaderMap), RelayClientError> {
-        let response = request
-            .send()
+        let response = self
+            .http
+            .exchange(request)
             .await
             .map_err(RelayClientError::from_reqwest_transport)?;
         if !response.status().is_success() {
@@ -1394,7 +1389,7 @@ impl AsyncRelayTransport for HttpRelayClient {
             let url = format!("{}/v1/sync/envelopes", self.base_url);
 
             let http_request = self
-                .async_client
+                .http
                 .post(&url)
                 .header(CONTENT_TYPE, "application/json")
                 .body(body.clone());
@@ -1455,7 +1450,7 @@ impl AsyncRelayTransport for HttpRelayClient {
                 url.push_str(&query.join("&"));
             }
 
-            let http_request = self.async_client.get(&url);
+            let http_request = self.http.get(&url);
             let http_request = self.space_signed_for_device_async(
                 http_request,
                 &request.scope_id,
@@ -1495,7 +1490,7 @@ impl AsyncRelayTransport for HttpRelayClient {
                 self.base_url, request.scope_id, request.stream_id
             );
 
-            let http_request = self.async_client.get(&url);
+            let http_request = self.http.get(&url);
             let http_request = self.space_signed_for_device_async(
                 http_request,
                 &request.scope_id,
@@ -1537,7 +1532,7 @@ impl AsyncRelayTransport for HttpRelayClient {
                 self.base_url, request.scope_id, request.stream_id
             );
             let http_request = self
-                .async_client
+                .http
                 .post(&url)
                 .header(CONTENT_TYPE, "application/json")
                 .body(body.clone());
@@ -1550,8 +1545,9 @@ impl AsyncRelayTransport for HttpRelayClient {
                 false,
             )?;
             let http_request = self.with_history_generation_async(http_request);
-            let response = http_request
-                .send()
+            let response = self
+                .http
+                .exchange(http_request)
                 .await
                 .map_err(RelayClientError::from_reqwest_transport)?;
             if !response.status().is_success() {

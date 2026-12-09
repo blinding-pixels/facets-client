@@ -205,7 +205,7 @@ impl FacetsRuntime {
                 ).inspect_err(|error| { if let facets_store::TrustPinStoreError::Store(error @ facets_store::StoreError::InvalidAuthorityState { cause }) = error { if *cause != facets_store::StoreSyncAuthorityCause::Direct { self.diagnostics.record_runtime_local_failure("sync-authority", facets_runtime_foundation::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, { self.diagnostics.record_store_error_causes(facets_runtime_foundation::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, error); facets_runtime_foundation::runtime_sync_store_error_class(error) }, false); } } })
                 .map_err(crate::identity::member_profile::trust_pin_store_error)?;
             if outcome.authority_persisted {
-                if let Some(observed_at_unix_ms) = facets_sync::positive_unix_time_ms() {
+                if let Some(observed_at_unix_ms) = facets_clock_entropy::positive_unix_time_ms() {
                     crate::spaces::space_capability_projection::record_recipient_membership_active_observation(
                         store.as_mut(),
                         &next_authority,

@@ -1,7 +1,6 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use facets_crypto::Zeroizing;
 use facets_crypto::{verify_sync_link_callback_mac, SYNC_LINK_CALLBACK_SECRET_BYTES};
-use rand_core::{OsRng, RngCore};
 
 use crate::runtime_foundation::command_status::RuntimeCommandReport;
 use crate::RuntimeDiagnosticErrorClass;
@@ -33,7 +32,7 @@ impl SyncLinkCallbackProofSlot {
         expires_at_unix_ms: u64,
     ) -> Result<(), RuntimeDiagnosticErrorClass> {
         let mut secret = Zeroizing::new([0_u8; SYNC_LINK_CALLBACK_SECRET_BYTES]);
-        OsRng.fill_bytes(secret.as_mut());
+        facets_clock_entropy::fill_bytes(secret.as_mut());
         let mut attempt = self
             .attempt
             .lock()
@@ -209,7 +208,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
     }
 
     fn sync_link_callback_now_unix_ms(&self) -> Result<u64, RuntimeCommandReport> {
-        facets_sync::positive_unix_time_ms().ok_or_else(|| {
+        facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
             RuntimeCommandReport::unavailable(
                 self.authority.state(),
                 RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,

@@ -784,12 +784,12 @@ fn runtime_store_error_from_locator_shape(error: EnvelopeShapeError) -> StoreErr
 pub(crate) fn next_local_surface_stream_id(
     scope_id: &facets_sync::ScopeId,
 ) -> Result<String, RuntimeStoreAccessError> {
-    let millis = facets_sync::positive_unix_time_ms().ok_or(RuntimeStoreAccessError::Store(
-        StoreError::StoreUnavailable {
+    let millis = facets_clock_entropy::positive_unix_time_ms().ok_or(
+        RuntimeStoreAccessError::Store(StoreError::StoreUnavailable {
             cause: facets_store::StoreUnavailableCause::Direct,
             prior_cause: None,
-        },
-    ))?;
+        }),
+    )?;
     let nonce = NEXT_LOCAL_SURFACE_STREAM_ID.fetch_add(1, Ordering::Relaxed);
     Ok(format!("local-surface:{scope_id}:{millis}-{nonce}"))
 }

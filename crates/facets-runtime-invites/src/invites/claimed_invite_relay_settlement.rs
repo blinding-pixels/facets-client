@@ -4,13 +4,13 @@ use facets_runtime_foundation::runtime_capabilities::space_authority_change_deli
 
 use crate::runtime_foundation::account_contracts::RuntimeAccountBinding;
 use crate::InviteAdmissionRefusal;
+use facets_clock_entropy::positive_unix_time_ms;
 use facets_runtime_foundation::cloud_session::transport::CloudSessionFencedSyncTransport;
 use facets_store::{
     NewInviteAuthorityRecord, NewSpaceMembershipReconciliationJob,
     SpaceMembershipReconciliationOperation, SpaceMembershipState, StoredInviteAuthorityRecord,
     SyncOutboxStatus,
 };
-use facets_sync::positive_unix_time_ms;
 
 fn relay_reports_roster_epoch_conflict(error: &facets_sync::RelayClientError) -> bool {
     matches!(
@@ -32,9 +32,20 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         let target_epoch = base_epoch
             .checked_add(1)
             .ok_or(InviteAdmissionRefusal::NumericRange)?;
-        if self.another_membership_change_holds_the_epoch(space_id, client_mutation_id)? {
-            return Err(InviteAdmissionRefusal::AdmissionLeaseHeld);
-        }
+        let owner = self.host.space_epoch_owner();
+        let hold =
+            match owner.take_epoch(self.store, self.diagnostics, space_id, client_mutation_id) {
+                Ok(hold) => hold,
+                Err(facets_runtime_foundation::SpaceEpochTakeRefusal::Held { .. }) => {
+                    return Err(InviteAdmissionRefusal::AdmissionEpochHeldOnDevice);
+                }
+                Err(facets_runtime_foundation::SpaceEpochTakeRefusal::Store(error)) => {
+                    return Err(self.claimed_invite_store_refusal(
+                        crate::RuntimeDiagnosticStage::ADMISSION_EPOCH_RESERVE,
+                        error,
+                    ));
+                }
+            };
         #[cfg(any(test, feature = "test-support"))]
         if !matches!(
             self.invite_orchestration
@@ -69,8 +80,14 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 })
                 .collect::<Result<Vec<_>, _>>()?
             };
-            self.invite_orchestration
-                .record_admission_lease_grant(client_mutation_id, std::time::Instant::now());
+            if !owner.epoch_granted(
+                space_id,
+                client_mutation_id,
+                facets_clock_entropy::monotonic_now(),
+            ) {
+                return Err(InviteAdmissionRefusal::AdmissionEpochHeldOnDevice);
+            }
+            hold.keep();
             return Ok(facets_sync::ScopeEpochReservationResponse {
                 granted: true,
                 held_by_peer: false,
@@ -115,10 +132,20 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                         relay,
                     ))
             });
-        let received_at = std::time::Instant::now();
+        let received_at = facets_clock_entropy::monotonic_now();
+        let let_go = || {
+            owner.release_epoch(
+                self.store,
+                self.diagnostics,
+                space_id,
+                client_mutation_id,
+                facets_runtime_foundation::SpaceEpochRelease::LetGo,
+            );
+        };
         let response = match response {
             Ok(response) => response,
             Err(error) => {
+                let_go();
                 self.host.record_runtime_relay_failure(
                     "invite-membership-admission",
                     crate::RuntimeDiagnosticStage::ADMISSION_EPOCH_RESERVE,
@@ -136,14 +163,17 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             }
         };
         if !response.granted {
+            let_go();
             return Err(if response.cool_down_until_unix_ms > 0 {
                 InviteAdmissionRefusal::AdmissionLeaseCoolDown
             } else {
                 InviteAdmissionRefusal::AdmissionLeaseHeld
             });
         }
-        self.invite_orchestration
-            .record_admission_lease_grant(client_mutation_id, received_at);
+        if !owner.epoch_granted(space_id, client_mutation_id, received_at) {
+            return Err(InviteAdmissionRefusal::AdmissionEpochHeldOnDevice);
+        }
+        hold.keep();
         let frozen_head_ahead = self
             .host
             .catch_up_through_blocking(
@@ -261,40 +291,6 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         };
         self.diagnostics.record_runtime_operation_error(diagnostic);
         InviteAdmissionRefusal::StoreUnavailable
-    }
-
-    fn another_membership_change_holds_the_epoch(
-        &self,
-        space_id: &facets_sync::SpaceId,
-        client_mutation_id: &str,
-    ) -> Result<bool, InviteAdmissionRefusal> {
-        let mut store = self.store.main_store_handle_lock().map_err(|error| {
-            self.diagnostics
-                .record_runtime_operation_error(error.diagnostic());
-            InviteAdmissionRefusal::StoreUnavailable
-        })?;
-        let jobs = store
-            .list_space_membership_reconciliation_jobs(space_id).map_err(|error| {self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,crate::RuntimeDiagnosticErrorClass::INVITES_SETTLEMENT_COMPETING_JOBS_LOAD,{ self.diagnostics.record_store_error_causes(crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION, &error); facets_runtime_foundation::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&error) },false);InviteAdmissionRefusal::StoreUnavailable})?;
-        for job in jobs {
-            if job.client_mutation_id == client_mutation_id
-                || !matches!(
-                    job.status,
-                    facets_store::SpaceMembershipReconciliationStatus::Pending
-                        | facets_store::SpaceMembershipReconciliationStatus::Publishing
-                        | facets_store::SpaceMembershipReconciliationStatus::FailedRetryable
-                )
-            {
-                continue;
-            }
-            if job.operation == SpaceMembershipReconciliationOperation::CloseSpace
-                || store
-                    .load_space_membership_epoch_transition_candidate(&job.job_id).inspect_err(|error| { self.diagnostics.record_store_error_causes(facets_runtime_foundation::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, error); }).map_err(|error| {self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,crate::RuntimeDiagnosticErrorClass::INVITES_SETTLEMENT_COMPETING_CANDIDATE_LOAD,{ self.diagnostics.record_store_error_causes(crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION, &error); facets_runtime_foundation::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&error) },false);InviteAdmissionRefusal::StoreUnavailable})?
-                    .is_some()
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 
     pub fn preflight_claimed_invite_relay_admission(
@@ -455,6 +451,23 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         job: &NewSpaceMembershipReconciliationJob,
         relay_base_url: Option<&str>,
     ) -> Result<facets_sync::SpaceMembershipRosterResponse, InviteAdmissionRefusal> {
+        let _epoch_hold = match self.host.space_epoch_owner().take_epoch(
+            self.store,
+            self.diagnostics,
+            &job.space_id,
+            &job.client_mutation_id,
+        ) {
+            Ok(hold) => hold,
+            Err(facets_runtime_foundation::SpaceEpochTakeRefusal::Held { .. }) => {
+                return Err(InviteAdmissionRefusal::AdmissionEpochHeldOnDevice);
+            }
+            Err(facets_runtime_foundation::SpaceEpochTakeRefusal::Store(error)) => {
+                return Err(self.claimed_invite_store_refusal(
+                    crate::RuntimeDiagnosticStage::ADMISSION_STAGED_SETTLEMENT,
+                    error,
+                ));
+            }
+        };
         let stored_job = self
             .store
             .main_store_handle_lock()

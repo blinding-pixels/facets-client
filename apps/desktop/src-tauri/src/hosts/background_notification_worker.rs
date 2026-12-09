@@ -23,7 +23,7 @@ pub(super) struct SystemNotificationClock;
 #[async_trait::async_trait]
 impl NotificationClock for SystemNotificationClock {
     fn wall_time(&self) -> std::time::SystemTime {
-        facets_sync::system_time_now()
+        facets_clock_entropy::wall_now()
     }
     fn now(&self) -> Instant {
         Instant::now()

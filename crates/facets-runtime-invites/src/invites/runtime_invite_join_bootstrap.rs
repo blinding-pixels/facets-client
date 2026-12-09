@@ -106,7 +106,7 @@ pub(crate) fn invite_member_key_registration(
         vault_id,
         space_id,
         member_key_generation,
-        facets_sync::positive_unix_time_ms().ok_or(
+        facets_clock_entropy::positive_unix_time_ms().ok_or(
             facets_store::StoreError::InvalidInviteAdmissionState {
                 cause: facets_store::StoreInviteAdmissionCause::Direct,
             },
@@ -639,7 +639,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         invite_id: &str,
         space_id: &facets_sync::SpaceId,
     ) -> Result<RecipientJoinCandidateOutcome, crate::RuntimeDiagnosticErrorClass> {
-        let now_unix_ms = facets_sync::positive_unix_time_ms()
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(crate::RuntimeDiagnosticErrorClass::INVITE_ADMISSION_PENDING)?;
         let settled = self
             .store

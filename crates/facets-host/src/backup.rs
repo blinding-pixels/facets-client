@@ -21,7 +21,7 @@ pub fn facets_backup_query_cloud_status(
 pub fn facets_backup_create_cloud(
     host: &impl CommandHost,
 ) -> facets_ipc::DataBackupCloudCreateResponseDto {
-    let created_at_unix_ms = match facets_sync::positive_unix_time_ms_result() {
+    let created_at_unix_ms = match facets_clock_entropy::positive_unix_time_ms_result() {
         Ok(value) => value,
         Err(error) => {
             return DataBackupCloudCreateResponseDto {
@@ -62,7 +62,7 @@ pub fn facets_backup_restore_from_cloud(
     host: &impl CommandHost,
     request: facets_ipc::RestoreCloudDataBackupRequestDto,
 ) -> facets_ipc::DataBackupRestoreResponseDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     match host
         .runtime()
         .backup()
@@ -93,7 +93,7 @@ pub fn facets_backup_restore_from_cloud(
 pub async fn facets_backup_save_to_native_file(
     host: &impl CommandHost,
 ) -> facets_ipc::DataBackupLocalFileResponseDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let response = write_backup_file(host).await;
     record_backup_diagnostic(
         host,
@@ -147,7 +147,8 @@ fn write_backup_file<'a>(
             "backup-local-save",
             TaskFailureSite::BackupLocalSaveTask,
             move |host| {
-                let created_at_unix_ms = match facets_sync::positive_unix_time_ms_result() {
+                let created_at_unix_ms = match facets_clock_entropy::positive_unix_time_ms_result()
+                {
                     Ok(value) => value,
                     Err(error) => {
                         return local_file_unavailable(
@@ -191,7 +192,7 @@ fn write_backup_file<'a>(
 pub async fn facets_backup_restore_from_native_file(
     host: &impl CommandHost,
 ) -> facets_ipc::DataBackupRestoreResponseDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let response = read_backup_file(host).await;
     record_backup_restore_diagnostic(host, RESTORE_COMMAND, &response, started.elapsed());
     response

@@ -126,7 +126,7 @@ impl BackgroundKernel {
                     notification_state: BackgroundNotificationState::Dismissed,
                     delivered_at: existing.delivered_at.clone(),
                     dismissed_at: Some(
-                        facets_sync::positive_unix_time_ms_result().map_err(|error| {let cause=match error{facets_sync::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DISMISS_COMMIT_BEFORE_UNIX_EPOCH,facets_sync::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DISMISS_COMMIT_NUMERIC_RANGE,facets_sync::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DISMISS_COMMIT_NOT_POSITIVE,};self.store.diagnostics().record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false);BackgroundDenial::Unavailable})?
+                        facets_clock_entropy::positive_unix_time_ms_result().map_err(|error| {let cause=match error{facets_clock_entropy::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DISMISS_COMMIT_BEFORE_UNIX_EPOCH,facets_clock_entropy::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DISMISS_COMMIT_NUMERIC_RANGE,facets_clock_entropy::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DISMISS_COMMIT_NOT_POSITIVE,};self.store.diagnostics().record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false);BackgroundDenial::Unavailable})?
                             .to_string(),
                     ),
                     clicked_at: None,
@@ -253,7 +253,7 @@ impl BackgroundKernel {
                     delivered_at: existing.delivered_at.clone(),
                     dismissed_at: None,
                     clicked_at: Some(
-                        facets_sync::positive_unix_time_ms_result().map_err(|error| {let cause=match error{facets_sync::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_CLICK_COMMIT_BEFORE_UNIX_EPOCH,facets_sync::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_CLICK_COMMIT_NUMERIC_RANGE,facets_sync::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_CLICK_COMMIT_NOT_POSITIVE,};self.store.diagnostics().record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false);BackgroundDenial::Unavailable})?
+                        facets_clock_entropy::positive_unix_time_ms_result().map_err(|error| {let cause=match error{facets_clock_entropy::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_CLICK_COMMIT_BEFORE_UNIX_EPOCH,facets_clock_entropy::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_CLICK_COMMIT_NUMERIC_RANGE,facets_clock_entropy::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_CLICK_COMMIT_NOT_POSITIVE,};self.store.diagnostics().record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false);BackgroundDenial::Unavailable})?
                             .to_string(),
                     ),
                     cancelled_at: None,
@@ -265,6 +265,9 @@ impl BackgroundKernel {
  self.store.diagnostics().record_runtime_local_failure(
  step.as_str(), crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, { self.store.diagnostics().record_store_access_error_causes(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, &error); error.diagnostic_class() }, error.diagnostic_retryable(),
  ); BackgroundDenial::Unavailable })?;
+            if let Ok(read_at) = super::super::account_notifications::current_iso_timestamp() {
+                let _ = store.mark_account_notification_read_if_present(notification_id, &read_at);
+            }
             return Ok(BackgroundNotificationRoute {
                 notification_id: notification_id.to_string(),
                 route_path,

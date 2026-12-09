@@ -236,9 +236,11 @@ pub(super) fn initialize_new_main_store_authority(
             session_checkpoint: NewVaultSessionCheckpoint {
                 vault_id: vault_id.to_string(),
                 lock_state: VaultLockState::Locked,
-                last_unlock_at_unix_ms: Some(facets_sync::positive_unix_time_ms().ok_or_else(
-                    || SecurityFailure::new(crate::SecurityFailureCode::SystemTimeUnavailable),
-                )?),
+                last_unlock_at_unix_ms: Some(
+                    facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
+                        SecurityFailure::new(crate::SecurityFailureCode::SystemTimeUnavailable)
+                    })?,
+                ),
                 last_lock_reason: None,
             },
         })

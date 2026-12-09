@@ -228,6 +228,9 @@ impl InviteArrivalPresentationHost for FacetsRuntime {
 }
 
 impl InviteOrchestrationRuntimeHost for FacetsRuntime {
+    fn space_epoch_owner(&self) -> &facets_runtime_foundation::SpaceEpochOwner {
+        &self.space_epoch_owner
+    }
     fn returning_space_device_label(
         &self,
         space_id: &facets_sync::SpaceId,
@@ -676,6 +679,10 @@ crate::InviteAdmissionRefusal::RelayConfigInvalid
                 },
             );
         })
+    }
+    fn own_push_wake_address(&self) -> Option<String> {
+        self.current_push_wake_secret()
+            .map(|secret| secret.address())
     }
     fn issued_invite_admission_mailbox_capability(
         &self,

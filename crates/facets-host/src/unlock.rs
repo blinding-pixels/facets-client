@@ -83,6 +83,7 @@ pub fn platform_unlock_prompt_reason(purpose: RuntimePlatformUnlockPurpose) -> &
         RuntimePlatformUnlockPurpose::DeleteSpace => "delete this Space for everyone",
         RuntimePlatformUnlockPurpose::DeleteAccount => "delete your account",
         RuntimePlatformUnlockPurpose::ConfirmVerification => "confirm this verification",
+        RuntimePlatformUnlockPurpose::AddDevice => "add a device to your account",
     }
 }
 

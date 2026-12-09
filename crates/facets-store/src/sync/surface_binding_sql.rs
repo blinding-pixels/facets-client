@@ -13,7 +13,7 @@ pub(crate) fn upsert_surface_binding_to_connection(
 ) -> Result<StoredSurfaceBinding, StoreError> {
     validate_surface_binding(&binding)?;
     let updated_at_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SyncSurfaceBindingSqlUpsertSurfaceBindingToConnectionCheckClock, prior_cause: None })?;
     let transaction = connection.transaction()?;
     upsert_surface_binding_in_transaction(
@@ -56,7 +56,7 @@ pub(crate) fn create_surface_binding_and_sync_outbox_item_to_connection(
     validate_update_outbox_locator(&update, &outbox_item)?;
     validate_surface_binding_update_stream(&binding, &update)?;
 
-    let updated_at_unix_ms = facets_sync::positive_unix_time_ms()
+    let updated_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
         .ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::SyncSurfaceBindingSqlCreateSurfaceBindingAndSyncOutboxItemToConnectionCheckClock, prior_cause: None })?;
@@ -103,7 +103,7 @@ pub(crate) fn upsert_surface_binding_and_append_update_to_connection(
     validate_new_update(&update)?;
     validate_surface_binding_update_stream(&binding, &update)?;
 
-    let updated_at_unix_ms = facets_sync::positive_unix_time_ms()
+    let updated_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
         .ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::SyncSurfaceBindingSqlUpsertSurfaceBindingAndAppendUpdateToConnectionCheckClock, prior_cause: None })?;
@@ -148,7 +148,7 @@ pub(crate) fn delete_surface_binding_stream_and_append_update_to_connection(
     validate_new_sync_outbox_item(&outbox_item)?;
     validate_update_outbox_locator(&update, &outbox_item)?;
 
-    let marked_at_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSurfaceBindingSqlDeleteSurfaceBindingStreamAndAppendUpdateToConnectionCheckClock, prior_cause: None })?;
+    let marked_at_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSurfaceBindingSqlDeleteSurfaceBindingStreamAndAppendUpdateToConnectionCheckClock, prior_cause: None })?;
     let transaction = connection.transaction()?;
     let space = load_space_authority_record_from_connection(&transaction, space_id)?.ok_or(
         StoreError::InvalidEnvelope {
@@ -278,7 +278,7 @@ pub(crate) fn finalize_receipted_surface_binding_removal_in_transaction(
     apply_surface_binding_deletion_in_transaction(
         transaction,
         &binding,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSurfaceBindingSqlFinalizeReceiptedSurfaceBindingRemovalInTransactionCheckClock, prior_cause: None })?,
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSurfaceBindingSqlFinalizeReceiptedSurfaceBindingRemovalInTransactionCheckClock, prior_cause: None })?,
     )
 }
 

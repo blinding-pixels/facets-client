@@ -52,6 +52,11 @@ const inviteNotificationCopy = (notification: HomeReadModelNotificationDto): Not
   const memberName = safeText(notification.summary.memberName) ?? "New member";
 
   switch (notification.reason) {
+    case "space-invite-received":
+      return {
+        title: "New Space invite",
+        summary: `${safeText(notification.summary.memberName) ?? "Someone"} invited you to ${safeText(notification.summary.displaySpaceName) ?? "a Space"}.`
+      };
     case "space-invite-accepted":
       return {
         title: "Invite accepted",

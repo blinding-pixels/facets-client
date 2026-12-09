@@ -323,8 +323,9 @@ pub use vault::backup_envelope::{
     VAULT_BACKUP_ROOT_WRAP_SET_DIGEST_CONTEXT, VAULT_BACKUP_ROOT_WRAP_VERSION,
 };
 pub use vault::device_link::{
-    DeviceLinkAccount, DeviceLinkClerkKey, DeviceLinkCode, DeviceLinkError, DeviceLinkKeys,
-    DeviceLinkPayload, DeviceLinkRecoveryWrap, DeviceLinkVaultProvider, DEVICE_LINK_CLERK_KEYS_MAX,
+    DeviceLinkAccount, DeviceLinkClerkKey, DeviceLinkCode, DeviceLinkCountersignature,
+    DeviceLinkError, DeviceLinkGrant, DeviceLinkKeys, DeviceLinkPayload, DeviceLinkRecoveryWrap,
+    DeviceLinkVaultProvider, DEVICE_LINK_CLERK_KEYS_MAX,
 };
 pub use vault::push_wake::{
     base64url_digest_is_valid, push_wake_address_is_valid, PushWakeSecret, PUSH_WAKE_SECRET_BYTES,

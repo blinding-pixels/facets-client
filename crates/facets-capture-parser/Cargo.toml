@@ -9,6 +9,7 @@ path = "src/lib.rs"
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["std"] }
+facets-clock-entropy = { path = "../facets-clock-entropy" }
 facets-sync = { path = "../facets-sync" }
 kalandar = { git = "https://github.com/blinding-pixels/kalandar", rev = "a8947ed97431a28e46cb048e4e228b15b138f6ea", default-features = false }
 kalandar-dates = { git = "https://github.com/blinding-pixels/kalandar", rev = "a8947ed97431a28e46cb048e4e228b15b138f6ea" }

@@ -12,16 +12,13 @@ use facets_sync::relay::transport::invite_packages::{
     InviteEnvelopePackageResponse, InviteEnvelopePackageUploadRequest,
     InviteEnvelopeRecipientWakeRequest, INVITE_ENVELOPE_OWNER_HEADER,
 };
+use facets_sync::BlockingRelayHttp as Client;
 use facets_sync::{
     relay_error_from_status_body_with_coordinates, relay_error_response_body_limit,
     safe_relay_response_coordinates, validate_request_limit, RelayClientConfig, RelayClientError,
     RelayControlPlaneHeaders,
 };
-use reqwest::{
-    blocking::{Client, RequestBuilder},
-    header::CONTENT_TYPE,
-    Url,
-};
+use reqwest::{blocking::RequestBuilder, header::CONTENT_TYPE, Url};
 use std::fmt;
 use std::{io::Read, sync::Arc};
 
@@ -116,8 +113,9 @@ impl HttpInvitePackageRelayClient {
         &self,
         request: RequestBuilder,
     ) -> Result<T, RelayClientError> {
-        let response = request
-            .send()
+        let response = self
+            .client
+            .exchange(request)
             .map_err(RelayClientError::from_reqwest_transport)?;
         let status = response.status().as_u16();
         if !(200..=299).contains(&status) {
@@ -138,8 +136,9 @@ impl HttpInvitePackageRelayClient {
         &self,
         request: RequestBuilder,
     ) -> Result<Option<T>, RelayClientError> {
-        let response = request
-            .send()
+        let response = self
+            .client
+            .exchange(request)
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
@@ -230,6 +229,7 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             recipient_authority_generation: upload.recipient_authority_generation,
             recipient_assertion_sha256: upload.recipient_assertion_sha256,
             package_bytes_base64: STANDARD.encode(upload.package_bytes),
+            inviter_wake_address: upload.inviter_wake_address,
         })
         .map_err(|error| RelayClientError::Decode(error.into()))?;
         validate_request_limit(body.len(), self.config.payload_limits)?;
@@ -241,8 +241,8 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             .header(CONTENT_TYPE, "application/json")
             .body(body);
         let response = self
-            .authorized(request)
-            .send()
+            .client
+            .exchange(self.authorized(request))
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NO_CONTENT {
             return Ok(None);
@@ -382,8 +382,8 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             "admission-completed",
         ])?;
         let response = self
-            .authorized(self.client.post(url))
-            .send()
+            .client
+            .exchange(self.authorized(self.client.post(url)))
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(false);
@@ -435,11 +435,11 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
             .map_err(|()| RelayClientError::InvalidConfig)?
             .push(envelope_id);
         let response = self
-            .authorized(self.client.delete(url).header(
+            .client
+            .exchange(self.authorized(self.client.delete(url).header(
                 INVITE_ENVELOPE_OWNER_HEADER,
                 invite_envelope_owner_header_value(owner.relay_presentation_bytes()),
-            ))
-            .send()
+            )))
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(false);
@@ -462,18 +462,20 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
         let url =
             self.invite_relay_endpoint(&["v1", "invites", "envelope-packages", "recipient-wake"])?;
         let response = self
-            .authorized(
-                self.client
-                    .post(url)
-                    .header(
-                        INVITE_ENVELOPE_OWNER_HEADER,
-                        invite_envelope_owner_header_value(owner.relay_presentation_bytes()),
-                    )
-                    .json(&InviteEnvelopeRecipientWakeRequest {
-                        envelope_id: envelope_id.to_string(),
-                    }),
+            .client
+            .exchange(
+                self.authorized(
+                    self.client
+                        .post(url)
+                        .header(
+                            INVITE_ENVELOPE_OWNER_HEADER,
+                            invite_envelope_owner_header_value(owner.relay_presentation_bytes()),
+                        )
+                        .json(&InviteEnvelopeRecipientWakeRequest {
+                            envelope_id: envelope_id.to_string(),
+                        }),
+                ),
             )
-            .send()
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(false);
@@ -515,10 +517,12 @@ impl InvitePackageRelayTransport for HttpInvitePackageRelayClient {
         validate_request_limit(body.len(), self.config.payload_limits)?;
         let response = self
             .client
-            .post(url)
-            .header(CONTENT_TYPE, "application/json")
-            .body(body)
-            .send()
+            .exchange(
+                self.client
+                    .post(url)
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(body),
+            )
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status().is_success() {
             return Ok(());

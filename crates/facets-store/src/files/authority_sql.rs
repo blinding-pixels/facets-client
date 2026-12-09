@@ -17,7 +17,7 @@ pub(crate) fn upsert_file_authority_record_to_connection(
 ) -> Result<StoredFileAuthorityRecord, StoreError> {
     let transaction =
         connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesAuthoritySqlUpsertFileAuthorityRecordToConnectionCheckClock, prior_cause: None })?;
     let record =
         if load_file_authority_record_from_connection(&transaction, &record.file_id)?.is_some() {
@@ -54,7 +54,7 @@ pub(crate) fn update_file_authority_record_if_current_to_connection(
         record,
         expected_state,
         expected_updated_at_unix_ms,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::FilesAuthoritySqlUpdateFileAuthorityRecordIfCurrentToConnectionCheckClock, prior_cause: None })?,
     )?;
     transaction.commit()?;
@@ -128,7 +128,7 @@ pub(crate) fn rebind_file_authority_record_after_backup_recovery_to_connection(
         params![
             replacement_device_binding_id,
             to_i64(recovery_epoch, crate::StoreNumericField::FilesAuthoritySqlRebindFileAuthorityRecordAfterBackupRecoveryToConnectionWriteRecoveryEpoch)?,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesAuthoritySqlRebindFileAuthorityRecordAfterBackupRecoveryToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::FilesAuthoritySqlRebindFileAuthorityRecordAfterBackupRecoveryToConnectionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesAuthoritySqlRebindFileAuthorityRecordAfterBackupRecoveryToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::FilesAuthoritySqlRebindFileAuthorityRecordAfterBackupRecoveryToConnectionWriteValue)?,
             &expected.file_id,
             &expected.revision_id,
             &expected.vault_id,
@@ -249,7 +249,7 @@ pub(crate) fn upsert_file_access_session_to_connection(
     validate_file_access_session(&session)?;
 
     let transaction = connection.transaction()?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesAuthoritySqlUpsertFileAccessSessionToConnectionCheckClock, prior_cause: None })?;
     let created_at_unix_ms =
         load_file_access_session_from_connection(&transaction, &session.session_id)?
@@ -387,7 +387,7 @@ pub(crate) fn upsert_file_restore_record_to_connection(
     record: NewFileRestoreRecord,
 ) -> Result<StoredFileRestoreRecord, StoreError> {
     let transaction = connection.transaction()?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesAuthoritySqlUpsertFileRestoreRecordToConnectionCheckClock, prior_cause: None })?;
     let stored = upsert_file_restore_record_in_transaction(&transaction, record, now_unix_ms)?;
     transaction.commit()?;

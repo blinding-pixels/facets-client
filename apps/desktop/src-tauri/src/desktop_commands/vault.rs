@@ -15,7 +15,7 @@ pub(super) async fn facets_vault_unlock(
         &runtime,
         Unlock,
         {
-            let started = std::time::Instant::now();
+            let started = facets_clock_entropy::monotonic_now();
             let response =
                 facets_host::facets_vault_unlock(&super::DesktopCommandHost::new(&app)).await;
             record_backend_command(&app, "facets-vault-unlock", &response, started);
@@ -125,7 +125,7 @@ pub(super) async fn facets_vault_link_this_device(
     app: tauri::AppHandle<Wry>,
     orchestrator: tauri::State<'_, crate::platform_unlock::DesktopUnlockOrchestrator>,
 ) -> Result<facets_ipc::AccountDeviceMutationResultDto, DesktopCommandError> {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let host = super::DesktopCommandHost::new(&app);
     let response = orchestrator
         .core
@@ -143,7 +143,7 @@ async fn recorded(
     command: &'static str,
     response: impl std::future::Future<Output = facets_ipc::BackendCommandDto>,
 ) -> Result<facets_ipc::BackendCommandDto, DesktopCommandError> {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let response = response.await;
     record_backend_command(app, command, &response, started);
     Ok(response)

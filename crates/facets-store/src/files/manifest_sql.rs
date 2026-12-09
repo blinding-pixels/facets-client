@@ -104,7 +104,8 @@ pub(crate) fn create_file_ingest_bundle_to_connection(
             cause: crate::StoreFileMaterializationCause::Direct,
         });
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
+        .ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::FilesManifestSqlCreateFileIngestBundleToConnectionCheckClock,
         prior_cause: None,
@@ -174,7 +175,7 @@ pub(crate) fn create_file_root_folder_node_to_connection(
         });
     }
     let transaction = connection.transaction()?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesManifestSqlCreateFileRootFolderNodeToConnectionCheckClock, prior_cause: None })?;
     transaction.execute(
         r#"
@@ -289,7 +290,8 @@ pub(crate) fn upsert_file_manifest_row_in_connection(
             cause: crate::StoreFileMaterializationCause::Direct,
         });
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
+        .ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::FilesManifestSqlUpsertFileManifestRowInConnectionCheckClock,
         prior_cause: None,
@@ -546,7 +548,7 @@ pub(crate) fn bind_file_manifest_revision_object_id_in_connection(
     if manifest.revision_object_id.is_some() {
         return Ok(manifest);
     }
-    let updated_at_unix_ms = facets_sync::positive_unix_time_ms()
+    let updated_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
         .ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::FilesManifestSqlBindFileManifestRevisionObjectIdInConnectionCheckClock, prior_cause: None })?
         .max(manifest.updated_at_unix_ms.saturating_add(1));
@@ -598,7 +600,7 @@ pub(crate) fn bind_file_manifest_preview_object_id_in_connection(
     if manifest.preview_relay_object_id.is_some() {
         return Ok(manifest);
     }
-    let updated_at_unix_ms = facets_sync::positive_unix_time_ms()
+    let updated_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
         .ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::FilesManifestSqlBindFileManifestPreviewObjectIdInConnectionCheckClock, prior_cause: None })?
         .max(manifest.updated_at_unix_ms.saturating_add(1));
@@ -712,7 +714,7 @@ pub(crate) fn upsert_file_project_association_to_connection(
     let stored = upsert_file_project_association_in_connection(
         &transaction,
         &association,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::FilesManifestSqlUpsertFileProjectAssociationToConnectionCheckClock, prior_cause: None })?,
     )?;
     transaction.commit()?;
@@ -891,7 +893,7 @@ pub(crate) fn apply_remote_files_index_projection_in_connection(
         )?,
         None => manifest,
     };
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesManifestSqlApplyRemoteFilesIndexProjectionInConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         r#"
@@ -1029,7 +1031,7 @@ pub(crate) fn upsert_file_content_key_to_connection(
     connection: &mut Connection,
     key: NewFileContentKey,
 ) -> Result<(), StoreError> {
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesManifestSqlUpsertFileContentKeyToConnectionCheckClock,
         prior_cause: None,
     })?;
@@ -1103,7 +1105,7 @@ pub(crate) fn upsert_file_upload_job_to_connection(
     let stored = upsert_file_upload_job_in_connection(
         &transaction,
         &job,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field:
                 crate::StoreNumericField::FilesManifestSqlUpsertFileUploadJobToConnectionCheckClock,
             prior_cause: None,
@@ -1193,7 +1195,7 @@ pub(crate) fn mark_file_upload_job_failed_if_current_to_connection(
         });
     }
     let transaction = connection.transaction()?;
-    let updated_at_unix_ms = facets_sync::positive_unix_time_ms()
+    let updated_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
         .ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::FilesManifestSqlMarkFileUploadJobFailedIfCurrentToConnectionCheckClock, prior_cause: None })?
         .max(expected_updated_at_unix_ms.saturating_add(1));

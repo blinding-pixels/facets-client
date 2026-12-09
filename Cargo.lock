@@ -1601,6 +1601,7 @@ name = "facets-bridge"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "facets-clock-entropy",
  "facets-dispatch",
  "facets-ipc",
  "facets-runtime",
@@ -1620,10 +1621,20 @@ name = "facets-capture-parser"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "facets-clock-entropy",
  "facets-sync",
  "kalandar",
  "kalandar-dates",
  "tempfile",
+]
+
+[[package]]
+name = "facets-clock-entropy"
+version = "0.0.0"
+dependencies = [
+ "rand_core 0.6.4",
+ "rand_core 0.9.5",
+ "tokio",
 ]
 
 [[package]]
@@ -1637,6 +1648,7 @@ dependencies = [
  "ctr",
  "data-encoding",
  "ed25519-dalek",
+ "facets-clock-entropy",
  "facets-zeroizing-buffer",
  "ghash",
  "hkdf 0.13.0",
@@ -1653,7 +1665,6 @@ dependencies = [
  "openmls_traits",
  "p256",
  "polyval",
- "rand_core 0.6.4",
  "ring",
  "rustls",
  "serde",
@@ -1670,7 +1681,7 @@ dependencies = [
 
 [[package]]
 name = "facets-desktop"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "arboard",
  "async-trait",
@@ -1679,6 +1690,7 @@ dependencies = [
  "block2",
  "core-foundation",
  "facets-bridge",
+ "facets-clock-entropy",
  "facets-dispatch",
  "facets-host",
  "facets-ipc",
@@ -1737,6 +1749,7 @@ name = "facets-host"
 version = "0.0.0"
 dependencies = [
  "facets-bridge",
+ "facets-clock-entropy",
  "facets-dispatch",
  "facets-ipc",
  "facets-runtime",
@@ -1760,6 +1773,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "facets-capture-parser",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime",
  "facets-store",
@@ -1790,6 +1804,7 @@ name = "facets-native-bridge"
 version = "0.0.0"
 dependencies = [
  "facets-bridge",
+ "facets-clock-entropy",
  "facets-host",
  "facets-ipc",
  "facets-runtime",
@@ -1806,6 +1821,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "facets-authority-judge",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-files-tree",
  "facets-runtime",
@@ -1836,7 +1852,6 @@ dependencies = [
  "image",
  "infer",
  "jsonwebtoken",
- "rand_core 0.6.4",
  "regex",
  "reqwest",
  "ring",
@@ -1854,11 +1869,11 @@ name = "facets-runtime-account"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
  "facets-sync",
- "rand_core 0.6.4",
  "reqwest",
  "serde",
  "serde_json",
@@ -1884,6 +1899,7 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "chrono-tz",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -1898,6 +1914,7 @@ dependencies = [
 name = "facets-runtime-backup"
 version = "0.0.0"
 dependencies = [
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -1912,6 +1929,7 @@ name = "facets-runtime-cloud-session"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-sync",
@@ -1944,6 +1962,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "facets-authority-judge",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-files-tree",
  "facets-runtime-foundation",
@@ -1970,6 +1989,7 @@ dependencies = [
  "chrono",
  "core-foundation",
  "facets-capture-parser",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-store",
  "facets-sync",
@@ -1993,6 +2013,7 @@ name = "facets-runtime-identity"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2010,6 +2031,7 @@ name = "facets-runtime-invites"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2028,6 +2050,7 @@ name = "facets-runtime-mls"
 version = "0.0.0"
 dependencies = [
  "facets-authority-judge",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2040,6 +2063,7 @@ name = "facets-runtime-profile-avatar"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2055,6 +2079,7 @@ name = "facets-runtime-project-documents"
 version = "0.0.0"
 dependencies = [
  "facets-authority-judge",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2068,6 +2093,7 @@ dependencies = [
 name = "facets-runtime-search"
 version = "0.0.0"
 dependencies = [
+ "facets-clock-entropy",
  "facets-runtime-foundation",
  "facets-store",
  "facets-sync",
@@ -2079,6 +2105,7 @@ name = "facets-runtime-security-engine"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2095,6 +2122,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "facets-capture-parser",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2113,6 +2141,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "facets-authority-judge",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2128,6 +2157,7 @@ dependencies = [
 name = "facets-runtime-spaces-read-model"
 version = "0.0.0"
 dependencies = [
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2142,6 +2172,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "facets-authority-judge",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-runtime-foundation",
  "facets-store",
@@ -2162,6 +2193,7 @@ dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
  "facets-authority-judge",
+ "facets-clock-entropy",
  "facets-crypto",
  "facets-sync",
  "fs2",
@@ -2179,6 +2211,7 @@ name = "facets-sync"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "facets-clock-entropy",
  "facets-crypto",
  "futures-util",
  "image",

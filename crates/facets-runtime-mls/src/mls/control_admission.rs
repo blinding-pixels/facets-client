@@ -402,10 +402,11 @@ fn matching_claimed_invite_for_joiner_bootstrap(
     next_authority: &NewSyncAuthorityState,
     invite_id: &str,
 ) -> Result<Option<facets_store::StoredInviteAuthorityRecord>, StoreError> {
-    let now_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::InvalidInviteAdmissionState {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(
+        StoreError::InvalidInviteAdmissionState {
             cause: facets_store::StoreInviteAdmissionCause::Direct,
-        })?;
+        },
+    )?;
     let summaries =
         store.load_claimed_invite_authority_summaries_for_recipient_account(&binding.account_id)?;
     let mut matched = None;
@@ -514,10 +515,11 @@ fn matching_member_return_for_joiner_bootstrap(
     let Some(request) = store.load_device_admission_request_record(request_id)? else {
         return Ok(None);
     };
-    let now_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::InvalidInviteAdmissionState {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(
+        StoreError::InvalidInviteAdmissionState {
             cause: facets_store::StoreInviteAdmissionCause::Direct,
-        })?;
+        },
+    )?;
     if request.request_id != request_id
         || request.space_id != next_authority.authority.space_id
         || request.requesting_account_subject != binding.account_id

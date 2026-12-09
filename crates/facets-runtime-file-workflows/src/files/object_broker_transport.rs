@@ -19,8 +19,9 @@ pub(super) use facets_sync::relay::transport::vault_backups::{
     DataBackupGenerationsResponse, DataBackupUploadExtension, DataBackupUploadStatusResponse,
     ExtendDataBackupUploadRequest,
 };
+use facets_sync::BlockingRelayHttp as Client;
 use facets_sync::RelayClientConfig;
-use reqwest::blocking::{Client, RequestBuilder, Response};
+use reqwest::blocking::{RequestBuilder, Response};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{Read, Write},
@@ -61,11 +62,7 @@ struct ObjectBrokerBlockingHttp(Client);
 impl ObjectBrokerBlockingHttp {
     fn build(timeout: Duration) -> Result<Self, reqwest::Error> {
         facets_sync::run_blocking_in_place(|| {
-            Client::builder()
-                .default_headers(facets_sync::relay_client_default_headers())
-                .timeout(timeout)
-                .redirect(reqwest::redirect::Policy::none())
-                .build()
+            facets_sync::RelayDestination::object_storage_within(timeout).connect_blocking()
         })
         .map(Self)
     }
@@ -589,12 +586,14 @@ impl ObjectBrokerClient {
 
     fn get_json<R: for<'de> Deserialize<'de>>(&self, url: &str) -> Result<R, FilesRuntimeError> {
         self.http.run(|client| {
-            let response = self.authorized(client.get(url)).send().map_err(|error| {
-                object_broker_transport_error(
-                    &error,
-                    facets_runtime_foundation::HttpFailureSite::FilesBrokerGetJsonRequestSend,
-                )
-            })?;
+            let response = client
+                .exchange(self.authorized(client.get(url)))
+                .map_err(|error| {
+                    object_broker_transport_error(
+                        &error,
+                        facets_runtime_foundation::HttpFailureSite::FilesBrokerGetJsonRequestSend,
+                    )
+                })?;
             self.read_response(response)
         })
     }
@@ -605,10 +604,11 @@ impl ObjectBrokerClient {
         R: for<'de> Deserialize<'de>,
     {
         self.http.run(|client| {
-            let response = self
-                .authorized(client.post(format!("{}{}", self.base_url, path)))
-                .json(request)
-                .send()
+            let response = client
+                .exchange(
+                    self.authorized(client.post(format!("{}{}", self.base_url, path)))
+                        .json(request),
+                )
                 .map_err(|error| {
                     object_broker_transport_error(
                         &error,
@@ -685,7 +685,7 @@ impl ObjectBrokerClient {
         for (name, value) in facets_sync::space_request_headers(&signed, false) {
             request = request.header(name, value);
         }
-        request.body(body).send().map_err(|error| {
+        client.exchange(request.body(body)).map_err(|error| {
             object_broker_transport_error(
                 &error,
                 facets_runtime_foundation::HttpFailureSite::FilesBrokerSpaceSignedPostRequestSend,
@@ -732,10 +732,11 @@ impl ObjectBrokerClient {
         request: &T,
     ) -> Result<(), FilesRuntimeError> {
         self.http.run(|client| {
-            let response = self
-                .authorized(client.post(format!("{}{}", self.base_url, path)))
-                .json(request)
-                .send()
+            let response = client
+                .exchange(
+                    self.authorized(client.post(format!("{}{}", self.base_url, path)))
+                        .json(request),
+                )
                 .map_err(|error| object_broker_transport_error(&error,facets_runtime_foundation::HttpFailureSite::FilesBrokerPostWithoutResponseRequestSend))?;
             status_to_result(response, self.config.payload_limits).map(|_| ())
         })

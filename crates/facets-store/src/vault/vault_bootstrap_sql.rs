@@ -54,7 +54,7 @@ pub(crate) fn save_vault_authority_bootstrap_to_connection(
         &vault_id,
         manifest_generation,
         &bootstrap.bootstrap_lineage_id,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::VaultVaultBootstrapSqlSaveVaultAuthorityBootstrapToConnectionCheckClock, prior_cause: None })?,
     )?;
     save_vault_session_checkpoint_to_connection(&transaction, bootstrap.session_checkpoint)?;
@@ -351,7 +351,7 @@ fn rebase_vault_bootstrap_manifest_generation_in_transaction(
            AND manifest_generation = ?4",
         params![
             to_i64(next_manifest_generation, crate::StoreNumericField::VaultVaultBootstrapSqlRebaseVaultBootstrapManifestGenerationInTransactionWriteNextManifestGeneration)?,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::VaultVaultBootstrapSqlRebaseVaultBootstrapManifestGenerationInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::VaultVaultBootstrapSqlRebaseVaultBootstrapManifestGenerationInTransactionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::VaultVaultBootstrapSqlRebaseVaultBootstrapManifestGenerationInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::VaultVaultBootstrapSqlRebaseVaultBootstrapManifestGenerationInTransactionWriteValue)?,
             vault_id,
             to_i64(expected_manifest_generation, crate::StoreNumericField::VaultVaultBootstrapSqlRebaseVaultBootstrapManifestGenerationInTransactionWriteExpectedManifestGeneration)?,
         ],
@@ -385,7 +385,7 @@ fn advance_vault_bootstrap_manifest_generation_in_transaction(
            AND manifest_generation = ?4",
         params![
             to_i64(next_manifest_generation, crate::StoreNumericField::VaultVaultBootstrapSqlAdvanceVaultBootstrapManifestGenerationInTransactionWriteNextManifestGeneration)?,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::VaultVaultBootstrapSqlAdvanceVaultBootstrapManifestGenerationInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::VaultVaultBootstrapSqlAdvanceVaultBootstrapManifestGenerationInTransactionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::VaultVaultBootstrapSqlAdvanceVaultBootstrapManifestGenerationInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::VaultVaultBootstrapSqlAdvanceVaultBootstrapManifestGenerationInTransactionWriteValue)?,
             vault_id,
             to_i64(expected_manifest_generation, crate::StoreNumericField::VaultVaultBootstrapSqlAdvanceVaultBootstrapManifestGenerationInTransactionWriteExpectedManifestGeneration)?,
         ],

@@ -231,7 +231,7 @@ impl crate::FacetsRuntime {
     }
 
     pub fn reread_paid_space_billing_on_return(&self) {
-        let Some(now_unix_ms) = crate::RuntimeUnixClockAccess::now_unix_ms(self) else {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return;
         };
         if self.reread_billing_observed_before(now_unix_ms) {
@@ -561,6 +561,11 @@ impl CourierServiceRuntimeHost for crate::FacetsRuntime {
             facets_crypto::AccountSealedRecordKind::QuickThoughts => {
                 self.shared_surfaces()
                     .publish_quick_thoughts_async(transport)
+                    .await
+            }
+            facets_crypto::AccountSealedRecordKind::Notices => {
+                self.shared_surfaces()
+                    .publish_notices_async(transport)
                     .await
             }
             facets_crypto::AccountSealedRecordKind::DeviceList => {

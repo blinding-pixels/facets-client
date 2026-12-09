@@ -37,7 +37,7 @@ pub(crate) fn replace_file_encryption_frames_to_connection(
         revision_id,
         rendition,
         rows,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::FilesEncryptionFrameSqlReplaceFileEncryptionFramesToConnectionCheckClock, prior_cause: None })?,
     )?;
     transaction.commit()?;
@@ -228,7 +228,7 @@ pub(crate) fn stage_file_encryption_frame_to_connection(
 ) -> Result<(), StoreError> {
     validate_file_ingest_staging_id(&row.file_id)?;
     validate_file_encryption_frame(row)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesEncryptionFrameSqlStageFileEncryptionFrameToConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         r#"

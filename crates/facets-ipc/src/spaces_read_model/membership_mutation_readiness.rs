@@ -172,7 +172,7 @@ async fn membership_work_on_blocking_thread<H: MembershipMutationHost, T: Send +
     work: impl FnOnce(&facets_runtime::FacetsRuntime) -> T + Send + 'static,
 ) -> Result<T, crate::SpaceMembershipMutationResultDto> {
     let runtime_host = std::sync::Arc::clone(host);
-    tokio::task::spawn_blocking(
+    facets_sync::run_blocking(
         facets_runtime::LocalBridgeDispatchAuthority::capture_current(move || {
             work(runtime_host.runtime())
         }),

@@ -14,7 +14,7 @@ pub(crate) fn upsert_file_manifest_tombstone_to_connection(
     let stored = upsert_file_manifest_tombstone_in_connection(
         &transaction,
         &tombstone,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesProviderCleanupTombstoneSqlUpsertFileManifestTombstoneToConnectionCheckClock, prior_cause: None })?,
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesProviderCleanupTombstoneSqlUpsertFileManifestTombstoneToConnectionCheckClock, prior_cause: None })?,
     )?;
     transaction.commit()?;
     Ok(stored)

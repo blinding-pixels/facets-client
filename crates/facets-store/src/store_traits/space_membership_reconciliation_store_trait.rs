@@ -34,6 +34,12 @@ pub trait SpaceMembershipReconciliationStore: Send {
         transition: SpaceMembershipEpochTransition,
     ) -> Result<(), StoreError>;
 
+    fn another_membership_change_holds_space_epoch(
+        &mut self,
+        space_id: &facets_sync::SpaceId,
+        client_mutation_id: &str,
+    ) -> Result<bool, StoreError>;
+
     fn load_space_membership_epoch_transition_candidate(
         &mut self,
         job_id: &str,

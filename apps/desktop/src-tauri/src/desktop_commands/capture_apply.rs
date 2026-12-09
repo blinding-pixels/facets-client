@@ -44,7 +44,7 @@ impl CaptureApplyBridge {
         if entry.window_label != window_label {
             return false;
         }
-        if Instant::now() > entry.expires_at {
+        if facets_clock_entropy::monotonic_now() > entry.expires_at {
             pending.remove(request_id);
             return false;
         }
@@ -94,7 +94,7 @@ impl CaptureApplyBridge {
             || entry.client_mutation_id != client_mutation_id
             || entry.durable_save_in_flight
             || entry.durable_save_confirmed
-            || Instant::now() > entry.expires_at
+            || facets_clock_entropy::monotonic_now() > entry.expires_at
         {
             return Ok(None);
         }

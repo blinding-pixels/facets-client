@@ -101,16 +101,28 @@ pub fn facets_spaces_create_project(
 pub fn facets_spaces_reorder_projects(
     host: &impl CommandHost,
     request: facets_ipc::ReorderSpaceProjectsRequestDto,
-) -> facets_ipc::ReorderSpaceProjectsResponseDto {
+) -> facets_ipc::SpaceProjectMutationResponseDto {
     let response = facets_ipc::reorder_projects(host.runtime(), request);
     present_and_sync(host, [AppRuntimeSurfaceDto::Spaces]);
+    response
+}
+
+pub fn facets_spaces_delete_project(
+    host: &impl CommandHost,
+    request: facets_ipc::DeleteProjectRequestDto,
+) -> facets_ipc::SpaceProjectMutationResponseDto {
+    let response = facets_ipc::delete_project(host.runtime(), request);
+    present_and_sync(
+        host,
+        [AppRuntimeSurfaceDto::Spaces, AppRuntimeSurfaceDto::Home],
+    );
     response
 }
 
 pub fn facets_spaces_forget_space(
     host: &impl CommandHost,
     request: facets_ipc::ForgetSpaceRequestDto,
-) -> facets_ipc::ForgetSpaceResponseDto {
+) -> facets_ipc::SpaceProjectMutationResponseDto {
     let response = facets_ipc::forget_space(host.runtime(), request);
     present(
         host,

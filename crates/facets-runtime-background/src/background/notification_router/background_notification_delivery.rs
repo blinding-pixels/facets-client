@@ -366,7 +366,7 @@ impl BackgroundKernel {
                 return Ok(());
             }
 
-            let cancelled_at = facets_sync::positive_unix_time_ms_result().map_err(|error| {let cause=match error{facets_sync::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_PROVIDER_DENIAL_COMMIT_BEFORE_UNIX_EPOCH,facets_sync::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_PROVIDER_DENIAL_COMMIT_NUMERIC_RANGE,facets_sync::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_PROVIDER_DENIAL_COMMIT_NOT_POSITIVE,};self.store.diagnostics().record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false);BackgroundDenial::Unavailable})?
+            let cancelled_at = facets_clock_entropy::positive_unix_time_ms_result().map_err(|error| {let cause=match error{facets_clock_entropy::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_PROVIDER_DENIAL_COMMIT_BEFORE_UNIX_EPOCH,facets_clock_entropy::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_PROVIDER_DENIAL_COMMIT_NUMERIC_RANGE,facets_clock_entropy::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_PROVIDER_DENIAL_COMMIT_NOT_POSITIVE,};self.store.diagnostics().record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false);BackgroundDenial::Unavailable})?
                 .to_string();
             store
                 .upsert_background_notification_record(NewBackgroundNotificationRecord {

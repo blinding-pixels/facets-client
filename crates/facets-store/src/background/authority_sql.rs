@@ -42,7 +42,7 @@ fn replace_scoped_reminder_intents_in_transaction(
         "DELETE FROM background_reminder_intents WHERE space_id = ?1",
         params![space_id.as_str()],
     )?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::BackgroundAuthoritySqlReplaceScopedReminderIntentsInTransactionCheckClock, prior_cause: None })?;
     for intent in intents {
         transaction.execute(
@@ -155,7 +155,7 @@ fn persist_scheduled_reminder_registration(
     )?;
     validate_reminder_schedule_registration(&registration)?;
 
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::BackgroundAuthoritySqlPersistScheduledReminderRegistrationCheckClock, prior_cause: None })?;
     connection.execute(
         r#"
@@ -335,7 +335,7 @@ fn upsert_background_notification_record_in_transaction(
         validate_required(crate::StoreValidationField::RoutePath, route_path)?;
     }
     validate_background_notification_record(&notification)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::BackgroundAuthoritySqlUpsertBackgroundNotificationRecordInTransactionCheckClock, prior_cause: None })?;
     connection.execute(
         r#"
@@ -469,7 +469,7 @@ pub(crate) fn upsert_background_cleanup_marker_to_connection(
         crate::StoreValidationField::CleanupReason,
         &marker.cleanup_reason,
     )?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::BackgroundAuthoritySqlUpsertBackgroundCleanupMarkerToConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         r#"

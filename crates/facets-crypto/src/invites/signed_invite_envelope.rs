@@ -176,10 +176,8 @@ struct SignedInviteEnvelopeV3 {
 }
 
 pub fn generate_invite_claim_secret_preimage() -> Vec<u8> {
-    use rand_core::{OsRng, RngCore};
-
     let mut secret = vec![0_u8; 32];
-    OsRng.fill_bytes(&mut secret);
+    facets_clock_entropy::fill_bytes(&mut secret);
     secret
 }
 

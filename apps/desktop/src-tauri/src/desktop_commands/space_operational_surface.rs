@@ -51,7 +51,7 @@ pub(super) async fn facets_space_operational_surface_apply_mutation(
     window: tauri::WebviewWindow,
     request: facets_ipc::ApplySpaceOperationalMutationRequestDto,
 ) -> facets_ipc::SpaceOperationalSurfaceMutationResultDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let fallback_space_id = request.space_id.clone();
     let host = DesktopCommandHost::for_window(&app, &window);
     let response = crate::shell::run_host_refresh_on_blocking_thread(

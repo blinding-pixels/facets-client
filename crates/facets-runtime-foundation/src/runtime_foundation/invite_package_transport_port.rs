@@ -32,6 +32,7 @@ pub struct InviteRelayEnvelopePackageUpload {
     pub recipient_facets_account_id: Option<String>,
     pub recipient_authority_generation: Option<u64>,
     pub recipient_assertion_sha256: Option<String>,
+    pub inviter_wake_address: Option<String>,
 }
 
 impl fmt::Debug for InviteRelayEnvelopePackageUpload {

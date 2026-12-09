@@ -82,6 +82,15 @@ pub trait AuthorityChecksRuntimeHost:
         body: String,
         invite_details: Option<crate::InviteHomeNotificationDetails>,
     ) -> Result<(), crate::BackgroundDenial>;
+    fn authority_checks_member_presentation(
+        &self,
+        store: &mut dyn crate::LocalRuntimeStore,
+        binding: &facets_runtime_foundation::RuntimeAccountBinding,
+        member: &facets_store::StoredSpaceMemberAuthorityRecord,
+    ) -> Result<
+        facets_runtime_foundation::runtime_foundation::member_presentation_contracts::MemberPresentation,
+        facets_store::StoreError,
+    >;
 }
 
 use crate::runtime_foundation::command_status::{LocalRuntimeState, RuntimeCommandReport};
@@ -161,24 +170,33 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
             );
             return;
         };
-        let inviter = match store.load_delivered_invite_relay_material(invite_id) {
-            Ok(material) => material.and_then(|material| material.inviter_display_name),
+        let material = match store.load_delivered_invite_relay_material(invite_id) {
+            Ok(material) => material,
             Err(error) => {
                 self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE, crate::RuntimeDiagnosticErrorClass::SYNC_SOURCE_AUTHORITY_INVITE_RECEIVED_NOTIFICATION_RELAY_MATERIAL_LOAD, { self.diagnostics.record_store_error_causes(crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE, &error); facets_runtime_foundation::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&error) }, false);
                 None
             }
         };
         drop(store);
+        let (inviter, display_space_name) = material.map_or((None, None), |material| {
+            (
+                material.inviter_display_name,
+                Some(material.space_display_name),
+            )
+        });
         if let Err(denial) = self.host.background_enqueue_product_notification(
             format!("space-invite-received:{invite_id}"),
             None,
             Some("/spaces".to_string()),
-            inviter.map_or_else(
+            inviter.as_ref().map_or_else(
                 || "You have a new invite".to_string(),
                 |inviter| format!("{inviter} invited you to a Space"),
             ),
             "Open Facets to accept or decline.".to_string(),
-            None,
+            Some(InviteHomeNotificationDetails {
+                display_space_name,
+                member_name: inviter,
+            }),
         ) {
             self.diagnostics.record_runtime_local_failure(
                 "invite-discovery",
@@ -244,27 +262,64 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
         }
     }
 
-    pub fn background_enqueue_invite_processed_notification(&self, invite_id: &str) {
+    pub fn background_enqueue_named_joiner_notifications(&self, account_subjects: &[String]) {
+        let binding = match self.authority.required_account_binding() {
+            Ok(binding) => binding,
+            Err(error) => {
+                return self.record_invite_processed_notification_failure(error.diagnostic_class())
+            }
+        };
         let Ok(mut store) = self
             .store
             .main_store_handle_lock_or_record_failure(self.diagnostics)
         else {
-            self.diagnostics.record_runtime_local_failure(
-                "invite-claim-processing",
-                crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE,
+            return self.record_invite_processed_notification_failure(
                 crate::RuntimeDiagnosticErrorClass::STORE_UNAVAILABLE,
-                false,
             );
-            return;
         };
-        let Some(invite) = (match store.load_invite_authority_record(invite_id) {
-            Ok(invite) => invite,
+        let invites = match store
+            .load_claimed_invite_authority_summaries_for_inviter_account(&binding.account_id)
+        {
+            Ok(invites) => invites,
+            Err(error) => return self.record_invite_processed_notification_store_error(&error),
+        };
+        drop(store);
+        for invite in invites.iter().filter(|invite| {
+            invite.invite_state == facets_store::InviteState::Claimed
+                && invite
+                    .intended_recipient_binding
+                    .account_subject
+                    .as_ref()
+                    .is_some_and(|subject| account_subjects.contains(subject))
+        }) {
+            self.background_enqueue_invite_processed_notification(&invite.invite_id);
+        }
+    }
+
+    pub fn background_enqueue_invite_processed_notification(&self, invite_id: &str) {
+        let binding = match self.authority.required_account_binding() {
+            Ok(binding) => binding,
             Err(error) => {
-                self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE, crate::RuntimeDiagnosticErrorClass::SYNC_SOURCE_AUTHORITY_INVITE_AUTHORITY_NOTIFICATION_LOAD, { self.diagnostics.record_store_error_causes(crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE, &error); facets_runtime_foundation::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&error) }, false);
-                None
+                return self.record_invite_processed_notification_failure(error.diagnostic_class())
             }
-        }) else {
-            return;
+        };
+        let Ok(mut store) = self
+            .store
+            .main_store_handle_lock_or_record_failure(self.diagnostics)
+        else {
+            return self.record_invite_processed_notification_failure(
+                crate::RuntimeDiagnosticErrorClass::STORE_UNAVAILABLE,
+            );
+        };
+        let invite = match store.load_invite_authority_record(invite_id) {
+            Ok(Some(invite)) => invite,
+            Ok(None) => return,
+            Err(error) => return self.record_invite_processed_notification_store_error(&error),
+        };
+        let member_name = match self.joined_member_name(store.as_mut(), &binding, &invite) {
+            Ok(Some(name)) => name,
+            Ok(None) => return,
+            Err(error) => return self.record_invite_processed_notification_store_error(&error),
         };
         let display_space_name = invite_notification_space_name(
             self.diagnostics,
@@ -273,7 +328,6 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
             &invite.space_id,
         );
         drop(store);
-        let member_name = "New member".to_string();
         if let Err(denial) = self.host.background_enqueue_product_notification(
             format!("space-invite-processed:{invite_id}"),
             Some(invite.space_id.clone()),
@@ -285,13 +339,59 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
                 member_name: Some(member_name),
             }),
         ) {
-            self.diagnostics.record_runtime_local_failure(
-                "invite-claim-processing",
-                crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE,
-                denial.diagnostic_class(),
-                false,
-            );
+            self.record_invite_processed_notification_failure(denial.diagnostic_class());
         }
+    }
+
+    fn joined_member_name(
+        &self,
+        store: &mut dyn crate::LocalRuntimeStore,
+        binding: &facets_runtime_foundation::RuntimeAccountBinding,
+        invite: &facets_store::StoredInviteAuthorityRecord,
+    ) -> Result<Option<String>, facets_store::StoreError> {
+        let Some(subject) = invite.intended_recipient_binding.account_subject.as_deref() else {
+            return Ok(None);
+        };
+        if store.load_member_profile(subject)?.is_none() {
+            return Ok(None);
+        }
+        let Some(member) = store
+            .load_space_member_authority_records(&invite.space_id)?
+            .into_iter()
+            .find(|member| {
+                member.account_subject == subject
+                    && member.membership_state == facets_store::SpaceMembershipState::Active
+                    && member.pre_admitted_until_unix_ms.is_none()
+            })
+        else {
+            return Ok(None);
+        };
+        let shown = self
+            .host
+            .authority_checks_member_presentation(store, binding, &member)?;
+        Ok(shown.name)
+    }
+
+    fn record_invite_processed_notification_store_error(&self, error: &facets_store::StoreError) {
+        self.diagnostics.record_store_error_causes(
+            crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE,
+            error,
+        );
+        self.record_invite_processed_notification_failure(
+            facets_runtime_foundation::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(error),
+        );
+    }
+
+    fn record_invite_processed_notification_failure(
+        &self,
+        class: crate::RuntimeDiagnosticErrorClass,
+    ) {
+        self.diagnostics.record_runtime_local_failure(
+            "invite-claim-processing",
+            crate::RuntimeDiagnosticStage::INVITE_NOTIFICATION_ENQUEUE,
+            class,
+            false,
+        );
     }
 }
 

@@ -126,7 +126,7 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                 )
             }
         };
-        let catchup = tokio::time::timeout(
+        let catchup = facets_clock_entropy::timeout(
             RecoveryWallBudget::wall_budget(),
             self.host
                 .advance_next_authority_frontier_for_sync_progress_with_transport_async(
@@ -153,7 +153,7 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                 | Catchup::AuthorityControlPending { .. },
             )) => SpaceSyncStep::Waiting(facets_sync::Wake::Retry),
             Ok(Err(handoff)) => SpaceSyncStep::Handoff(handoff),
-            Err(tokio::time::error::Elapsed { .. }) => {
+            Err(facets_clock_entropy::Elapsed { .. }) => {
                 self.host.spaces_record_sync_progress_fixed_cause(
                     crate::RuntimeDiagnosticStage::SYNC_RECOVERY_AUTHORITY_FRONTIER_TIMEOUT,
                     crate::RuntimeDiagnosticErrorClass::SYNC_PROGRESS_TIMEOUT,
@@ -188,7 +188,7 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                 )
             }
         };
-        let reconciliation = tokio::time::timeout(
+        let reconciliation = facets_clock_entropy::timeout(
             RecoveryWallBudget::wall_budget(),
             self.drain_pending_space_membership_reconciliation_for_sync_progress_with_transport_async(
                 &grant,
@@ -205,7 +205,7 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                 .observe_membership_grant_after_recovery(&grant, now_unix_ms)
                 .unwrap_or(SpaceSyncStep::Progressed { follow_up: false }),
             Ok(Err(handoff)) => SpaceSyncStep::Handoff(handoff),
-            Err(tokio::time::error::Elapsed { .. }) => {
+            Err(facets_clock_entropy::Elapsed { .. }) => {
                 self.host.spaces_record_sync_progress_fixed_cause(
                     crate::RuntimeDiagnosticStage::MEMBERSHIP_RECONCILIATION_TIMEOUT,
                     crate::RuntimeDiagnosticErrorClass::SYNC_PROGRESS_TIMEOUT,
@@ -484,7 +484,7 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
         let proof_window_elapsed = self
             .host
             .spaces_removal_proof_window_elapsed(now_unix_ms, first_observed);
-        let removal = tokio::time::timeout(
+        let removal = facets_clock_entropy::timeout(
             RecoveryWallBudget::wall_budget(),
             crate::spaces::RuntimeSpaces::lifecycle_complete_removed_member_catchup_for_sync_progress_with_transport_async(
                 self,
@@ -504,7 +504,7 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                 RemovedMemberCatchupPendingReason::EntitledReplay
             }
             Ok(Err(handoff)) => return SpaceSyncStep::Handoff(handoff),
-            Err(tokio::time::error::Elapsed { .. }) => {
+            Err(facets_clock_entropy::Elapsed { .. }) => {
                 crate::spaces::RuntimeSpaces::lifecycle_record_removed_member_catchup_timeout(
                     self,
                     crate::RuntimeDiagnosticStage::SYNC_RECOVERY_REMOVED_MEMBER_CATCHUP_TIMEOUT,

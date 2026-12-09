@@ -1,6 +1,6 @@
 [package]
 name = "facets-desktop"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2021"
 publish = false
 
@@ -16,6 +16,7 @@ async-trait = "0.1"
 arboard = { version = "3.7.0", default-features = false, features = ["image-data"] }
 bip39 = "2"
 facets-bridge = { path = "../../../crates/facets-bridge", features = ["specta-types"] }
+facets-clock-entropy = { path = "../../../crates/facets-clock-entropy" }
 facets-dispatch = { path = "../../../crates/facets-dispatch" }
 facets-host = { path = "../../../crates/facets-host", features = ["specta-types"] }
 facets-ipc = { path = "../../../crates/facets-ipc", features = ["capture-onnx", "specta-types"] }

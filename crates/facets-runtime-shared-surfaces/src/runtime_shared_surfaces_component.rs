@@ -1,6 +1,8 @@
 #[path = "shared_surfaces/home_capture.rs"]
 pub(crate) mod home_capture;
 pub(crate) use facets_runtime_foundation::runtime_foundation::host_mutations;
+#[path = "shared_surfaces/notices_publication.rs"]
+pub(crate) mod notices_publication;
 #[path = "shared_surfaces/operational_records.rs"]
 pub(crate) mod operational_records;
 #[path = "shared_surfaces/operational_text.rs"]
@@ -77,4 +79,6 @@ pub trait SharedSurfacesRuntimeHost:
         facets_runtime_foundation::runtime_foundation::spaces_read_model_query_vocabulary::QuerySpacesReadModelResponse,
         RuntimeStoreAccessError,
     >;
+
+    fn show_arrived_notices(&self, notices: Vec<facets_store::AccountNotification>);
 }

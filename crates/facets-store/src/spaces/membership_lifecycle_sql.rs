@@ -22,7 +22,7 @@ pub(crate) fn record_membership_lifecycle_evidence_in_connection(
     evidence: NewMembershipLifecycleEvidence,
 ) -> Result<StoredMembershipLifecycleEvidence, StoreError> {
     validate_new_membership_lifecycle_evidence(&evidence)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesMembershipLifecycleSqlRecordMembershipLifecycleEvidenceInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesMembershipLifecycleSqlRecordMembershipLifecycleEvidenceInConnectionCheckClock, prior_cause: None })?;
     let existing = load_membership_lifecycle_evidence_from_connection(
         connection,
         &evidence.space_id,
@@ -210,7 +210,7 @@ pub(crate) fn move_unfinished_recipient_lifecycle_to_welcome_epoch_in_connection
             to_i64(welcome_epoch, crate::StoreNumericField::SpacesMembershipLifecycleSqlMoveUnfinishedRecipientLifecycleToWelcomeEpochInConnectionWriteWelcomeEpoch)?,
             MembershipLifecycleObserverRole::Recipient.as_str(),
             i64::from(MembershipLifecycleMilestone::Terminal as u16),
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesMembershipLifecycleSqlMoveUnfinishedRecipientLifecycleToWelcomeEpochInConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::SpacesMembershipLifecycleSqlMoveUnfinishedRecipientLifecycleToWelcomeEpochInConnectionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesMembershipLifecycleSqlMoveUnfinishedRecipientLifecycleToWelcomeEpochInConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::SpacesMembershipLifecycleSqlMoveUnfinishedRecipientLifecycleToWelcomeEpochInConnectionWriteValue)?,
         ],
     )?;
     Ok(())

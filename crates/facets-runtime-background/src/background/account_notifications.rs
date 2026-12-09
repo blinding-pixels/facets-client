@@ -33,8 +33,8 @@ impl LocalSpaceNoticeKind {
 
 pub use facets_runtime_foundation::runtime_foundation::background_delivery_contracts::ConflictingCarrierNotificationDetails;
 
-fn current_iso_timestamp() -> Result<String, crate::RuntimeDiagnosticErrorClass> {
-    OffsetDateTime::from(facets_sync::system_time_now()).format(&Rfc3339).map_err(|error| {
+pub(super) fn current_iso_timestamp() -> Result<String, crate::RuntimeDiagnosticErrorClass> {
+    OffsetDateTime::from(facets_clock_entropy::wall_now()).format(&Rfc3339).map_err(|error| {
  if matches!(error,time::error::Format::InsufficientTypeInformation {..}) { crate::RuntimeDiagnosticErrorClass::NOTIFICATION_TIMESTAMP_FORMAT_INFORMATION_MISSING }
  else if let time::error::Format::InvalidComponent(component) = &error {
   if *component == "year" { crate::RuntimeDiagnosticErrorClass::NOTIFICATION_TIMESTAMP_FORMAT_YEAR_INVALID } else if *component == "offset_second" { crate::RuntimeDiagnosticErrorClass::NOTIFICATION_TIMESTAMP_FORMAT_OFFSET_SECOND_INVALID } else { crate::RuntimeDiagnosticErrorClass::NOTIFICATION_TIMESTAMP_FORMAT_COMPONENT_UNKNOWN }
@@ -44,7 +44,8 @@ fn current_iso_timestamp() -> Result<String, crate::RuntimeDiagnosticErrorClass>
 })
 }
 
-const INVITE_NOTIFICATION_REASONS: [&str; 5] = [
+const INVITE_NOTIFICATION_REASONS: [&str; 6] = [
+    "space-invite-received",
     "space-invite-accepted",
     "space-invite-processed",
     "space-invite-expired",

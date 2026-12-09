@@ -8,6 +8,7 @@ use super::{
 };
 
 struct BlockingMembershipRequest {
+    http: facets_sync::BlockingRelayHttp,
     request: reqwest::blocking::RequestBuilder,
     diagnostics: Arc<RuntimeDiagnosticsRecorder>,
     space_id: facets_sync::SpaceId,
@@ -27,7 +28,7 @@ pub struct BlockingEpochReservationClient {
 impl BlockingMembershipPreflightClient {
     pub fn prepare(
         diagnostics: Arc<RuntimeDiagnosticsRecorder>,
-        client: &reqwest::blocking::Client,
+        client: &facets_sync::BlockingRelayHttp,
         config: &facets_sync::RelayClientConfig,
         space_id: &facets_sync::SpaceId,
         request: facets_sync::SpaceAdmissionPreflightRequest,
@@ -50,8 +51,8 @@ impl BlockingMembershipPreflightTransport for BlockingMembershipPreflightClient 
     ) -> Result<facets_sync::SpaceAdmissionPreflightResponse, facets_sync::RelayClientError> {
         let client = self.0;
         let response = client
-            .request
-            .send()
+            .http
+            .exchange(client.request)
             .map_err(facets_sync::RelayClientError::from_reqwest_transport)?;
         let status = response.status().as_u16();
         let body = read_limited_blocking_relay_response(
@@ -73,7 +74,7 @@ impl BlockingMembershipPreflightTransport for BlockingMembershipPreflightClient 
 impl BlockingMembershipReconciliationClient {
     pub fn prepare(
         diagnostics: Arc<RuntimeDiagnosticsRecorder>,
-        client: &reqwest::blocking::Client,
+        client: &facets_sync::BlockingRelayHttp,
         config: &facets_sync::RelayClientConfig,
         space_id: &facets_sync::SpaceId,
         request: facets_sync::SpaceMembershipReconciliationRequest,
@@ -97,8 +98,8 @@ impl BlockingMembershipReconciliationTransport for BlockingMembershipReconciliat
     {
         let client = self.0;
         let response = client
-            .request
-            .send()
+            .http
+            .exchange(client.request)
             .map_err(facets_sync::RelayClientError::from_reqwest_transport)?;
         let status = response.status().as_u16();
         let body = read_limited_blocking_relay_response(
@@ -127,7 +128,7 @@ impl BlockingMembershipReconciliationTransport for BlockingMembershipReconciliat
 impl BlockingAdmissionDocumentPartsUploadClient {
     pub fn prepare(
         diagnostics: Arc<RuntimeDiagnosticsRecorder>,
-        client: &reqwest::blocking::Client,
+        client: &facets_sync::BlockingRelayHttp,
         config: &facets_sync::RelayClientConfig,
         space_id: &facets_sync::SpaceId,
         request: &facets_sync::SpaceAdmissionDocumentPartsUploadRequest,
@@ -151,8 +152,8 @@ impl BlockingAdmissionDocumentPartsUploadTransport for BlockingAdmissionDocument
     {
         let client = self.0;
         let response = client
-            .request
-            .send()
+            .http
+            .exchange(client.request)
             .map_err(facets_sync::RelayClientError::from_reqwest_transport)?;
         let status = response.status().as_u16();
         let body = read_limited_blocking_relay_response(
@@ -174,7 +175,7 @@ impl BlockingAdmissionDocumentPartsUploadTransport for BlockingAdmissionDocument
 impl BlockingEpochReservationClient {
     pub fn prepare(
         diagnostics: Arc<RuntimeDiagnosticsRecorder>,
-        client: &reqwest::blocking::Client,
+        client: &facets_sync::BlockingRelayHttp,
         config: &facets_sync::RelayClientConfig,
         space_id: &facets_sync::SpaceId,
         request: facets_sync::ScopeEpochReservationRequest,
@@ -203,8 +204,8 @@ impl BlockingEpochReservationTransport for BlockingEpochReservationClient {
             requested_stream_ids,
         } = self;
         let response = client
-            .request
-            .send()
+            .http
+            .exchange(client.request)
             .map_err(facets_sync::RelayClientError::from_reqwest_transport)?;
         let status = response.status().as_u16();
         let body = read_limited_blocking_relay_response(
@@ -237,7 +238,7 @@ fn membership_request_url_refusal<E: std::error::Error>(
 
 fn prepare_blocking_membership_request(
     diagnostics: Arc<RuntimeDiagnosticsRecorder>,
-    client: &reqwest::blocking::Client,
+    client: &facets_sync::BlockingRelayHttp,
     config: &facets_sync::RelayClientConfig,
     space_id: &facets_sync::SpaceId,
     operation: &str,
@@ -276,6 +277,7 @@ fn prepare_blocking_membership_request(
         http_request = http_request.header(name, value);
     }
     Ok(BlockingMembershipRequest {
+        http: client.clone(),
         request: http_request,
         diagnostics,
         space_id: space_id.clone(),

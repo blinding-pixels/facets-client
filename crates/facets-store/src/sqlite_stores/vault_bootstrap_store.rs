@@ -232,7 +232,7 @@ impl VaultBootstrapAuthorityStore for SqlcipherVaultBootstrapStore {
             }
             return Ok(existing);
         }
-        let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SqliteStoresVaultBootstrapStoreInitializeVaultBootstrapProfileCheckClock, prior_cause: None })?;
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SqliteStoresVaultBootstrapStoreInitializeVaultBootstrapProfileCheckClock, prior_cause: None })?;
         self.connection.execute(
             "INSERT INTO vault_bootstrap_profile (
                 singleton_id,
@@ -288,7 +288,7 @@ impl VaultBootstrapAuthorityStore for SqlcipherVaultBootstrapStore {
             .committed_generation
             .checked_add(1)
             .ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SqliteStoresVaultBootstrapStoreStageVaultBootstrapManifestCheckCommittedGeneration, prior_cause: None })?;
-        let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field:
                 crate::StoreNumericField::SqliteStoresVaultBootstrapStoreStageVaultBootstrapManifestCheckClock, prior_cause: None })?;
         transaction.execute(
@@ -409,7 +409,7 @@ impl VaultBootstrapAuthorityStore for SqlcipherVaultBootstrapStore {
                AND main_store_applied_generation IS NULL",
             params![
                 to_i64(generation, crate::StoreNumericField::SqliteStoresVaultBootstrapStoreMarkPendingVaultBootstrapManifestMainStoreAppliedWriteGeneration)?,
-                to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SqliteStoresVaultBootstrapStoreMarkPendingVaultBootstrapManifestMainStoreAppliedCheckClock, prior_cause: None })?, crate::StoreNumericField::SqliteStoresVaultBootstrapStoreMarkPendingVaultBootstrapManifestMainStoreAppliedWriteValue)?
+                to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SqliteStoresVaultBootstrapStoreMarkPendingVaultBootstrapManifestMainStoreAppliedCheckClock, prior_cause: None })?, crate::StoreNumericField::SqliteStoresVaultBootstrapStoreMarkPendingVaultBootstrapManifestMainStoreAppliedWriteValue)?
             ],
         )?;
         if changed != 1 {
@@ -457,7 +457,7 @@ impl VaultBootstrapAuthorityStore for SqlcipherVaultBootstrapStore {
                 cause: crate::StoreVaultAuthorityCause::Direct,
             });
         }
-        let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field:
                 crate::StoreNumericField::SqliteStoresVaultBootstrapStoreCommitVaultBootstrapManifestCheckClock, prior_cause: None })?;
         let changed = transaction.execute(
@@ -519,7 +519,7 @@ impl VaultBootstrapAuthorityStore for SqlcipherVaultBootstrapStore {
 
         transaction.execute("DELETE FROM vault_root_wraps", [])?;
         transaction.execute("DELETE FROM vault_bootstrap_manifests", [])?;
-        let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SqliteStoresVaultBootstrapStoreResetInterruptedBootstrapCheckClock, prior_cause: None })?;
         let changed = transaction.execute(
             "UPDATE vault_bootstrap_profile
@@ -545,7 +545,7 @@ impl VaultBootstrapAuthorityStore for SqlcipherVaultBootstrapStore {
 
     fn begin_vault_bootstrap_transfer(&mut self) -> Result<(), StoreError> {
         measure_store_call!();
-        let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field:
                 crate::StoreNumericField::SqliteStoresVaultBootstrapStoreBeginVaultBootstrapTransferCheckClock, prior_cause: None })?;
         let changed = self.connection.execute(
@@ -588,7 +588,7 @@ impl VaultBootstrapAuthorityStore for SqlcipherVaultBootstrapStore {
         }
         transaction.execute("DELETE FROM vault_root_wraps", [])?;
         transaction.execute("DELETE FROM vault_bootstrap_manifests", [])?;
-        let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SqliteStoresVaultBootstrapStoreDiscardUnappliedVaultBootstrapTransferCheckClock, prior_cause: None })?;
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SqliteStoresVaultBootstrapStoreDiscardUnappliedVaultBootstrapTransferCheckClock, prior_cause: None })?;
         let changed = transaction.execute(
             "UPDATE vault_bootstrap_profile
              SET committed_generation = 0,

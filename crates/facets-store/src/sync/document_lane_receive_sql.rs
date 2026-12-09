@@ -1096,7 +1096,7 @@ fn insert_document_route_receipt_in_transaction(
                 .transpose()?,
             receipt.settlement.as_str(),
             to_i64(receipt.protected_body_bytes, crate::StoreNumericField::SyncDocumentLaneReceiveSqlInsertDocumentRouteReceiptInTransactionWriteReceiptProtectedBodyBytes)?,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentLaneReceiveSqlInsertDocumentRouteReceiptInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentLaneReceiveSqlInsertDocumentRouteReceiptInTransactionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentLaneReceiveSqlInsertDocumentRouteReceiptInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentLaneReceiveSqlInsertDocumentRouteReceiptInTransactionWriteValue)?,
         ],
     )?;
     Ok(())
@@ -2296,7 +2296,7 @@ fn advance_document_route_cursor_in_transaction(
            AND history_generation = ?5",
         params![
             to_i64(cursor, crate::StoreNumericField::SyncDocumentLaneReceiveSqlAdvanceDocumentRouteCursorInTransactionWriteCursor)?,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentLaneReceiveSqlAdvanceDocumentRouteCursorInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentLaneReceiveSqlAdvanceDocumentRouteCursorInTransactionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentLaneReceiveSqlAdvanceDocumentRouteCursorInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentLaneReceiveSqlAdvanceDocumentRouteCursorInTransactionWriteValue)?,
             scope_id.as_str(),
             lane_id,
             history_generation,
@@ -2389,7 +2389,7 @@ pub(crate) fn save_sync_relay_history_generation_to_connection(
             scope_id.as_str(),
             stream_id,
             history_generation,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentLaneReceiveSqlSaveSyncRelayHistoryGenerationToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentLaneReceiveSqlSaveSyncRelayHistoryGenerationToConnectionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentLaneReceiveSqlSaveSyncRelayHistoryGenerationToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentLaneReceiveSqlSaveSyncRelayHistoryGenerationToConnectionWriteValue)?,
         ],
     )?;
     transaction.execute(

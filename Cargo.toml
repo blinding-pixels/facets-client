@@ -5,6 +5,7 @@ members = [
   "crates/facets-authority-judge",
   "crates/facets-bridge",
   "crates/facets-capture-parser",
+  "crates/facets-clock-entropy",
   "crates/facets-crypto",
   "crates/facets-dispatch",
   "crates/facets-files-tree",

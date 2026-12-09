@@ -117,7 +117,7 @@ pub(super) fn cancelled_notification_from_existing(
         dismissed_at: None,
         clicked_at: None,
         cancelled_at: Some(
-            facets_sync::positive_unix_time_ms_result().map_err(|error| {let cause=match error{facets_sync::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_EXISTING_CANCELLATION_BEFORE_UNIX_EPOCH,facets_sync::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_EXISTING_CANCELLATION_NUMERIC_RANGE,facets_sync::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_EXISTING_CANCELLATION_NOT_POSITIVE,};diagnostics.record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false);BackgroundDenial::Unavailable})?
+            facets_clock_entropy::positive_unix_time_ms_result().map_err(|error| {let cause=match error{facets_clock_entropy::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_EXISTING_CANCELLATION_BEFORE_UNIX_EPOCH,facets_clock_entropy::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_EXISTING_CANCELLATION_NUMERIC_RANGE,facets_clock_entropy::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_EXISTING_CANCELLATION_NOT_POSITIVE,};diagnostics.record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false);BackgroundDenial::Unavailable})?
                 .to_string(),
         ),
     }))

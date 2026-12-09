@@ -139,7 +139,7 @@ pub(crate) fn reset_closed_file_upload_session_if_current_to_connection(
             cause: crate::StoreFileMaterializationCause::Direct,
         });
     }
-    let updated_at_unix_ms = facets_sync::positive_unix_time_ms()
+    let updated_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
         .ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesFileUploadJobTransitionsResetClosedFileUploadSessionIfCurrentToConnectionCheckClock, prior_cause: None })?
         .max(expected_updated_at_unix_ms.saturating_add(1));
     let updated = transaction.execute(
@@ -201,7 +201,7 @@ fn update_file_upload_job_if_current_in_transaction(
             cause: crate::StoreFileMaterializationCause::Direct,
         });
     }
-    let updated_at_unix_ms = facets_sync::positive_unix_time_ms()
+    let updated_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
         .ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesFileUploadJobTransitionsUpdateFileUploadJobIfCurrentInTransactionCheckClock, prior_cause: None })?
         .max(expected_updated_at_unix_ms.saturating_add(1));
     let updated = transaction.execute(
@@ -330,7 +330,7 @@ pub(crate) fn gate_file_ingest_abandon_if_safe_to_connection(
         .max()
         .unwrap_or(0)
         .saturating_add(1)
-        .max(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesFileUploadJobTransitionsGateFileIngestAbandonIfSafeToConnectionCheckClock, prior_cause: None })?);
+        .max(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesFileUploadJobTransitionsGateFileIngestAbandonIfSafeToConnectionCheckClock, prior_cause: None })?);
     for (job, already_gated) in jobs {
         if already_gated {
             continue;
@@ -371,7 +371,7 @@ pub(crate) fn release_file_upload_jobs_parked_for_failure_to_connection(
     connection: &Connection,
     parked_failure: &str,
 ) -> Result<u64, StoreError> {
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesFileUploadJobTransitionsReleaseFileUploadJobsParkedForFailureToConnectionCheckClock, prior_cause: None })?;
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesFileUploadJobTransitionsReleaseFileUploadJobsParkedForFailureToConnectionCheckClock, prior_cause: None })?;
     let released = connection.execute(
         "UPDATE file_upload_jobs
          SET next_retry_after_unix_ms = NULL,
@@ -392,7 +392,7 @@ pub(crate) fn fail_closed_upload_jobs_for_discarded_file_tree_create_in_transact
     transaction: &Transaction<'_>,
     file_id: &str,
 ) -> Result<(), StoreError> {
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesFileUploadJobTransitionsFailClosedUploadJobsForDiscardedFileTreeCreateInTransactionCheckClock, prior_cause: None })?;
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::FilesFileUploadJobTransitionsFailClosedUploadJobsForDiscardedFileTreeCreateInTransactionCheckClock, prior_cause: None })?;
     transaction.execute(
         "UPDATE file_upload_jobs
          SET state = ?1,

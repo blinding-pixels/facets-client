@@ -151,7 +151,7 @@ pub(crate) fn reserve_document_lane_sequence_in_transaction(
         0,
         author_device_id,
         lane_sequence,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SyncSyncLaneStateSqlReserveDocumentLaneSequenceInTransactionCheckClock, prior_cause: None })?,
     )
 }
@@ -530,7 +530,7 @@ pub(crate) fn confirm_lane_publication_in_transaction(
             cause: crate::StoreSyncAuthorityCause::Direct,
         });
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SyncSyncLaneStateSqlConfirmLanePublicationInTransactionCheckClock, prior_cause: None })?;
     let existing = transaction
         .query_row(
@@ -911,7 +911,7 @@ pub(crate) fn record_authenticated_native_lane_observations_to_connection(
     }
     let transaction =
         connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSyncLaneStateSqlRecordAuthenticatedNativeLaneObservationsToConnectionCheckClock, prior_cause: None })?;
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSyncLaneStateSqlRecordAuthenticatedNativeLaneObservationsToConnectionCheckClock, prior_cause: None })?;
     for (author_device_id, lane_sequence) in observations {
         validate_device_id(author_device_id)?;
         if *lane_sequence == 0 {
@@ -1134,7 +1134,7 @@ pub(crate) fn seed_joiner_native_receive_lane_baseline_in_transaction(
     {
         return Err(StoreError::JoinerBaselineCoverageInvalid);
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SyncSyncLaneStateSqlSeedJoinerNativeReceiveLaneBaselineInTransactionCheckClock, prior_cause: None })?;
     transaction.execute(
         "INSERT INTO sync_native_receive_frontiers
@@ -1275,7 +1275,7 @@ fn insert_native_receive_frontier_and_receipt_in_transaction(
     body_identity: &str,
     settlement: ReceiptSettlement,
 ) -> Result<(), StoreError> {
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::SyncSyncLaneStateSqlInsertNativeReceiveFrontierAndReceiptInTransactionCheckClock, prior_cause: None })?;
     transaction.execute(
@@ -1544,7 +1544,7 @@ pub(crate) fn settle_unconfirmed_lane_debt_for_scope_in_transaction(
            AND confirmed_sequence < highest_allocated_sequence",
         params![
             scope_id.as_str(),
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSyncLaneStateSqlSettleUnconfirmedLaneDebtForScopeInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncSyncLaneStateSqlSettleUnconfirmedLaneDebtForScopeInTransactionWriteValue)?
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSyncLaneStateSqlSettleUnconfirmedLaneDebtForScopeInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncSyncLaneStateSqlSettleUnconfirmedLaneDebtForScopeInTransactionWriteValue)?
         ],
     )?;
     Ok(())

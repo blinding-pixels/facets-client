@@ -340,7 +340,7 @@ impl<H: crate::sync::SyncAuthorityProgressionHost>
         update_path_present: bool,
         retired_by_own_device: bool,
     ) -> Result<AuthenticatedTerminalSelfRemovalCommit, MlsArtifactReceiveError> {
-        let now = facets_sync::positive_unix_time_ms().ok_or(MlsArtifactReceiveError::Store(
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or(MlsArtifactReceiveError::Store(
             StoreError::NumericRange { field: facets_store::StoreNumericField::SyncSpaceMembershipMlsArtifactTransportAuthenticateTerminalSelfRemovalCommitCheckClock, prior_cause: None }.into(),
         ))?;
         let proof = AuthenticatedTerminalSelfRemovalCommit::from_validated_self_removal_commit(
@@ -498,15 +498,13 @@ impl<H: crate::sync::SyncAuthorityProgressionHost>
             )?,
         };
         let installed_at_unix_ms =
-            self.host
-                .now_unix_ms()
-                .ok_or(MlsArtifactReceiveError::Store(
-                    StoreError::NumericRange {
-                        field: facets_store::StoreNumericField::SyncJoinerWelcomeInstallCheckClock,
-                        prior_cause: None,
-                    }
-                    .into(),
-                ))?;
+            facets_clock_entropy::positive_unix_time_ms().ok_or(MlsArtifactReceiveError::Store(
+                StoreError::NumericRange {
+                    field: facets_store::StoreNumericField::SyncJoinerWelcomeInstallCheckClock,
+                    prior_cause: None,
+                }
+                .into(),
+            ))?;
         let mut store = self
             .store
             .main_store_handle_lock_or_record_unavailable(self.diagnostics)

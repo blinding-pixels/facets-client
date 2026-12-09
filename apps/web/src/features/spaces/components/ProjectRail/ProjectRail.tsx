@@ -1,13 +1,16 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import type { ProjectRailItem } from "../../types";
 import { BusyButton } from "../../../../ui/BusyButton";
+import { ModalDialog } from "../../../../ui/ModalDialog";
 
 interface ProjectRailProps {
   activeProjectId: string | null;
   canReorder?: boolean;
   instructionText: string;
+  isDeleting?: boolean;
   isReordering: boolean;
   items: ProjectRailItem[];
+  onDeleteProject?: () => Promise<void>;
   onMoveProject: (direction: "left" | "right") => void;
   onSelectProject: (projectId: string) => void;
   parentSpaceLabel: string;
@@ -23,8 +26,10 @@ export const ProjectRail = ({
   activeProjectId,
   canReorder = true,
   instructionText,
+  isDeleting = false,
   isReordering,
   items,
+  onDeleteProject,
   onMoveProject,
   onSelectProject,
   parentSpaceLabel,
@@ -33,6 +38,8 @@ export const ProjectRail = ({
   const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const instructionId = "project-rail-instructions";
   const statusId = "project-rail-status";
+  const activeProject = items.find((item) => item.id === activeProjectId);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const selectIndex = (index: number): void => {
     const nextItem = items[index];
@@ -92,7 +99,24 @@ export const ProjectRail = ({
         >
           {instructionText}
         </p>
+        {canReorder && onDeleteProject && activeProject ? (
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+            className="rounded-control border border-danger/35 bg-surface px-sm py-xs text-label-sm font-bold text-danger hover:bg-(--color-row-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            Delete Project
+          </button>
+        ) : null}
       </div>
+      {confirmingDelete && activeProject && onDeleteProject ? (
+        <DeleteProjectDialog
+          isDeleting={isDeleting}
+          name={activeProject.name}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() => void onDeleteProject().finally(() => setConfirmingDelete(false))}
+        />
+      ) : null}
       <nav
         aria-label={`Projects in ${parentSpaceLabel}`}
         aria-busy={isReordering}
@@ -126,5 +150,57 @@ export const ProjectRail = ({
         {reorderStatus ?? ""}
       </p>
     </section>
+  );
+};
+
+const DeleteProjectDialog = ({
+  isDeleting,
+  name,
+  onCancel,
+  onConfirm
+}: {
+  isDeleting: boolean;
+  name: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) => {
+  const headingId = useId();
+  const descriptionId = useId();
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  return (
+    <ModalDialog
+      labelledBy={headingId}
+      describedBy={descriptionId}
+      busy={isDeleting}
+      canDismiss={!isDeleting}
+      initialFocusRef={cancelRef}
+      onDismiss={onCancel}
+      size="compact"
+      tone="danger"
+    >
+      <h2 id={headingId} className="m-0 font-serif text-heading-2 tracking-heading">Delete {name}?</h2>
+      <p id={descriptionId} className="m-0 text-body-sm text-text-secondary">
+        {name} and its documents are removed for every member of this Space. Its tasks, events and reminders stay in the Space, and its files stay in Space Files.
+      </p>
+      <div className="flex flex-wrap justify-end gap-xs">
+        <button
+          ref={cancelRef}
+          type="button"
+          disabled={isDeleting}
+          onClick={onCancel}
+          className="rounded-control border border-border-muted bg-surface px-sm py-xs font-bold text-text-secondary hover:bg-(--color-row-hover) disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        >
+          Cancel
+        </button>
+        <BusyButton
+          type="button"
+          busy={isDeleting}
+          onClick={onConfirm}
+          className="rounded-control border border-danger/35 bg-surface px-sm py-xs font-bold text-danger hover:bg-(--color-row-hover) aria-disabled:cursor-not-allowed aria-disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        >
+          {isDeleting ? "Deleting" : "Delete Project"}
+        </BusyButton>
+      </div>
+    </ModalDialog>
   );
 };

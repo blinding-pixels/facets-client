@@ -47,7 +47,7 @@ pub(crate) async fn save_window_batch_before_close<R: Runtime>(app: &AppHandle<R
     let flush = app.state::<WindowSaveFlush>();
     let (request_id, confirmed) = flush.begin();
     if window.emit(FLUSH_PENDING_SAVES_EVENT, request_id).is_ok() {
-        let _ = tokio::time::timeout(WINDOW_SAVE_FLUSH_LIMIT, confirmed).await;
+        let _ = facets_clock_entropy::timeout(WINDOW_SAVE_FLUSH_LIMIT, confirmed).await;
     }
     flush.forget(request_id);
 }
@@ -73,7 +73,7 @@ mod tests {
         let app = tauri::test::mock_app();
         app.manage(WindowSaveFlush::default());
         app.manage(crate::desktop_commands::OrderedCommandThread::start());
-        let started = std::time::Instant::now();
+        let started = facets_clock_entropy::monotonic_now();
         save_window_batch_before_close(app.handle()).await;
         assert!(
             started.elapsed() < Duration::from_millis(500),
@@ -87,7 +87,7 @@ mod tests {
         )
         .build()
         .expect("the main window should build");
-        let started = std::time::Instant::now();
+        let started = facets_clock_entropy::monotonic_now();
         save_window_batch_before_close(app.handle()).await;
         let unanswered = started.elapsed();
         assert!(

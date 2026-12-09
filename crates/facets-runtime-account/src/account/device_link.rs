@@ -1,17 +1,20 @@
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use facets_crypto::{
-    DeviceLinkAccount, DeviceLinkClerkKey, DeviceLinkCode, DeviceLinkError, DeviceLinkKeys,
-    DeviceLinkPayload, DEVICE_LINK_CLERK_KEYS_MAX, RECOVERY_PHRASE_PUBLIC_KEY_BYTES,
+    DeviceLinkAccount, DeviceLinkClerkKey, DeviceLinkCode, DeviceLinkCountersignature,
+    DeviceLinkError, DeviceLinkGrant, DeviceLinkKeys, DeviceLinkPayload,
+    DEVICE_LINK_CLERK_KEYS_MAX, RECOVERY_PHRASE_PUBLIC_KEY_BYTES,
 };
 use facets_runtime_foundation::runtime_foundation::command_status::LocalRuntimeState;
 use facets_runtime_foundation::runtime_foundation::local_authority_contracts::{
     HostLocalRootReason, HostLocalRootUnavailable,
 };
 use facets_runtime_foundation::AccountSealedRecordPublicationError;
-use facets_sync::relay::transport::device_link::{DeviceLinkSlot, DEVICE_LINK_MESSAGE_TTL_SECONDS};
-use facets_sync::{DeviceLinkRecoveryLink, HttpRelayClient, RelayErrorCode};
+use facets_sync::relay::transport::device_link::{
+    DeviceLinkRedeemRequest, DeviceLinkSlot, DEVICE_LINK_MESSAGE_TTL_SECONDS,
+};
+use facets_sync::{HttpRelayClient, RelayErrorCode};
 
-use crate::{RuntimeAccountRecoveryFailure, RuntimeAccountRecoveryLinkSession};
+use crate::RuntimeAccountRecoveryFailure;
 
 const DEVICE_LINK_WAIT_STEP: std::time::Duration = std::time::Duration::from_millis(750);
 
@@ -189,6 +192,7 @@ enum RuntimeDeviceLinkProgress {
 struct ShowingLink {
     keys: DeviceLinkKeys,
     expires_at_unix_ms: u64,
+    to_new_device: Option<DeviceLinkCode>,
     sealed_payload: Option<Vec<u8>>,
 }
 
@@ -203,6 +207,7 @@ struct AnsweringLink {
 pub struct DeviceLinkSessions {
     showing: std::sync::Mutex<Option<ShowingLink>>,
     answering: std::sync::Mutex<Option<AnsweringLink>>,
+    linked_countersignature: std::sync::Mutex<Option<DeviceLinkCountersignature>>,
 }
 
 const CLOCK_UNAVAILABLE: RuntimeDeviceLinkFailure = RuntimeDeviceLinkFailure::Unavailable(
@@ -224,13 +229,14 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         let keys = DeviceLinkKeys::generate().map_err(|error| {
             RuntimeDeviceLinkFailure::from_link(error, RuntimeDeviceLinkFailure::CodeInvalid)
         })?;
-        let expires_at_unix_ms = facets_sync::positive_unix_time_ms()
+        let expires_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(CLOCK_UNAVAILABLE)?
             .saturating_add(code_lifetime_ms());
         let text = keys.code().to_text().to_string();
         *self.device_link_sessions.showing.lock().map_err(poisoned)? = Some(ShowingLink {
             keys,
             expires_at_unix_ms,
+            to_new_device: None,
             sealed_payload: None,
         });
         Ok(RuntimeDeviceLinkCode {
@@ -244,35 +250,91 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         Ok(())
     }
 
-    pub async fn wait_and_send_device_link_payload(&self) -> Result<(), RuntimeDeviceLinkFailure> {
+    fn unexpired_showing<T>(
+        &self,
+        read: impl FnOnce(&mut ShowingLink) -> T,
+    ) -> Result<T, RuntimeDeviceLinkFailure> {
+        let mut showing = self.device_link_sessions.showing.lock().map_err(poisoned)?;
+        let link = showing
+            .as_mut()
+            .ok_or(RuntimeDeviceLinkFailure::Cancelled)?;
+        if facets_clock_entropy::positive_unix_time_ms().ok_or(CLOCK_UNAVAILABLE)?
+            >= link.expires_at_unix_ms
+        {
+            *showing = None;
+            return Err(RuntimeDeviceLinkFailure::CodeExpired);
+        }
+        Ok(read(link))
+    }
+
+    pub async fn wait_for_device_link_reply(&self) -> Result<(), RuntimeDeviceLinkFailure> {
         loop {
-            match self.send_device_link_payload_once().await {
+            match self.take_device_link_reply_once().await {
                 Ok(RuntimeDeviceLinkProgress::Done) => return Ok(()),
                 Ok(RuntimeDeviceLinkProgress::Waiting) | Err(RuntimeDeviceLinkFailure::Offline) => {
-                    tokio::time::sleep(DEVICE_LINK_WAIT_STEP).await
+                    facets_clock_entropy::sleep(DEVICE_LINK_WAIT_STEP).await
                 }
                 Err(failure) => return Err(failure),
             }
         }
     }
 
-    async fn send_device_link_payload_once(
+    async fn take_device_link_reply_once(
         &self,
     ) -> Result<RuntimeDeviceLinkProgress, RuntimeDeviceLinkFailure> {
-        let (mailbox_address, expires_at_unix_ms) = {
-            let showing = self.device_link_sessions.showing.lock().map_err(poisoned)?;
-            let showing = showing
-                .as_ref()
-                .ok_or(RuntimeDeviceLinkFailure::Cancelled)?;
-            (
-                showing.keys.code().mailbox_address(),
-                showing.expires_at_unix_ms,
-            )
+        let mailbox_address = self.unexpired_showing(|link| link.keys.code().mailbox_address())?;
+        let (client, _) = self.signed_in_relay().await?;
+        let Some(reply) = client
+            .take_device_link_message_async(DeviceLinkSlot::Reply, &mailbox_address)
+            .await
+            .map_err(|error| RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error))?
+        else {
+            return Ok(RuntimeDeviceLinkProgress::Waiting);
         };
-        if facets_sync::positive_unix_time_ms().ok_or(CLOCK_UNAVAILABLE)? >= expires_at_unix_ms {
-            self.cancel_adding_device()?;
-            return Err(RuntimeDeviceLinkFailure::CodeExpired);
+        self.unexpired_showing(|link| {
+            link.to_new_device = Some(link.keys.open_reply(&reply).map_err(|error| {
+                RuntimeDeviceLinkFailure::from_link(error, RuntimeDeviceLinkFailure::MessageRefused)
+            })?);
+            Ok(RuntimeDeviceLinkProgress::Done)
+        })?
+    }
+
+    pub async fn send_device_link_payload(
+        &self,
+        request: crate::RuntimePlatformUnlockProofRequest,
+        response: &[u8],
+    ) -> Result<(), RuntimeDeviceLinkFailure> {
+        self.verify_platform_unlock_proof(
+            request,
+            response,
+            crate::RuntimePlatformUnlockPurpose::AddDevice,
+        )
+        .map_err(|report| {
+            RuntimeDeviceLinkFailure::Unavailable(
+                report
+                    .reason
+                    .unwrap_or(crate::RuntimeDiagnosticErrorClass::FRESH_PROOF_REQUIRED),
+            )
+        })?;
+        loop {
+            match self.send_device_link_payload_once().await {
+                Err(RuntimeDeviceLinkFailure::Offline) => {
+                    facets_clock_entropy::sleep(DEVICE_LINK_WAIT_STEP).await
+                }
+                sent => return sent,
+            }
         }
+    }
+
+    async fn signed_in_relay(
+        &self,
+    ) -> Result<
+        (
+            HttpRelayClient,
+            facets_runtime_foundation::cloud_session::types::RuntimeCloudSessionRequestFence,
+        ),
+        RuntimeDeviceLinkFailure,
+    > {
         let configured = self
             .host
             .configured_cloud_relay_config_with_fence()
@@ -282,58 +344,53 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             .host
             .configured_relay_http_client(configured.relay_config)
             .map_err(|error| RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error))?;
-        let Some(reply) = client
-            .take_device_link_message_async(DeviceLinkSlot::Reply, &mailbox_address, None)
-            .await
-            .map_err(|error| RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error))?
-        else {
-            return Ok(RuntimeDeviceLinkProgress::Waiting);
-        };
-        let (to_new_device, sealed) = {
-            let showing = self.device_link_sessions.showing.lock().map_err(poisoned)?;
-            let showing = showing
-                .as_ref()
-                .ok_or(RuntimeDeviceLinkFailure::Cancelled)?;
+        Ok((client, configured.cloud_session_fence))
+    }
+
+    async fn send_device_link_payload_once(&self) -> Result<(), RuntimeDeviceLinkFailure> {
+        let (mailbox_address, sealed) = self.unexpired_showing(|link| {
             (
-                showing.keys.open_reply(&reply).map_err(|error| {
-                    RuntimeDeviceLinkFailure::from_link(
-                        error,
-                        RuntimeDeviceLinkFailure::MessageRefused,
-                    )
-                })?,
-                showing.sealed_payload.clone(),
+                link.keys.code().mailbox_address(),
+                link.sealed_payload.clone(),
             )
+        })?;
+        let (client, fence) = self.signed_in_relay().await?;
+        let relay_failure = |error: facets_sync::RelayClientError| {
+            RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error)
         };
         let sealed = match sealed {
             Some(sealed) => sealed,
             None => {
                 self.refuse_past_the_device_limit()?;
                 let account = self.device_link_account()?;
+                let refused = |error| {
+                    RuntimeDeviceLinkFailure::from_link(
+                        error,
+                        RuntimeDeviceLinkFailure::MessageRefused,
+                    )
+                };
+                let grant = DeviceLinkGrant::generate().map_err(refused)?;
+                client
+                    .issue_device_link_grant_async(&grant.sha256())
+                    .await
+                    .map_err(relay_failure)?;
+                let to_new_device = self
+                    .unexpired_showing(|link| link.to_new_device.take())?
+                    .ok_or(RuntimeDeviceLinkFailure::Cancelled)?;
                 let sealed = self
-                    .with_host_local_root(|root| to_new_device.seal_payload(root, &account))
+                    .with_host_local_root(|root| to_new_device.seal_payload(root, &account, &grant))
                     .map_err(RuntimeDeviceLinkFailure::from_local_root)?
-                    .map_err(|error| {
-                        RuntimeDeviceLinkFailure::from_link(
-                            error,
-                            RuntimeDeviceLinkFailure::MessageRefused,
-                        )
-                    })?;
-                self.device_link_sessions
-                    .showing
-                    .lock()
-                    .map_err(poisoned)?
-                    .as_mut()
-                    .ok_or(RuntimeDeviceLinkFailure::Cancelled)?
-                    .sealed_payload = Some(sealed.clone());
+                    .map_err(refused)?;
+                self.unexpired_showing(|link| link.sealed_payload = Some(sealed.clone()))?;
                 sealed
             }
         };
         client
-            .put_device_link_message_async(DeviceLinkSlot::Payload, &mailbox_address, &sealed, None)
+            .put_device_link_message_async(DeviceLinkSlot::Payload, &mailbox_address, &sealed)
             .await
-            .map_err(|error| RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error))?;
+            .map_err(relay_failure)?;
         self.host
-            .ensure_cloud_session_request_fence_current(&configured.cloud_session_fence)
+            .ensure_cloud_session_request_fence_current(&fence)
             .map_err(|error| {
                 self.diagnostics.record_runtime_local_cause(
                     crate::RuntimeDiagnosticStage::ACCOUNT_AUTH,
@@ -347,8 +404,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                     crate::RuntimeDiagnosticErrorClass::DEVICE_LINK_CLOUD_SESSION_STALE,
                 )
             })?;
-        self.cancel_adding_device()?;
-        Ok(RuntimeDeviceLinkProgress::Done)
+        self.cancel_adding_device()
     }
 
     fn refuse_past_the_device_limit(&self) -> Result<(), RuntimeDeviceLinkFailure> {
@@ -420,6 +476,20 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 captured_at_unix_ms: entry.captured_at_unix_ms,
             })
             .collect();
+        let countersignature = store
+            .load_identity_assertion_publication_state(&binding.account_id)
+            .map_err(unavailable)?
+            .and_then(|state| state.pending_countersignature)
+            .filter(|pending| pending.authority_generation == account_authority_generation)
+            .and_then(|pending| {
+                Some(DeviceLinkCountersignature {
+                    compact_jws_token: pending.compact_jws_token?,
+                    link_challenge_id: pending.link_challenge_id,
+                    clerk_subject_id: pending.clerk_subject_id,
+                    authority_generation: pending.authority_generation,
+                    issued_at_unix_ms: pending.issued_at_unix_ms,
+                })
+            });
         drop(store);
         let recovery_wrap =
             self.read_stable_bootstrap_manifest()
@@ -448,6 +518,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             clerk_key_history,
             phrase_public_key,
             recovery_wrap,
+            countersignature,
         })
     }
 
@@ -471,7 +542,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             .with_host_local_root(|root| list.current_wake_secret(root).1.address())
             .map_err(RuntimeDeviceLinkFailure::from_local_root)?;
         let minted = facets_runtime_foundation::MintedWakeSecret::mint(
-            facets_sync::positive_unix_time_ms().ok_or(CLOCK_UNAVAILABLE)?,
+            facets_clock_entropy::positive_unix_time_ms().ok_or(CLOCK_UNAVAILABLE)?,
         );
         let removing = if list.device_is_handing_over(device_id) {
             list.with_removed(device_id)
@@ -515,7 +586,6 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
 
     pub async fn begin_linking_this_device(
         &self,
-        session: &RuntimeAccountRecoveryLinkSession,
         code_text: &str,
     ) -> Result<(), RuntimeDeviceLinkFailure> {
         self.require_a_device_with_nothing_on_it()?;
@@ -530,7 +600,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 .map_err(poisoned)?;
             match answering.as_ref() {
                 Some(link) if link.keys.code().mailbox_address() == code.mailbox_address() => {
-                    if facets_sync::positive_unix_time_ms().ok_or(CLOCK_UNAVAILABLE)?
+                    if facets_clock_entropy::positive_unix_time_ms().ok_or(CLOCK_UNAVAILABLE)?
                         >= link.expires_at_unix_ms
                     {
                         drop(answering);
@@ -551,7 +621,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                     *answering = Some(AnsweringLink {
                         keys,
                         sealed_reply: sealed_reply.clone(),
-                        expires_at_unix_ms: facets_sync::positive_unix_time_ms()
+                        expires_at_unix_ms: facets_clock_entropy::positive_unix_time_ms()
                             .ok_or(CLOCK_UNAVAILABLE)?
                             .saturating_add(code_lifetime_ms()),
                         payload: None,
@@ -560,26 +630,19 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 }
             }
         };
-        self.recovery_link_relay()?
-            .put_device_link_message_async(
-                DeviceLinkSlot::Reply,
-                &code.mailbox_address(),
-                &reply,
-                Some(session.device_link_recovery_link()),
-            )
+        self.new_device_relay()?
+            .put_device_link_message_async(DeviceLinkSlot::Reply, &code.mailbox_address(), &reply)
             .await
             .map_err(
                 |error| match error.relay_error().map(|response| response.code) {
                     Some(RelayErrorCode::Conflict) => RuntimeDeviceLinkFailure::CodeUsed,
+                    Some(RelayErrorCode::NotFound) => RuntimeDeviceLinkFailure::Offline,
                     _ => RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error),
                 },
             )
     }
 
-    pub async fn receive_device_link_payload(
-        &self,
-        session: &RuntimeAccountRecoveryLinkSession,
-    ) -> Result<bool, RuntimeDeviceLinkFailure> {
+    pub async fn receive_device_link_payload(&self) -> Result<bool, RuntimeDeviceLinkFailure> {
         self.require_a_device_with_nothing_on_it()?;
         let (mailbox_address, expires_at_unix_ms) = {
             let answering = self
@@ -595,17 +658,15 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 answering.expires_at_unix_ms,
             )
         };
-        if facets_sync::positive_unix_time_ms().ok_or(CLOCK_UNAVAILABLE)? >= expires_at_unix_ms {
+        if facets_clock_entropy::positive_unix_time_ms().ok_or(CLOCK_UNAVAILABLE)?
+            >= expires_at_unix_ms
+        {
             self.cancel_linking_this_device()?;
             return Err(RuntimeDeviceLinkFailure::CodeExpired);
         }
         let Some(sealed) = self
-            .recovery_link_relay()?
-            .take_device_link_message_async(
-                DeviceLinkSlot::Payload,
-                &mailbox_address,
-                Some(session.device_link_recovery_link()),
-            )
+            .new_device_relay()?
+            .take_device_link_message_async(DeviceLinkSlot::Payload, &mailbox_address)
             .await
             .map_err(|error| RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error))?
         else {
@@ -655,6 +716,106 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         Ok(true)
     }
 
+    pub async fn redeem_device_link_grant(
+        &self,
+        request: &crate::RuntimePlatformUnlockKeyCreateRequest,
+    ) -> Result<(), RuntimeDeviceLinkFailure> {
+        let device_id = request
+            .recovery_routing()
+            .map(|routing| routing.registration_device_binding_id())
+            .ok_or(RuntimeDeviceLinkFailure::Cancelled)?;
+        let redeem = {
+            let answering = self
+                .device_link_sessions
+                .answering
+                .lock()
+                .map_err(poisoned)?;
+            let answering = answering
+                .as_ref()
+                .ok_or(RuntimeDeviceLinkFailure::Cancelled)?;
+            if facets_clock_entropy::positive_unix_time_ms().ok_or(CLOCK_UNAVAILABLE)?
+                >= answering.expires_at_unix_ms
+            {
+                return Err(RuntimeDeviceLinkFailure::CodeExpired);
+            }
+            let payload = answering
+                .payload
+                .as_ref()
+                .ok_or(RuntimeDeviceLinkFailure::Cancelled)?;
+            DeviceLinkRedeemRequest {
+                grant: payload.grant.to_text().to_string(),
+                proof: super::link::signed_cloud_session_refresh_proof(
+                    &payload.local_root,
+                    &payload.account.facets_account_id,
+                    device_id,
+                    &STANDARD.encode(facets_crypto::account_binding_public_key_bytes(
+                        &payload.local_root,
+                    )),
+                )
+                .map_err(RuntimeDeviceLinkFailure::Unavailable)?,
+            }
+        };
+        self.new_device_relay()?
+            .redeem_device_link_grant_async(&redeem)
+            .await
+            .map_err(
+                |error| match error.relay_error().map(|response| response.code) {
+                    Some(RelayErrorCode::LinkExpired) => RuntimeDeviceLinkFailure::CodeExpired,
+                    _ => RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error),
+                },
+            )
+    }
+
+    pub fn finish_linking_this_device(
+        &self,
+    ) -> Result<(), crate::runtime_foundation::command_status::RuntimeCommandReport> {
+        self.mark_remote_authority_verified_from_bootstrap_record()?;
+        let Some(countersignature) = self
+            .device_link_sessions
+            .linked_countersignature
+            .lock()
+            .map_err(|poisoned| {
+                drop(poisoned.into_inner());
+                self.account_unavailable(crate::RuntimeDiagnosticErrorClass::STORE_UNAVAILABLE)
+            })?
+            .take()
+        else {
+            return Ok(());
+        };
+        let binding = self
+            .authority
+            .required_account_binding()
+            .map_err(|error| self.account_unavailable(error.diagnostic_class()))?;
+        let kept: Result<(), crate::RuntimeStoreAccessError> = self
+            .store
+            .main_store_handle_lock_or_record_failure(self.diagnostics)
+            .map_err(Into::into)
+            .and_then(|mut store| {
+                store.ensure_identity_assertion_publication_intent(
+                    facets_store::NewIdentityAssertionPublicationIntent {
+                        account_subject: binding.account_id.clone(),
+                        device_id: binding.device_id.clone(),
+                    },
+                )?;
+                Ok(store.record_pending_link_countersignature_request(
+                    &binding.account_id,
+                    &facets_store::PendingLinkCountersignature {
+                        link_challenge_id: countersignature.link_challenge_id.clone(),
+                        clerk_subject_id: countersignature.clerk_subject_id,
+                        authority_generation: countersignature.authority_generation,
+                        issued_at_unix_ms: countersignature.issued_at_unix_ms,
+                        compact_jws_token: None,
+                    },
+                )?)
+            });
+        kept.map_err(|error| self.account_store_unavailable(error))?;
+        self.record_link_minted_countersignature(
+            &countersignature.link_challenge_id,
+            &countersignature.compact_jws_token,
+        )
+        .map(drop)
+    }
+
     pub fn cancel_linking_this_device(&self) -> Result<(), RuntimeDeviceLinkFailure> {
         *self
             .device_link_sessions
@@ -674,11 +835,16 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             .answering
             .lock()
             .map_err(poisoned)?;
-        let payload = answering
+        let mut payload = answering
             .as_mut()
             .and_then(|answering| answering.payload.take())
             .ok_or(RuntimeDeviceLinkFailure::Cancelled)?;
         *answering = None;
+        *self
+            .device_link_sessions
+            .linked_countersignature
+            .lock()
+            .map_err(poisoned)? = payload.account.countersignature.take();
         Ok(payload)
     }
 
@@ -697,7 +863,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         Ok(())
     }
 
-    fn recovery_link_relay(&self) -> Result<HttpRelayClient, RuntimeDeviceLinkFailure> {
+    fn new_device_relay(&self) -> Result<HttpRelayClient, RuntimeDeviceLinkFailure> {
         let config = self
             .host
             .configured_account_recovery_relay_config()
@@ -708,15 +874,5 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         self.host
             .configured_relay_http_client(config)
             .map_err(|error| RuntimeDeviceLinkFailure::from_relay(self.diagnostics, &error))
-    }
-}
-
-impl RuntimeAccountRecoveryLinkSession {
-    pub(crate) fn device_link_recovery_link(&self) -> DeviceLinkRecoveryLink<'_> {
-        DeviceLinkRecoveryLink {
-            challenge_id: &self.challenge_id,
-            short_code: &self.short_code,
-            challenge_nonce: &self.challenge_nonce,
-        }
     }
 }

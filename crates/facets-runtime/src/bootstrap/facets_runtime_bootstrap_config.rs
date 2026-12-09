@@ -8,9 +8,6 @@ use crate::{
 use facets_crypto::SqlcipherDatabaseKey;
 #[cfg(any(test, feature = "test-support"))]
 use facets_crypto::Zeroizing;
-use facets_runtime_foundation::runtime_foundation::runtime_unix_clock::{
-    system_runtime_unix_clock, RuntimeUnixClockHandle,
-};
 use facets_store::DEFAULT_SYNC_OUTBOX_CLAIM_OWNER_ID;
 use std::{path::PathBuf, sync::Arc};
 
@@ -23,9 +20,6 @@ pub(crate) struct RuntimeBootstrapConfig {
     pub(crate) cloud_session_refresher: CloudSessionRefresherHandle,
     pub(crate) files_root: PathBuf,
     pub(crate) sync_outbox_claim_owner_id: String,
-    pub(crate) waits:
-        facets_runtime_foundation::runtime_foundation::runtime_wait_clock::RuntimeWaits,
-    pub(crate) unix_clock: RuntimeUnixClockHandle,
 }
 
 pub(crate) enum MainStoreBootstrap {
@@ -60,7 +54,6 @@ pub struct PersistedRuntimeBootstrapConfig {
     pub files_root: PathBuf,
     pub bootstrap_secret_port: Box<dyn crate::RuntimeBootstrapSecretPort + Send + Sync>,
     pub identity_assertion_source: Arc<dyn crate::RuntimeIdentityAssertionSource>,
-    pub unix_clock: RuntimeUnixClockHandle,
 }
 
 impl FacetsRuntime {
@@ -103,7 +96,6 @@ impl FacetsRuntime {
                 std::sync::Arc::clone(&store),
                 Arc::clone(&diagnostics),
             ),
-            config.waits.clone(),
         );
         let sync = crate::sync::service_owner::SyncRuntime::new(config.sync_outbox_claim_owner_id);
         let cloud_session_authority = std::sync::Arc::new(crate::CloudSessionAuthority::new(
@@ -119,7 +111,7 @@ impl FacetsRuntime {
         let onboarding_sessions = facets_runtime_account::OnboardingSessionRegistry::default();
         let sync_link_callback_proof = facets_runtime_account::SyncLinkCallbackProofSlot::default();
         Self {
-            authority: Arc::new(crate::RuntimeAuthorityCore::new(config.waits)),
+            authority: Arc::new(crate::RuntimeAuthorityCore::new()),
             cloud_session_authority,
             live_sync_session,
             host_vault_material,
@@ -137,6 +129,7 @@ impl FacetsRuntime {
             join_bundle_sends: Default::default(),
             document_join_publication_searches: Default::default(),
             invite_orchestration: crate::runtime_authority::InviteOrchestrationState::new(),
+            space_epoch_owner: Default::default(),
             diagnostics,
             openmls_application_diagnostics: std::sync::Mutex::new(
                 crate::mls::application_diagnostics::OpenMlsApplicationDiagnosticObserver::default(
@@ -155,7 +148,6 @@ impl FacetsRuntime {
             device_secret_port: None,
             local_vault: None,
             identity_assertion_source: config.identity_assertion_source,
-            unix_clock: config.unix_clock,
             vault_bootstrap_store,
             store,
             files,
@@ -174,8 +166,6 @@ impl FacetsRuntime {
             cloud_session_refresher: Arc::new(UnavailableRuntimeCloudSessionRefresher),
             files_root: crate::default_files_root(),
             sync_outbox_claim_owner_id: DEFAULT_SYNC_OUTBOX_CLAIM_OWNER_ID.to_string(),
-            waits: Default::default(),
-            unix_clock: system_runtime_unix_clock(),
         })
     }
 
@@ -201,8 +191,6 @@ impl FacetsRuntime {
             cloud_session_refresher: Arc::new(UnavailableRuntimeCloudSessionRefresher),
             files_root: crate::default_files_root(),
             sync_outbox_claim_owner_id: DEFAULT_SYNC_OUTBOX_CLAIM_OWNER_ID.to_string(),
-            waits: Default::default(),
-            unix_clock: system_runtime_unix_clock(),
         })
     }
 
@@ -224,8 +212,6 @@ impl FacetsRuntime {
             cloud_session_refresher: Arc::new(UnavailableRuntimeCloudSessionRefresher),
             files_root: crate::default_files_root(),
             sync_outbox_claim_owner_id: DEFAULT_SYNC_OUTBOX_CLAIM_OWNER_ID.to_string(),
-            waits: Default::default(),
-            unix_clock: system_runtime_unix_clock(),
         })
     }
 
@@ -249,8 +235,6 @@ impl FacetsRuntime {
             cloud_session_refresher: Arc::new(UnavailableRuntimeCloudSessionRefresher),
             files_root: crate::default_files_root(),
             sync_outbox_claim_owner_id: DEFAULT_SYNC_OUTBOX_CLAIM_OWNER_ID.to_string(),
-            waits: Default::default(),
-            unix_clock: system_runtime_unix_clock(),
         })
     }
 
@@ -306,8 +290,6 @@ impl FacetsRuntime {
             cloud_session_refresher,
             files_root: crate::default_files_root(),
             sync_outbox_claim_owner_id: DEFAULT_SYNC_OUTBOX_CLAIM_OWNER_ID.to_string(),
-            waits: Default::default(),
-            unix_clock: system_runtime_unix_clock(),
         })
     }
 
@@ -327,7 +309,6 @@ impl FacetsRuntime {
                 bootstrap_secret_port: Box::new(TestBootstrapSecretPort),
                 store_path: path,
                 identity_assertion_source: Arc::new(UnavailableRuntimeIdentityAssertionSource),
-                unix_clock: system_runtime_unix_clock(),
             },
             Arc::new(crate::MockAccountVerificationProvider::default()),
             Arc::new(UnavailableRuntimeCloudSessionRefresher),
@@ -353,7 +334,6 @@ impl FacetsRuntime {
                 bootstrap_secret_port: Box::new(TestBootstrapSecretPort),
                 store_path: path,
                 identity_assertion_source: Arc::new(UnavailableRuntimeIdentityAssertionSource),
-                unix_clock: system_runtime_unix_clock(),
             },
             Arc::new(account_provider),
             Arc::new(UnavailableRuntimeCloudSessionRefresher),
@@ -474,8 +454,6 @@ impl FacetsRuntime {
             cloud_session_refresher,
             files_root: config.files_root,
             sync_outbox_claim_owner_id: DEFAULT_SYNC_OUTBOX_CLAIM_OWNER_ID.to_string(),
-            waits: Default::default(),
-            unix_clock: config.unix_clock,
         });
         runtime.device_secret_port = Some(Arc::from(config.bootstrap_secret_port));
         runtime.local_vault = Some(local_vault);
@@ -506,8 +484,6 @@ impl FacetsRuntime {
             cloud_session_refresher: Arc::new(UnavailableRuntimeCloudSessionRefresher),
             files_root: files_root.into(),
             sync_outbox_claim_owner_id: DEFAULT_SYNC_OUTBOX_CLAIM_OWNER_ID.to_string(),
-            waits: Default::default(),
-            unix_clock: system_runtime_unix_clock(),
         })
     }
 

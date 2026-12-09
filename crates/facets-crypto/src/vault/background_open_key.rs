@@ -1,4 +1,3 @@
-use rand_core::{OsRng, RngCore};
 use zeroize::Zeroizing;
 
 use super::wrap_cipher::{unwrap_local_root, wrap_local_root, LOCAL_ROOT_LEN};
@@ -13,7 +12,7 @@ pub struct BackgroundOpenKey(Zeroizing<[u8; LOCAL_ROOT_LEN]>);
 impl BackgroundOpenKey {
     pub fn generate() -> Self {
         let mut key = Zeroizing::new([0_u8; LOCAL_ROOT_LEN]);
-        OsRng.fill_bytes(key.as_mut());
+        facets_clock_entropy::fill_bytes(key.as_mut());
         Self(key)
     }
 

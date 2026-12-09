@@ -721,7 +721,10 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> crate::sync::RuntimeCourierS
                 }
             }
         }
-        if let (false, Some(now)) = (recognized.is_empty(), facets_sync::positive_unix_time_ms()) {
+        if let (false, Some(now)) = (
+            recognized.is_empty(),
+            facets_clock_entropy::positive_unix_time_ms(),
+        ) {
             let mut last_push = actor
                 .session
                 .last_push_unix_ms_by_stream

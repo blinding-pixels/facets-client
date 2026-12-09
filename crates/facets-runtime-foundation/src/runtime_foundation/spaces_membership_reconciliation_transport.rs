@@ -311,6 +311,24 @@ impl AsyncMembershipReconciliationTransport for HttpRelayClient {
     }
 }
 
+pub async fn publish_own_account_record<P, H, T>(
+    authority: &crate::runtime_authority::RuntimeAuthorityGate<'_>,
+    publication: &P,
+    host: &H,
+    diagnostics: &crate::diagnostics::runtime_diagnostics_recorder::RuntimeDiagnosticsRecorder,
+    transport: &mut T,
+) -> Result<crate::AccountRecordPublished, crate::AccountSealedRecordPublicationError>
+where
+    P: crate::AccountRecordPublication + ?Sized,
+    H: crate::runtime_capabilities::RuntimeAccountRecordSealing + ?Sized,
+    T: AsyncMembershipReconciliationTransport + ?Sized,
+{
+    if authority.required_account_binding().is_err() {
+        return Ok(crate::AccountRecordPublished::Settled);
+    }
+    publish_account_record(publication, host, diagnostics, transport).await
+}
+
 pub async fn publish_account_record<P, H, T>(
     publication: &P,
     host: &H,

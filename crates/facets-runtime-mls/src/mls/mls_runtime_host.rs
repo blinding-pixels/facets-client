@@ -58,7 +58,6 @@ pub trait MlsControlPersistenceHost:
 
 pub trait MlsRuntimeHost:
     facets_runtime_foundation::SpaceAccessEventDispatch
-    + facets_runtime_foundation::RuntimeUnixClockAccess
     + MlsEpochCourierHost
     + crate::runtime_capabilities::RuntimeProviderAvailability
     + crate::runtime_capabilities::RuntimeHostLocalRoot

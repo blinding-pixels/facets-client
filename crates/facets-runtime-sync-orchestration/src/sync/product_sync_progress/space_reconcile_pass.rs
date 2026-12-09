@@ -230,14 +230,14 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
         pass_deadline: tokio::time::Instant,
     ) -> SpaceReconcileReport {
         let membership = space.membership.clone();
-        match tokio::time::timeout(
+        match facets_clock_entropy::timeout(
             crate::SCOPED_SYNC_TIMEOUT,
             self.reconcile_space(space, now_unix_ms, provider, pass_deadline),
         )
         .await
         {
             Ok(report) => report,
-            Err(tokio::time::error::Elapsed { .. }) => {
+            Err(facets_clock_entropy::Elapsed { .. }) => {
                 super::record_sync_progress_fixed_cause(
                     &self.runtime,
                     crate::RuntimeDiagnosticStage::SYNC_ORDERED_PRODUCT_CYCLE_TIMEOUT,
@@ -300,6 +300,14 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                 budget.max_elapsed,
             )
             .await;
+        let notices = self
+            .publish_account_sealed_record(
+                facets_crypto::AccountSealedRecordKind::Notices,
+                now_unix_ms,
+                provider,
+                budget.max_elapsed,
+            )
+            .await;
         let device_list = self
             .publish_account_sealed_record(
                 facets_crypto::AccountSealedRecordKind::DeviceList,
@@ -342,6 +350,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
             (SpaceSyncStepKind::GrantlessInvite, grantless_invite),
             (SpaceSyncStepKind::SpaceDirectory, space_directory),
             (SpaceSyncStepKind::QuickThoughts, quick_thoughts),
+            (SpaceSyncStepKind::Notices, notices),
             (SpaceSyncStepKind::DeviceList, device_list),
             (SpaceSyncStepKind::TrustDecisions, trust_decisions),
             (SpaceSyncStepKind::AccountInvites, account_invites),
@@ -486,7 +495,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                         return Some(SpaceSyncStep::Waiting(facets_sync::Wake::Retry));
                     }
                 };
-                let outcome = tokio::time::timeout(
+                let outcome = facets_clock_entropy::timeout(
                     remaining,
                     self.drain_global_control(delivery, &mut sessionless, now_unix_ms),
                 )
@@ -502,14 +511,14 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                     fence,
                     transport,
                 );
-                tokio::time::timeout(
+                facets_clock_entropy::timeout(
                     remaining,
                     self.drain_global_control(delivery, &mut fenced, now_unix_ms),
                 )
                 .await
             }
             None => {
-                tokio::time::timeout(
+                facets_clock_entropy::timeout(
                     remaining,
                     self.drain_global_control(delivery, &mut transport, now_unix_ms),
                 )
@@ -544,7 +553,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
         &self,
         outcome: Result<
             Result<bool, facets_runtime_foundation::NoticeDeliveryError>,
-            tokio::time::error::Elapsed,
+            facets_clock_entropy::Elapsed,
         >,
         submit_stage: crate::RuntimeDiagnosticStage,
         timeout_stage: crate::RuntimeDiagnosticStage,
@@ -564,7 +573,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
 
     fn record_global_control_timeout(
         &self,
-        _: tokio::time::error::Elapsed,
+        _: facets_clock_entropy::Elapsed,
         timeout_stage: crate::RuntimeDiagnosticStage,
     ) {
         super::record_sync_progress_fixed_cause(
@@ -647,7 +656,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                 .map(|()| true)
         };
         Some(self.global_control_step(
-            tokio::time::timeout(remaining, probe).await,
+            facets_clock_entropy::timeout(remaining, probe).await,
             crate::RuntimeDiagnosticStage::ACCOUNT_DELETION_SUBMIT,
             crate::RuntimeDiagnosticStage::ACCOUNT_DELETION_TIMEOUT,
         ))

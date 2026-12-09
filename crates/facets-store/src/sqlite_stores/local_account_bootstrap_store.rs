@@ -12,7 +12,7 @@ pub(crate) fn save_local_account_bootstrap_record_in_transaction(
     expected: Option<&StoredLocalAccountBootstrapRecord>,
 ) -> Result<StoredLocalAccountBootstrapRecord, StoreError> {
     validate_new_local_account_bootstrap_record(&record)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SqliteStoresLocalAccountBootstrapStoreSaveLocalAccountBootstrapRecordInTransactionCheckClock, prior_cause: None })?;
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SqliteStoresLocalAccountBootstrapStoreSaveLocalAccountBootstrapRecordInTransactionCheckClock, prior_cause: None })?;
     let existing = load_local_account_bootstrap_record_from_connection(
         transaction,
         &record.facets_account_id,
@@ -445,10 +445,11 @@ impl LocalAccountBootstrapStore for SqlcipherLocalUpdateStore {
         };
         let next = (step == FirstRunStep::Notifications && !stored.joined_existing_account())
             .then_some(FirstRunStep::FirstSpace);
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
-            field: crate::StoreNumericField::FirstRunStepCheckClock,
-            prior_cause: None,
-        })?;
+        let now_unix_ms =
+            facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+                field: crate::StoreNumericField::FirstRunStepCheckClock,
+                prior_cause: None,
+            })?;
         self.connection.execute(
             "UPDATE local_account_bootstrap
              SET first_run_step = ?1, updated_at_unix_ms = max(updated_at_unix_ms, ?2)

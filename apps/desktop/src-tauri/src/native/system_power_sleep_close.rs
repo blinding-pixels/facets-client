@@ -80,7 +80,7 @@ pub(crate) mod macos {
         match message_type {
             SYSTEM_CAN_SLEEP => power.allow_power_change(notification_id),
             SYSTEM_WILL_SLEEP => {
-                tauri::async_runtime::spawn(async move {
+                facets_sync::launch(async move {
                     crate::hosts::close_runtime_data_from_host(&power.app).await;
                     power.allow_power_change(notification_id);
                 });

@@ -68,6 +68,7 @@ struct TodayView: View {
                 }
             }
             .navigationDestination(for: Destination.self) { DestinationView(session: session, destination: $0) }
+            .environment(\.openPlace) { places.path.append($0) }
         }
         .id(places.homeResets)
         .environment(\.barHidden, $barHidden)

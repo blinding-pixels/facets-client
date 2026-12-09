@@ -347,7 +347,7 @@ impl RuntimeDiagnosticsRecorder {
         states
             .entry(invite_id.to_string())
             .or_insert(RuntimeAdmissionTimingState {
-                started: std::time::Instant::now(),
+                started: facets_clock_entropy::monotonic_now(),
                 preparation_ms: None,
                 settlement_ms: None,
                 accepted_ms: None,
@@ -390,7 +390,7 @@ impl RuntimeDiagnosticsRecorder {
             runtime: self,
             invite_id,
             stage,
-            started: Some(std::time::Instant::now()),
+            started: Some(facets_clock_entropy::monotonic_now()),
         }
     }
 
@@ -438,7 +438,7 @@ impl RuntimeDiagnosticsRecorder {
         rows: usize,
         apply: impl FnOnce() -> T,
     ) -> T {
-        let started = std::time::Instant::now();
+        let started = facets_clock_entropy::monotonic_now();
         let applied = apply();
         if let Some(sink) = self.runtime_diagnostics_handle() {
             sink.record_runtime_document_lane_replay_timing(rows as u64, started.elapsed());

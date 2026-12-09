@@ -20,6 +20,20 @@ pub(crate) fn insert_account_notification_in_transaction(
     transaction: &Transaction<'_>,
     notification: &AccountNotification,
 ) -> Result<bool, StoreError> {
+    let inserted = insert_account_notification_row(transaction, notification)?;
+    if inserted {
+        crate::sqlite_stores::sync_step_retry_store::mark_account_record_owed_in_connection(
+            transaction,
+            facets_crypto::AccountSealedRecordKind::Notices,
+        )?;
+    }
+    Ok(inserted)
+}
+
+fn insert_account_notification_row(
+    transaction: &Transaction<'_>,
+    notification: &AccountNotification,
+) -> Result<bool, StoreError> {
     crate::validate_required(
         crate::StoreValidationField::NotificationId,
         &notification.notification_id,
@@ -109,5 +123,31 @@ pub(crate) fn mark_account_notification_read_to_connection(
             crate::StoreValidationFailure::ShellNotificationNotFound,
         ));
     }
-    Ok(())
+    crate::sqlite_stores::sync_step_retry_store::mark_account_record_owed_in_connection(
+        connection,
+        facets_crypto::AccountSealedRecordKind::Notices,
+    )
+}
+
+pub(crate) fn merge_account_notifications_to_connection(
+    connection: &mut Connection,
+    notifications: &[AccountNotification],
+) -> Result<(Vec<String>, bool), StoreError> {
+    let transaction = connection.transaction()?;
+    let mut arrived = Vec::new();
+    let mut read = false;
+    for notification in notifications {
+        if insert_account_notification_row(&transaction, notification)? {
+            arrived.push(notification.notification_id.clone());
+        } else if let Some(read_at) = notification.read_at.as_deref() {
+            read |= transaction.execute(
+                "UPDATE account_notifications SET read_at = ?2
+                 WHERE notification_id = ?1 AND read_at IS NULL",
+                params![&notification.notification_id, read_at],
+            )? > 0;
+        }
+    }
+    transaction.commit()?;
+    let changed = read || !arrived.is_empty();
+    Ok((arrived, changed))
 }

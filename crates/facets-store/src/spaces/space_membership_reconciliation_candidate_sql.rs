@@ -17,6 +17,25 @@ use crate::{
     StoredSyncEpochTransition, SyncOutboxAuthorship,
 };
 
+pub(crate) fn another_membership_change_holds_space_epoch_in_connection(
+    connection: &Connection,
+    space_id: &facets_sync::SpaceId,
+    client_mutation_id: &str,
+) -> Result<bool, StoreError> {
+    Ok(connection.query_row(
+        "SELECT EXISTS(
+             SELECT 1 FROM space_membership_reconciliation_outbox job
+             WHERE job.space_id = ?1 AND job.client_mutation_id <> ?2
+               AND job.status IN ('pending', 'publishing', 'failed-retryable')
+               AND (job.operation = 'close-space' OR EXISTS(
+                     SELECT 1 FROM space_membership_reconciliation_candidates candidate
+                     WHERE candidate.job_id = job.job_id))
+         )",
+        params![space_id.as_str(), client_mutation_id],
+        |row| row.get::<_, bool>(0),
+    )?)
+}
+
 pub(crate) fn stage_space_membership_epoch_transition_candidate_to_connection(
     connection: &mut Connection,
     mut transition: SpaceMembershipEpochTransition,
@@ -99,22 +118,11 @@ pub(crate) fn stage_space_membership_epoch_transition_candidate_to_connection(
         transition.reconciliation_job.base_epoch,
     )?
     .ok_or(StoreError::InvalidKeyingState)?;
-    let another_membership_change_holds_the_epoch = transaction.query_row(
-        "SELECT EXISTS(
-             SELECT 1 FROM space_membership_reconciliation_outbox job
-             WHERE job.space_id = ?1 AND job.job_id <> ?2
-               AND job.status IN ('pending', 'publishing', 'failed-retryable')
-               AND (job.operation = 'close-space' OR EXISTS(
-                     SELECT 1 FROM space_membership_reconciliation_candidates candidate
-                     WHERE candidate.job_id = job.job_id))
-         )",
-        params![
-            transition.reconciliation_job.space_id.as_str(),
-            &transition.reconciliation_job.job_id,
-        ],
-        |row| row.get::<_, bool>(0),
-    )?;
-    if another_membership_change_holds_the_epoch {
+    if another_membership_change_holds_space_epoch_in_connection(
+        &transaction,
+        &transition.reconciliation_job.space_id,
+        &transition.reconciliation_job.client_mutation_id,
+    )? {
         return Err(StoreError::InvalidSpaceMembershipState);
     }
     let mut job = match transaction
@@ -176,7 +184,7 @@ pub(crate) fn stage_space_membership_epoch_transition_candidate_to_connection(
                 staged.revoked_at_epoch.map(|value| to_i64(value, crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlStageSpaceMembershipEpochTransitionCandidateToConnectionWriteValue4)).transpose()?,
                 to_i64(staged.base_epoch, crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlStageSpaceMembershipEpochTransitionCandidateToConnectionValueStep2)?,
                 to_i64(staged.resulting_epoch, crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlStageSpaceMembershipEpochTransitionCandidateToConnectionValueStep3)?,
-                to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlStageSpaceMembershipEpochTransitionCandidateToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlStageSpaceMembershipEpochTransitionCandidateToConnectionWriteValue)?,
+                to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlStageSpaceMembershipEpochTransitionCandidateToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlStageSpaceMembershipEpochTransitionCandidateToConnectionWriteValue)?,
                 &job.job_id,
                 &pending_removal_authority,
             ],
@@ -211,7 +219,7 @@ pub(crate) fn stage_space_membership_epoch_transition_candidate_to_connection(
     {
         return Err(StoreError::InvalidSpaceMembershipState);
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlStageSpaceMembershipEpochTransitionCandidateToConnectionCheckClockStep2, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlStageSpaceMembershipEpochTransitionCandidateToConnectionCheckClockStep2, prior_cause: None })?;
     let native_lane_sequences = vec![outbox.authorship.envelope().lane_sequence];
     crate::reserve_atomic_membership_native_lane_range_in_transaction(
         &transaction,
@@ -828,7 +836,7 @@ pub(crate) fn promote_space_membership_epoch_transition_candidate_to_connection(
             != crate::SpaceMembershipReconciliationOperation::CloseSpace;
     let stored =
         commit_space_membership_epoch_transition_in_transaction(&transaction, transition, true)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlPromoteSpaceMembershipEpochTransitionCandidateToConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlPromoteSpaceMembershipEpochTransitionCandidateToConnectionCheckClock, prior_cause: None })?;
     prune_retained_authored_membership_commits_in_transaction(
         &transaction,
         to_i64(
@@ -1096,7 +1104,7 @@ fn discard_space_membership_candidate_to_connection(
             },
             &header.author_device_id,
             envelope.lane_sequence,
-            facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlDiscardSpaceMembershipCandidateToConnectionCheckClock, prior_cause: None })?,
+            facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlDiscardSpaceMembershipCandidateToConnectionCheckClock, prior_cause: None })?,
         )?;
     }
     transaction.execute(
@@ -1109,7 +1117,7 @@ fn discard_space_membership_candidate_to_connection(
             params![job_id],
         )
         .and_then(exactly_one_row_changed)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlDiscardSpaceMembershipCandidateToConnectionCheckClockStep2, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlDiscardSpaceMembershipCandidateToConnectionCheckClockStep2, prior_cause: None })?;
     match discard {
         CandidateDiscard::QueuedIntentReauthor => transaction.execute(
             "UPDATE space_membership_reconciliation_outbox
@@ -1150,7 +1158,7 @@ pub(crate) fn load_retained_authored_membership_commits_from_connection(
     space_id: &facets_sync::SpaceId,
 ) -> Result<Vec<RetainedAuthoredMembershipCommit>, StoreError> {
     crate::validate_space_id(space_id)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationCandidateSqlRetainedAuthoredCommitCheckClock,
         prior_cause: None,
     })?;

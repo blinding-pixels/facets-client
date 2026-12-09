@@ -129,6 +129,7 @@ pub enum RuntimePlatformUnlockPurpose {
     DeleteSpace,
     DeleteAccount,
     ConfirmVerification,
+    AddDevice,
 }
 
 pub struct RuntimePlatformUnlockKeyCreateRequest {

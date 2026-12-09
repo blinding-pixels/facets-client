@@ -77,7 +77,13 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
         let Some(epoch_installed) = store.load_sync_mls_group_epoch(scope_id, epoch)? else {
             return Ok(None);
         };
-        if !device_active || !may_publish {
+        if !device_active
+            || !may_publish
+            || self
+                .host
+                .spaces_epoch_owner()
+                .epoch_held(&facets_sync::SpaceId::from(space_id.as_str()))
+        {
             return Ok(None);
         }
         let own_jobs = store

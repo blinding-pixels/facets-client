@@ -59,8 +59,8 @@ impl<R: ProductSyncRuntimeHandle> crate::sync::product_sync_progress::SpaceRecon
         );
         let completion = crate::sync::product_sync_progress::DetachedSyncCompletion::new();
         let finished = completion.clone();
-        let task = tokio::spawn(crate::LocalBridgeDispatchAuthority::capture_current_future(
-            async move {
+        let task = facets_sync::launch(
+            crate::LocalBridgeDispatchAuthority::capture_current_future(async move {
                 let this = runtime.product_sync_runtime();
                 let provider = ConfiguredSyncProgressTransportProvider {
                     runtime: this,
@@ -75,8 +75,8 @@ impl<R: ProductSyncRuntimeHandle> crate::sync::product_sync_progress::SpaceRecon
                     wake_sync(Some(wake_lane));
                 }
                 report
-            },
-        ));
+            }),
+        );
         crate::sync::product_sync_progress::DetachedSyncTask { task, completion }
     }
 }
@@ -284,10 +284,10 @@ fn spawn_account_sync_work<R: ProductSyncRuntimeHandle>(
 > {
     let completion = crate::sync::product_sync_progress::DetachedSyncCompletion::new();
     let finished = completion.clone();
-    let task = tokio::spawn(crate::LocalBridgeDispatchAuthority::capture_current_future(
+    let task = facets_sync::launch(crate::LocalBridgeDispatchAuthority::capture_current_future(
         async move {
             let this = runtime.product_sync_runtime();
-            let outcome = tokio::time::timeout(
+            let outcome = facets_clock_entropy::timeout(
                 crate::SCOPED_SYNC_TIMEOUT,
                 run_account_sync_work(this, availability, plan, now_unix_ms),
             )
@@ -412,8 +412,14 @@ async fn run_account_sync_work(
         }
         if let Some(owed_mark) = plan.run_member_profiles {
             let fetched = this.identity().fetch_member_profiles(now_unix_ms).await;
-            if fetched.as_ref().is_ok_and(|changed| *changed) {
-                crate::runtime_capabilities::RuntimeRemoteChangePresentation::note_remote_change_pending_presentation(this);
+            if let Ok(changed) = &fetched {
+                if !changed.is_empty() {
+                    crate::runtime_capabilities::RuntimeRemoteChangePresentation::note_remote_change_pending_presentation(this);
+                    run_blocking_in_place(|| {
+                        this.runtime_authority()
+                            .background_enqueue_named_joiner_notifications(changed)
+                    });
+                }
             }
             courier.settle_account_check(
                 facets_store::AccountCheck::MemberProfiles,

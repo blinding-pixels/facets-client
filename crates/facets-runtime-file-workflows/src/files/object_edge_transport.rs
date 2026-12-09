@@ -3,7 +3,8 @@ use facets_runtime_foundation::{HttpFailure, HttpFailureSite};
 use facets_sync::relay::transport::object_broker::{
     ObjectDownloadEdgeCapabilityResponse, UploadEdgeCapabilityResponse,
 };
-use reqwest::blocking::{Body, Client};
+use facets_sync::BlockingRelayHttp as Client;
+use reqwest::blocking::Body;
 use std::{
     fs::File, io, io::Cursor, io::Read, io::Seek, io::SeekFrom, io::Write, sync::Arc, sync::Mutex,
     time::Duration,
@@ -162,12 +163,14 @@ pub(crate) fn upload_bound_bytes_through_edge(
         transfer_observer,
     )?;
     let response = client
-        .post(edge_url)
-        .timeout(EDGE_UPLOAD_TIMEOUT)
-        .bearer_auth(&capability.edge_grant)
-        .header(reqwest::header::CONTENT_LENGTH, capability.wire_size_bytes)
-        .body(Body::new(reader))
-        .send()
+        .exchange(
+            client
+                .post(edge_url)
+                .timeout(EDGE_UPLOAD_TIMEOUT)
+                .bearer_auth(&capability.edge_grant)
+                .header(reqwest::header::CONTENT_LENGTH, capability.wire_size_bytes)
+                .body(Body::new(reader)),
+        )
         .map_err(|error| match source_failure.lock() {
             Ok(mut failure) => failure
                 .take()
@@ -224,14 +227,16 @@ pub(crate) fn download_bound_range_to_writer_through_edge(
         .and_then(|end| end.checked_sub(1))
         .ok_or(ObjectEdgeDownloadError::InvalidBinding(crate::RuntimeDiagnosticErrorClass::FILES_EDGE_OBJECT_EDGE_TRANSPORT_DOWNLOAD_BOUND_RANGE_TO_WRITER_THROUGH_EDGE_INVALID_BINDING_1))?;
     let mut response = client
-        .get(edge_url)
-        .timeout(binding.timeout)
-        .bearer_auth(&capability.edge_grant)
-        .header(
-            reqwest::header::RANGE,
-            format!("bytes={}-{}", binding.range_start_bytes, range_end),
+        .exchange(
+            client
+                .get(edge_url)
+                .timeout(binding.timeout)
+                .bearer_auth(&capability.edge_grant)
+                .header(
+                    reqwest::header::RANGE,
+                    format!("bytes={}-{}", binding.range_start_bytes, range_end),
+                ),
         )
-        .send()
         .map_err(|error| {
             ObjectEdgeDownloadError::Transport(
                 HttpFailureSite::FilesEdgeDownloadSend.class(HttpFailure::from(&error)),
@@ -550,13 +555,13 @@ pub(crate) fn cleanup_through_edge(
     if let Some(diagnostic) = diagnostic {
         return failure(Outcome::ProviderConfiguration, diagnostic, None);
     }
-    let mut response = match client
-        .post(url)
-        .timeout(Duration::from_secs(30))
-        .header(reqwest::header::CONTENT_TYPE, "application/json")
-        .body(request.as_bytes().to_vec())
-        .send()
-    {
+    let mut response = match client.exchange(
+        client
+            .post(url)
+            .timeout(Duration::from_secs(30))
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(request.as_bytes().to_vec()),
+    ) {
         Ok(response) => response,
         Err(error) => {
             return failure(

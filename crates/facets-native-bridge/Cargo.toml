@@ -15,6 +15,7 @@ test-support = []
 
 [dependencies]
 facets-bridge = { path = "../facets-bridge", features = ["uniffi"] }
+facets-clock-entropy = { path = "../facets-clock-entropy" }
 facets-host = { path = "../facets-host", features = ["uniffi"] }
 facets-ipc = { path = "../facets-ipc", features = ["capture-onnx", "uniffi"] }
 facets-runtime = { path = "../facets-runtime" }

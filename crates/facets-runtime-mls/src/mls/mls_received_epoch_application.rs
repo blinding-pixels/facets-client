@@ -322,8 +322,7 @@ impl<H: MlsRuntimeHost + ?Sized> RuntimeMls<'_, H> {
             )
         } else {
             let stopped_at_unix_ms =
-                self.host
-                    .now_unix_ms()
+                facets_clock_entropy::positive_unix_time_ms()
                     .ok_or(MlsArtifactReceiveError::Store(
                     StoreError::NumericRange {
                         field:
@@ -678,16 +677,13 @@ impl<H: MlsRuntimeHost + ?Sized> RuntimeMls<'_, H> {
             return Ok(TransitionStep::Refused(refusal));
         }
         let installed_at_unix_ms =
-            self.host
-                .now_unix_ms()
-                .ok_or(MlsArtifactReceiveError::Store(
-                    StoreError::NumericRange {
-                        field:
-                            facets_store::StoreNumericField::MlsReceivedEpochApplicationCheckClock,
-                        prior_cause: None,
-                    }
-                    .into(),
-                ))?;
+            facets_clock_entropy::positive_unix_time_ms().ok_or(MlsArtifactReceiveError::Store(
+                StoreError::NumericRange {
+                    field: facets_store::StoreNumericField::MlsReceivedEpochApplicationCheckClock,
+                    prior_cause: None,
+                }
+                .into(),
+            ))?;
         let received_commit_keying = NewSyncMlsKeyingTransition {
             previous_epoch,
             epoch: NewSyncKeyingEpoch {

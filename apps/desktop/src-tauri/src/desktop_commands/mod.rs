@@ -168,6 +168,7 @@ fn collect_command_registry() -> SpectaBuilder<Wry> {
             home_spaces::facets_spaces_create_space,
             home_spaces::facets_spaces_create_project,
             home_spaces::facets_spaces_reorder_projects,
+            home_spaces::facets_spaces_delete_project,
             home_spaces::facets_spaces_delete_space,
             home_spaces::facets_spaces_open_space,
             home_spaces::facets_spaces_forget_space,

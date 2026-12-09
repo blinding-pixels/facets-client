@@ -530,7 +530,7 @@ so Facets refused them. Contact the Space owner before you trust new changes in 
         self.background_notification_delivered_at(
             notification_id,
             presentation,
-            facets_sync::positive_unix_time_ms_result().map_err(|error| { let cause = match error { facets_sync::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DELIVERY_CLOCK_BEFORE_UNIX_EPOCH,facets_sync::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DELIVERY_CLOCK_NUMERIC_RANGE,facets_sync::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DELIVERY_CLOCK_NOT_POSITIVE, }; self.diagnostics.record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false); BackgroundDenial::Unavailable })?,
+            facets_clock_entropy::positive_unix_time_ms_result().map_err(|error| { let cause = match error { facets_clock_entropy::PositiveUnixTimeError::BeforeUnixEpoch => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DELIVERY_CLOCK_BEFORE_UNIX_EPOCH,facets_clock_entropy::PositiveUnixTimeError::NumericRange => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DELIVERY_CLOCK_NUMERIC_RANGE,facets_clock_entropy::PositiveUnixTimeError::NotPositive => crate::RuntimeDiagnosticErrorClass::NOTIFICATION_DELIVERY_CLOCK_NOT_POSITIVE, }; self.diagnostics.record_runtime_local_failure(cause.as_str(),crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,cause,false); BackgroundDenial::Unavailable })?,
         )
     }
 

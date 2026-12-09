@@ -44,7 +44,7 @@ pub trait RuntimeRelayAccess {
     ) -> Result<facets_sync::HttpRelayClient, facets_sync::RelayClientError>;
     fn relay_blocking_http_client(
         &self,
-    ) -> Result<std::sync::Arc<reqwest::blocking::Client>, facets_sync::RelayClientError>;
+    ) -> Result<std::sync::Arc<facets_sync::BlockingRelayHttp>, facets_sync::RelayClientError>;
 }
 
 pub trait RuntimeLocalOpaquePublicationAccess {

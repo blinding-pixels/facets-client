@@ -16,11 +16,12 @@ use facets_sync::relay::transport::identity_assertions::{
     IdentityAssertionPublicationRequest, IdentityAssertionPublicationResponse,
     IdentityAssertionSessionContextResponse,
 };
+use facets_sync::BlockingRelayHttp as Client;
 use facets_sync::{
     validate_request_limit, validate_response_limit, RelayClientConfig, RelayClientError,
     RelayControlPlaneHeaders,
 };
-use reqwest::{blocking::Client, blocking::RequestBuilder, header::CONTENT_TYPE, Url};
+use reqwest::{blocking::RequestBuilder, header::CONTENT_TYPE, Url};
 use std::{fmt, io::Read};
 
 use crate::runtime_foundation::command_status::RuntimeCommandReport;
@@ -137,9 +138,9 @@ impl HttpIdentityAssertionPublicationClient {
         &self,
         request: RequestBuilder,
     ) -> Result<T, RelayClientError> {
-        let response = request
-            .timeout(self.config.timeout)
-            .send()
+        let response = self
+            .client
+            .exchange(request.timeout(self.config.timeout))
             .map_err(RelayClientError::from_reqwest_transport)?;
         if !response.status().is_success() {
             return Err(identity_assertion_relay_error_from_response(
@@ -159,9 +160,9 @@ impl HttpIdentityAssertionPublicationClient {
         &self,
         request: RequestBuilder,
     ) -> Result<Option<T>, RelayClientError> {
-        let response = request
-            .timeout(self.config.timeout)
-            .send()
+        let response = self
+            .client
+            .exchange(request.timeout(self.config.timeout))
             .map_err(RelayClientError::from_reqwest_transport)?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
@@ -1072,9 +1073,21 @@ impl<H: IdentityRuntimeHost + ?Sized> RuntimeIdentity<'_, H> {
                     ),
                 )
             })?;
-        let jwks_snapshot_bytes = transport
-            .fetch_trusted_clerk_jwks(&issuer_url, self.diagnostics)
-            .map_err(RuntimeIdentityAssertionPublicationError::Transport)?;
+        let archived_jwks_snapshot =
+            crate::identity::clerk_jwks_trust::archived_jwks_snapshot_holding_signing_key(
+                self.store
+                    .main_store_handle_lock_or_record_unavailable(self.diagnostics)
+                    .map_err(RuntimeIdentityAssertionPublicationError::Store)?
+                    .as_mut(),
+                compact_jws_token,
+            )
+            .map_err(RuntimeIdentityAssertionPublicationError::Store)?;
+        let jwks_snapshot_bytes = match archived_jwks_snapshot {
+            Some(snapshot) => snapshot,
+            None => transport
+                .fetch_trusted_clerk_jwks(&issuer_url, self.diagnostics)
+                .map_err(RuntimeIdentityAssertionPublicationError::Transport)?,
+        };
         let issue = RuntimeClerkCountersignatureIssue {
             countersignature: facets_crypto::clerk_counter_jwt_field_from_compact_token(
                 compact_jws_token,

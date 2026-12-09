@@ -45,7 +45,7 @@ pub(crate) fn append_direct_clerk_key_history_entry_in_transaction(
         }
         existing
     } else {
-        let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field:
                 crate::StoreNumericField::TrustClerkKeyHistorySqlAppendDirectClerkKeyHistoryEntryToConnectionCheckClock, prior_cause: None })?;
         let snapshot_sha256 =
@@ -161,7 +161,7 @@ fn mark_clerk_key_history_entry_directly_trusted(
         });
     }
     let trusted_at_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustClerkKeyHistorySqlMarkClerkKeyHistoryEntryDirectlyTrustedCheckClock, prior_cause: None })?;
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustClerkKeyHistorySqlMarkClerkKeyHistoryEntryDirectlyTrustedCheckClock, prior_cause: None })?;
     for (kid, directly_fetched_jwk_json) in directly_fetched_keys {
         connection.execute(
             r#"

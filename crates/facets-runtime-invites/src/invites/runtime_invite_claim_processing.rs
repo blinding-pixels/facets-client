@@ -99,9 +99,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         binding: &RuntimeAccountBinding,
         invite_id: &str,
     ) -> Result<(), InviteAdmissionRefusal> {
-        let now_unix_ms = self
-            .host
-            .now_unix_ms()
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)?;
         let context = self.host.current_context()?;
         let device_id = self
@@ -399,9 +397,11 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 0,
             );
         }
-        if let Err(error) = facets_sync::positive_unix_time_ms().map_or(Ok(()), |now_unix_ms| {
-            self.adopt_held_claim_route_invites(now_unix_ms)
-        }) {
+        if let Err(error) = facets_clock_entropy::positive_unix_time_ms()
+            .map_or(Ok(()), |now_unix_ms| {
+                self.adopt_held_claim_route_invites(now_unix_ms)
+            })
+        {
             return RuntimeInviteProcessingReport::unavailable(state, error.diagnostic_class(), 0);
         }
         let awaiting_claim = {
@@ -797,8 +797,13 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             facets_sync::AttemptReport::NotAllowed(_) | facets_sync::AttemptReport::ReasonGone(_)
         );
         let seat_wait = invite_admission_seat_wait(report);
-        let relay_retry_after_ms = (report.reason
-            == Some(crate::RuntimeDiagnosticErrorClass::ADMISSION_LEASE_COOL_DOWN))
+        let relay_retry_after_ms = matches!(
+            report.reason,
+            Some(
+                crate::RuntimeDiagnosticErrorClass::ADMISSION_LEASE_COOL_DOWN
+                    | crate::RuntimeDiagnosticErrorClass::ADMISSION_EPOCH_HELD_ON_DEVICE
+            )
+        )
         .then_some(facets_sync::SCOPE_EPOCH_RESERVATION_TTL_MS);
         let Ok(mut store) = self
             .store

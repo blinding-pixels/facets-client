@@ -22,12 +22,13 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 crate::RuntimeDiagnosticErrorClass::FRESH_PROOF_REQUIRED,
             ));
         }
-        let revealed_at_unix_ms = facets_sync::positive_unix_time_ms().ok_or_else(|| {
-            RuntimeCommandReport::unavailable(
-                self.authority.state(),
-                crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,
-            )
-        })?;
+        let revealed_at_unix_ms =
+            facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
+                RuntimeCommandReport::unavailable(
+                    self.authority.state(),
+                    crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,
+                )
+            })?;
         let words = generate_recovery_phrase();
         let phrase_public_key = self
             .host
@@ -471,7 +472,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 ),
             );
         }
-        let Some(confirmed_at_unix_ms) = facets_sync::positive_unix_time_ms() else {
+        let Some(confirmed_at_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return self.recovery_phrase_confirmation_failure(
                 reservation,
                 RuntimeCommandReport::unavailable(

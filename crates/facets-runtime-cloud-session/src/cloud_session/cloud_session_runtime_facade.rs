@@ -171,7 +171,7 @@ impl<'a, H: CloudSessionRuntimeHost + ?Sized> RuntimeCloudSession<'a, H> {
             );
             RuntimeCloudSessionError::RefreshUnavailable
         })?;
-        let now_unix_ms = facets_sync::positive_unix_time_ms()
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(RuntimeCloudSessionError::RefreshUnavailable)?;
         let fence = self
             .restore_cloud_session_for_route_at(base_url, now_unix_ms)
@@ -228,7 +228,7 @@ impl<'a, H: CloudSessionRuntimeHost + ?Sized> RuntimeCloudSession<'a, H> {
             .ensure_verified_account_for_remote_authority()
             .map_err(RuntimeCloudRelayConfigError::AccountVerification)?;
         let base_url = self.configured_relay_base_url()?;
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(
             RuntimeCloudRelayConfigError::CloudSession(
                 RuntimeCloudSessionError::RefreshUnavailable,
             ),
@@ -241,7 +241,7 @@ impl<'a, H: CloudSessionRuntimeHost + ?Sized> RuntimeCloudSession<'a, H> {
         &self,
     ) -> Result<RuntimeCloudRelayConfig, RuntimeCloudRelayConfigError> {
         let base_url = self.configured_relay_base_url()?;
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(
             RuntimeCloudRelayConfigError::CloudSession(
                 RuntimeCloudSessionError::RefreshUnavailable,
             ),
@@ -368,7 +368,7 @@ impl<'a, H: CloudSessionRuntimeHost + ?Sized> RuntimeCloudSession<'a, H> {
             .ensure_verified_account_for_remote_authority()
             .map_err(RuntimeCloudRelayConfigError::AccountVerification)?;
         let base_url = self.configured_relay_base_url()?;
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(
             RuntimeCloudRelayConfigError::CloudSession(
                 RuntimeCloudSessionError::RefreshUnavailable,
             ),

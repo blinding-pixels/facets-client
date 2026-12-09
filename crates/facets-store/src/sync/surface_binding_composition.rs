@@ -89,7 +89,7 @@ pub(crate) fn commit_received_mls_surface_binding_deletion_to_connection(
     }
 
     let deleted_at_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSurfaceBindingCompositionCommitReceivedMlsSurfaceBindingDeletionToConnectionCheckClock, prior_cause: None })?;
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSurfaceBindingCompositionCommitReceivedMlsSurfaceBindingDeletionToConnectionCheckClock, prior_cause: None })?;
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     validate_surface_binding_update_scope(&transaction, space_id, &binding, &update)?;
     if let Some(outcome) =
@@ -133,7 +133,7 @@ fn apply_received_surface_binding_announcement_in_transaction(
     update: NewOpaqueUpdate,
 ) -> Result<crate::StoredOpaqueUpdate, StoreError> {
     let updated_at_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSurfaceBindingCompositionCommitReceivedMlsSurfaceBindingAnnouncementToConnectionCheckClock, prior_cause: None })?;
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSurfaceBindingCompositionCommitReceivedMlsSurfaceBindingAnnouncementToConnectionCheckClock, prior_cause: None })?;
     upsert_surface_binding_idempotent_in_transaction(
         transaction,
         binding,

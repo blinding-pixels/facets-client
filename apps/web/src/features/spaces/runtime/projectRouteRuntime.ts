@@ -156,6 +156,9 @@ export const useProjectRouteRuntime = ({
     mutationFn: spacesMutationAdapter.reorderProjects,
   });
   const reorderProjectsMutate = reorderProjectsMutation.mutateAsync;
+  const deleteProjectMutation = useMutation({
+    mutationFn: spacesMutationAdapter.deleteProject,
+  });
 
   const projectNames = useMemo<SharedSurfaceProjectNames>(
     () => Object.fromEntries(projects.map((project) => [project.sourceProjectId, project.name])),
@@ -303,6 +306,26 @@ export const useProjectRouteRuntime = ({
       });
   };
 
+  const deleteProject = async () => {
+    if (!activeProject) {
+      return;
+    }
+    const { name, sourceProjectId: projectId } = activeProject;
+    const response = await deleteProjectMutation.mutateAsync({ spaceId, projectId }).catch(() => null);
+    if (!mountedRef.current) {
+      return;
+    }
+    if (response?.status !== "applied" && response?.status !== "replayed") {
+      const message = response ? spaceProjectMutationFailureMessage("Project deletion", response) : "Project deletion didn't go through.";
+      setReorderStatus(`${message} ${name} was not deleted.`);
+      reportStatus(message);
+      return;
+    }
+    reportStatus(`${name} deleted.`);
+    navigate(buildSpaceOverviewHref(spaceId), { replace: true });
+    void refreshShell().catch(() => undefined);
+  };
+
   if (detailQuery.isPending && !snapshot) {
     return {
       status: "loading",
@@ -408,7 +431,9 @@ export const useProjectRouteRuntime = ({
         })),
         instructionText:
           "Left and Right arrows move between Projects. Control with Left or Right moves the selected Project.",
+        isDeleting: deleteProjectMutation.isPending,
         isReordering,
+        onDeleteProject: deleteProject,
         onMoveProject: moveProject,
         onSelectProject: (projectId) => navigate(buildProjectHref(spaceId, projectId)),
         reorderStatus

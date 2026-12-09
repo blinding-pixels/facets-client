@@ -16,7 +16,8 @@ pub struct SyncRuntime {
     product_sync_attention:
         std::sync::Mutex<crate::sync::product_sync_progress::ProductSyncAttentionState>,
     relay_http_connection_pool: std::sync::Mutex<Option<facets_sync::HttpRelayConnectionPool>>,
-    relay_blocking_http_client: std::sync::Mutex<Option<std::sync::Arc<reqwest::blocking::Client>>>,
+    relay_blocking_http_client:
+        std::sync::Mutex<Option<std::sync::Arc<facets_sync::BlockingRelayHttp>>>,
     completed_invite_acknowledgement_cursor: std::sync::Mutex<Option<String>>,
     remote_change_pending_presentation: std::sync::atomic::AtomicBool,
     account_settings_pending_presentation: std::sync::atomic::AtomicBool,
@@ -288,17 +289,17 @@ impl SyncRuntime {
 
     pub fn relay_blocking_http_client(
         &self,
-    ) -> Result<std::sync::Arc<reqwest::blocking::Client>, facets_sync::RelayClientError> {
+    ) -> Result<std::sync::Arc<facets_sync::BlockingRelayHttp>, facets_sync::RelayClientError> {
         let mut client = self
             .relay_blocking_http_client
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if client.is_none() {
             let built = facets_sync::run_blocking_in_place(|| {
-                reqwest::blocking::Client::builder()
-                    .default_headers(facets_sync::relay_client_default_headers())
-                    .timeout(facets_sync::RelayClientConfig::DEFAULT_TIMEOUT)
-                    .build()
+                facets_sync::RelayDestination::relay_within(
+                    facets_sync::RelayClientConfig::DEFAULT_TIMEOUT,
+                )
+                .connect_blocking()
             })
             .map_err(facets_sync::RelayClientError::from_reqwest_transport)?;
             *client = Some(std::sync::Arc::new(built));

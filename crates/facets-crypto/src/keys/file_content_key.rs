@@ -1,6 +1,5 @@
 use crate::digest::{hkdf_sha256_32, sha256};
 use crate::length_prefixed::append_length_prefixed;
-use rand_core::{OsRng, RngCore};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
@@ -14,7 +13,7 @@ pub struct FileContentKey(Zeroizing<[u8; FILE_CONTENT_KEY_BYTES]>);
 impl FileContentKey {
     pub fn generate() -> Self {
         let mut bytes = Zeroizing::new([0_u8; FILE_CONTENT_KEY_BYTES]);
-        OsRng.fill_bytes(bytes.as_mut());
+        facets_clock_entropy::fill_bytes(bytes.as_mut());
         Self(bytes)
     }
 

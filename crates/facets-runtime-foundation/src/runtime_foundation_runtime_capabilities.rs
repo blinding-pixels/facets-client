@@ -35,11 +35,6 @@ pub use space_access_event::{
     RuntimeSpaceAccessTransition, SpaceAccessEvent, SpaceAccessEventDispatch,
 };
 
-pub trait RuntimeUnixClockAccess {
-    fn now_unix_ms(&self) -> Option<u64>;
-    fn handle(&self) -> crate::runtime_foundation::runtime_unix_clock::RuntimeUnixClockHandle;
-}
-
 pub trait RuntimeDerivedStreamAccess {
     fn enroll_derived_sync_stream(
         &self,

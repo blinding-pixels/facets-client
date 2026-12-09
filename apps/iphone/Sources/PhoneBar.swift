@@ -51,6 +51,7 @@ struct BarItem: Identifiable {
 extension EnvironmentValues {
     @Entry var barHidden: Binding<Bool> = .constant(false)
     @Entry var recentPlaces: [Destination] = []
+    @Entry var openPlace: (Destination) -> Void = { _ in }
 }
 
 struct HidesBar: ViewModifier {

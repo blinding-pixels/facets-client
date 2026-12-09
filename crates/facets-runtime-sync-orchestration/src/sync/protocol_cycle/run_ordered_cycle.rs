@@ -64,7 +64,7 @@ impl<H: crate::sync::OrderedLaneRuntimeHost> crate::sync::RuntimeOrderedLaneEngi
         let mut store = self
             .store
             .main_store_handle_lock_or_record_unavailable(self.diagnostics)?;
-        let now_unix_ms = self.host.now_unix_ms().ok_or(StoreError::NumericRange { field: facets_store::StoreNumericField::SyncProtocolCycleRunOrderedCycleRuntimeOrderedLaneEngineReconcileSyncOutboxRestartStateAfterUnlockCheckClock, prior_cause: None })?;
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: facets_store::StoreNumericField::SyncProtocolCycleRunOrderedCycleRuntimeOrderedLaneEngineReconcileSyncOutboxRestartStateAfterUnlockCheckClock, prior_cause: None })?;
         let reset = store
             .reset_sync_outbox_claims_for_owner(self.sync.outbox_claim_owner_id(), now_unix_ms)?;
         store.prune_settled_sync_outbox_rows(now_unix_ms, SYNC_OUTBOX_COMPACTION_BATCH_SIZE)?;

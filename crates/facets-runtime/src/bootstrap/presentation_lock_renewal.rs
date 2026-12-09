@@ -16,12 +16,12 @@ impl FacetsRuntime {
         };
         self.cloud_session().renew_cloud_session_at_lock().await;
         while still_locked() {
-            let now_unix_ms = facets_sync::positive_unix_time_ms().unwrap_or(u64::MAX);
+            let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().unwrap_or(u64::MAX);
             match self.cloud_session().cloud_session_usable_until_unix_ms() {
                 Some(usable_until_unix_ms) if now_unix_ms < usable_until_unix_ms => {
-                    tokio::time::sleep(LOGIN_END_RECHECK.min(std::time::Duration::from_millis(
-                        usable_until_unix_ms - now_unix_ms,
-                    )))
+                    facets_clock_entropy::sleep(LOGIN_END_RECHECK.min(
+                        std::time::Duration::from_millis(usable_until_unix_ms - now_unix_ms),
+                    ))
                     .await;
                 }
                 _ => {

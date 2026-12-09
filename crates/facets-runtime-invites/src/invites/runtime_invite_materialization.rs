@@ -71,9 +71,9 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                         SecurityFailure::new(crate::SecurityFailureCode::InviteInvalid)
                     })?;
             self.ensure_current_invite_materialization_binding(binding)?;
-            let now_unix_ms = self.host.now_unix_ms().ok_or(SecurityFailure::new(
-                crate::SecurityFailureCode::SystemTimeUnavailable,
-            ))?;
+            let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(
+                SecurityFailure::new(crate::SecurityFailureCode::SystemTimeUnavailable),
+            )?;
             let mut store = self.store.main_store_handle_lock().map_err(|error| {
                 self.diagnostics
                     .record_runtime_operation_error(error.diagnostic());
@@ -341,7 +341,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
     }
 
     fn read_space_before_invite(&self, plaintext_package_bytes: &[u8]) {
-        let Some(now_unix_ms) = self.host.now_unix_ms() else {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return;
         };
         let routing =

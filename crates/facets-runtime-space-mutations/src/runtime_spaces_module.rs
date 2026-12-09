@@ -31,7 +31,7 @@ pub use space_device_key_refresh::SPACE_EPOCH_REFRESH_INTERVAL_MS;
 pub use space_forget::ForgetSpaceRequest;
 pub use space_project_mutations::{
     CreateProjectRequest, CreateProjectResult, CreateSpaceRequest, CreateSpaceResult,
-    ReorderSpaceProjectsRequest, ReorderSpaceProjectsResult, SpaceProjectMutationRefusal,
+    ReorderSpaceProjectsRequest, SpaceProjectMutationRefusal, SpaceProjectMutationResult,
     SpaceProjectMutationStatus, SurfaceBindingReconciliationReport,
 };
 

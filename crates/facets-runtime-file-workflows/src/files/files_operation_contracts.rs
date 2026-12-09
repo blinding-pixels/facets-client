@@ -312,8 +312,6 @@ pub(crate) fn defer_failed_plaintext_removal(
 
 pub(crate) const FILE_UPLOAD_MINIMUM_RETRY_DELAY_MS: u64 = 30_000;
 
-pub(crate) type FileUploadClock = dyn Fn() -> Option<u64> + Sync;
-
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct FileUploadDrainReport {
     pub completed_file_ids: Vec<String>,

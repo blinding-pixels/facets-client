@@ -15,6 +15,7 @@ perf-observers = []
 
 [dependencies]
 facets-authority-judge = { path = "../facets-authority-judge" }
+facets-clock-entropy = { path = "../facets-clock-entropy" }
 facets-crypto = { path = "../facets-crypto" }
 facets-sync = { path = "../facets-sync" }
 fs2 = "0.4"

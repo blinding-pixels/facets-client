@@ -28,7 +28,7 @@ pub(crate) fn save_openmls_key_package_state_to_connection(
         return Err(StoreError::InvalidKeyingState);
     }
 
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::TrustMlsArtifactTransportSqlSaveOpenmlsKeyPackageStateToConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         r#"
@@ -76,7 +76,7 @@ pub(crate) fn record_published_key_package_states_in_connection(
     if states.is_empty() {
         return Err(StoreError::InvalidKeyingState);
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::TrustMlsArtifactTransportSqlRecordPublishedKeyPackageStatesInConnectionCheckClock, prior_cause: None })?;
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -259,7 +259,7 @@ pub(crate) fn mark_key_package_state_relay_consumed_in_connection(
     key_package_sha256: &str,
 ) -> Result<(), StoreError> {
     validate_sha256_hex(key_package_sha256)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustMlsArtifactTransportSqlMarkKeyPackageStateRelayConsumedInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustMlsArtifactTransportSqlMarkKeyPackageStateRelayConsumedInConnectionCheckClock, prior_cause: None })?;
     let changed = connection.execute(
         r#"
         UPDATE local_openmls_key_package_state
@@ -317,7 +317,7 @@ pub(crate) fn mark_openmls_key_package_state_used_in_connection(
     key_package_sha256: &str,
 ) -> Result<(), StoreError> {
     validate_sha256_hex(key_package_sha256)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::TrustMlsArtifactTransportSqlMarkOpenmlsKeyPackageStateUsedInConnectionCheckClock, prior_cause: None })?;
     let changed = connection.execute(

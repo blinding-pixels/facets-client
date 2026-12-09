@@ -373,7 +373,9 @@ export interface ProjectRuntimeState {
     activeProjectId: string | null;
     items: ProjectRailItem[];
     instructionText: string;
+    isDeleting: boolean;
     isReordering: boolean;
+    onDeleteProject: () => Promise<void>;
     onMoveProject: (direction: "left" | "right") => void;
     onSelectProject: (projectId: string) => void;
     reorderStatus: string | null;

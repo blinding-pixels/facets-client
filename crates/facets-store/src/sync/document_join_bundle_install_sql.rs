@@ -45,7 +45,7 @@ pub(crate) fn record_document_join_arrivals_in_transaction(
         "DELETE FROM space_document_join_installs WHERE scope_id = ?1",
         params![arrivals.scope_id.as_str()],
     )?;
-    let now = to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlRecordDocumentJoinArrivalsInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlRecordDocumentJoinArrivalsInTransactionWriteValue)?;
+    let now = to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlRecordDocumentJoinArrivalsInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlRecordDocumentJoinArrivalsInTransactionWriteValue)?;
     transaction.execute(
         "INSERT INTO space_document_join_installs
           (scope_id, admission_epoch, recorded_at_unix_ms, next_attempt_unix_ms)
@@ -405,7 +405,7 @@ pub(crate) fn stage_document_join_bundle_parts_to_connection(
         transaction.commit()?;
         return Ok(());
     }
-    let now = to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlStageDocumentJoinBundlePartsToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlStageDocumentJoinBundlePartsToConnectionWriteValue)?;
+    let now = to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlStageDocumentJoinBundlePartsToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlStageDocumentJoinBundlePartsToConnectionWriteValue)?;
     for part in parts {
         match part {
             DocumentJoinBundleFetchedPart::Refused { relay_part_sha256 } => {
@@ -612,7 +612,7 @@ pub(crate) fn settle_join_bundle_entry_in_transaction(
             params![
                 scope_id.as_str(),
                 &settlement.stream_id,
-                to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlSettleJoinBundleEntryInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlSettleJoinBundleEntryInTransactionWriteValue)?,
+                to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlSettleJoinBundleEntryInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentJoinBundleInstallSqlSettleJoinBundleEntryInTransactionWriteValue)?,
             ],
         )?;
     }

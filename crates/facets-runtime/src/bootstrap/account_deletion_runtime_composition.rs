@@ -186,7 +186,7 @@ impl FacetsRuntime {
             .sign_account_backup_cleanup(client_mutation_id.as_str())
             .map_err(AccountDeletionRequestError::Signing)?;
         let requested_at_unix_ms =
-            facets_sync::positive_unix_time_ms().ok_or(AccountDeletionRequestError::Store(
+            facets_clock_entropy::positive_unix_time_ms().ok_or(AccountDeletionRequestError::Store(
                 RuntimeStoreAccessError::Store(StoreError::NumericRange {
                     field: facets_store::StoreNumericField::RuntimeBootstrapAccountDeletionRuntimeCompositionRequestAccountDeletionCheckClock, prior_cause: None }),
             ))?;
@@ -664,7 +664,7 @@ impl FacetsRuntime {
             &request.facets_account_id,
             facets_store::DeviceRetirementReason::AccountDeleted,
         )?;
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(NoticeDeliveryError::Store(
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(NoticeDeliveryError::Store(
             StoreError::NumericRange {
                 field: facets_store::StoreNumericField::RuntimeBootstrapAccountDeletionRuntimeCompositionUnlinkDeviceAfterAccountDeletionCheckClock, prior_cause: None },
         ))?;
@@ -697,7 +697,7 @@ impl FacetsRuntime {
         &self,
         request: &StoredAccountDeletionRequest,
     ) -> Result<(), NoticeDeliveryError> {
-        let retired_at_unix_ms = facets_sync::positive_unix_time_ms()
+        let retired_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(NoticeDeliveryError::Store(StoreError::NumericRange {
                 field: facets_store::StoreNumericField::RuntimeBootstrapAccountDeletionRuntimeCompositionFinishAccountDeletionOwingBackupCleanupCheckClock, prior_cause: None }))?;
         self.clear_account_diagnostics()?;
@@ -736,7 +736,7 @@ impl FacetsRuntime {
         facets_account_id: &str,
         reason: facets_store::DeviceRetirementReason,
     ) -> Result<(), NoticeDeliveryError> {
-        let retired_at_unix_ms = facets_sync::positive_unix_time_ms()
+        let retired_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(NoticeDeliveryError::Store(StoreError::NumericRange {
                 field: facets_store::StoreNumericField::RuntimeBootstrapAccountDeletionRuntimeCompositionRetireThisDeviceCheckClock, prior_cause: None }))?;
         self.clear_account_diagnostics()?;

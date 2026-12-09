@@ -17,7 +17,7 @@ impl<H: BackupRuntimeHost + ?Sized> RuntimeBackup<'_, H> {
             .store
             .main_store_handle_lock_or_record_failure(self.diagnostics)?;
         let stored = store.load_cloud_backup_observation()?;
-        if let Some(now_unix_ms) = facets_sync::positive_unix_time_ms() {
+        if let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() {
             store.owe_cloud_backup_listing(
                 now_unix_ms.saturating_sub(CLOUD_BACKUP_STATUS_FRESHNESS_MS),
                 false,

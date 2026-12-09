@@ -71,7 +71,7 @@ pub(crate) fn commit_received_mls_file_tree_operation_to_connection(
         false
     };
     if let Some(content_key) = &content_key {
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::FilesTreeSqlCommitReceivedMlsFileTreeOperationToConnectionCheckClock, prior_cause: None })?;
         crate::files::upsert_file_content_key_in_connection(
             &transaction,
@@ -688,7 +688,7 @@ fn insert_file_tree_operation_in_transaction(
 ) -> Result<StoredFileTreeOperation, StoreError> {
     validate_file_tree_operation(&operation)?;
     reject_file_tree_operation_position_conflict(transaction, &operation)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesTreeSqlInsertFileTreeOperationInTransactionCheckClock,
         prior_cause: None,
     })?;
@@ -816,10 +816,11 @@ fn save_file_tree_snapshot_in_connection(
         }
         return Ok(existing);
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
-        field: crate::StoreNumericField::FilesTreeSqlSaveFileTreeSnapshotInConnectionCheckClock,
-        prior_cause: None,
-    })?;
+    let now_unix_ms =
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+            field: crate::StoreNumericField::FilesTreeSqlSaveFileTreeSnapshotInConnectionCheckClock,
+            prior_cause: None,
+        })?;
     connection.execute(
         r#"
         INSERT INTO file_tree_snapshots (
@@ -973,10 +974,11 @@ fn commit_file_tree_baseline_adoption(
     for projection in &files_index {
         crate::apply_remote_files_index_projection_in_connection(&transaction, projection)?;
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
-        field: crate::StoreNumericField::FilesTreeSqlCommitFileTreeBaselineAdoptionCheckClock,
-        prior_cause: None,
-    })?;
+    let now_unix_ms =
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+            field: crate::StoreNumericField::FilesTreeSqlCommitFileTreeBaselineAdoptionCheckClock,
+            prior_cause: None,
+        })?;
     for content_key in &content_keys {
         if !files_index.iter().any(|projection| {
             projection.manifest.file_id == content_key.file_id
@@ -1236,7 +1238,7 @@ fn upsert_projected_file_tree_node_in_transaction(
 ) -> Result<StoredFileTreeNode, StoreError> {
     validate_new_file_tree_node(&node)?;
     validate_projected_file_tree_node_against_connection(transaction, &node)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesTreeSqlUpsertProjectedFileTreeNodeInTransactionCheckClock, prior_cause: None })?;
     let created_at_unix_ms =
         load_file_tree_node_from_connection(transaction, &node.space_id, &node.node_id)?
@@ -1310,7 +1312,7 @@ fn upsert_projected_file_tree_file_node_mapping_in_transaction(
 ) -> Result<StoredFileTreeFileNodeMapping, StoreError> {
     validate_new_file_tree_file_node_mapping(&mapping)?;
     validate_projected_file_tree_file_node_mapping_against_connection(transaction, &mapping)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesTreeSqlUpsertProjectedFileTreeFileNodeMappingInTransactionCheckClock, prior_cause: None })?;
     let created_at_unix_ms = load_file_tree_node_for_file_from_connection(
         transaction,

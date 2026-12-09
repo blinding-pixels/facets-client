@@ -376,7 +376,7 @@ pub(crate) fn discard_unpublished_logical_updates_in_transaction(
 ) -> Result<UnpublishedLogicalUpdateDiscardReport, StoreError> {
     validate_scope_id(scope_id)?;
     let mut report = UnpublishedLogicalUpdateDiscardReport::default();
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SyncSyncOutboxSqlDiscardUnpublishedLogicalUpdatesInTransactionCheckClock, prior_cause: None })?;
     let mut superseded_lanes = std::collections::BTreeSet::new();
     for group in groups {
@@ -1413,7 +1413,7 @@ fn roll_back_unpublished_native_reservations_in_transaction(
     else {
         return Ok(());
     };
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SyncSyncOutboxSqlRollBackUnpublishedNativeReservationsInTransactionCheckClock, prior_cause: None })?;
     let first_retired = claimed.reserved_lane_sequence.max(
         sender
@@ -3257,7 +3257,7 @@ fn insert_sync_outbox_item_with_lane_reservation(
         SyncOutboxAuthorship::PendingAuthorship(_) => None,
     };
     let columns = sync_outbox_authorship_columns(&authorship);
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::SyncSyncOutboxSqlInsertSyncOutboxItemWithLaneReservationCheckClock, prior_cause: None })?;
     let local_update_sequence =
@@ -3413,7 +3413,7 @@ fn absorb_into_pending_operational_outbox_head_in_transaction(
     {
         return Ok(None);
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SyncSyncOutboxSqlAbsorbIntoPendingOperationalOutboxHeadInTransactionCheckClock, prior_cause: None })?;
     let changed = transaction.execute(
         "UPDATE sync_outbox
@@ -3677,7 +3677,7 @@ pub(crate) fn merge_document_sync_outbox_item_into_waiting_head_in_transaction(
         envelope: item.envelope,
     };
     let columns = sync_outbox_authorship_columns(&authorship);
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SyncSyncOutboxSqlMergeDocumentSyncOutboxItemIntoWaitingHeadInTransactionCheckClock,
         prior_cause: None,
     })?;
@@ -3715,7 +3715,7 @@ pub(crate) fn insert_document_sync_outbox_item_in_transaction(
     local_update_sequence: u64,
 ) -> Result<StoredSyncOutboxItem, StoreError> {
     refuse_document_outbox_write_in_transaction(transaction, &item, author_device_id)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SyncSyncOutboxSqlInsertDocumentSyncOutboxItemInTransactionCheckClock, prior_cause: None })?;
     let defer_authorship = crate::membership_candidate_owns_lane_in_transaction(
         transaction,

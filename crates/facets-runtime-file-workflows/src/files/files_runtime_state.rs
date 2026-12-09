@@ -32,11 +32,7 @@ pub struct FilesRuntime {
 }
 
 impl FilesRuntime {
-    pub fn new(
-        root: impl Into<PathBuf>,
-        store: FilesStoreHandle,
-        waits: facets_runtime_foundation::runtime_foundation::runtime_wait_clock::RuntimeWaits,
-    ) -> Self {
+    pub fn new(root: impl Into<PathBuf>, store: FilesStoreHandle) -> Self {
         Self {
             root: root.into(),
             store,
@@ -45,7 +41,7 @@ impl FilesRuntime {
             upload_state_observer: Mutex::new(None),
             upload_scheduler: super::file_upload_scheduler::FileUploadScheduler::default(),
             materialization_attempts: Mutex::new(BTreeMap::new()),
-            pdf_preview_renders: super::file_preview_renditions::PdfPreviewRenders::new(waits),
+            pdf_preview_renders: super::file_preview_renditions::PdfPreviewRenders::default(),
         }
     }
 

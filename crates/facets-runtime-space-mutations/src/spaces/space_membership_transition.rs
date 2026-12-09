@@ -150,16 +150,13 @@ mod durable_membership_action {
         })
     }
 
-    pub(super) fn membership_operation_now_unix_ms(
-        runtime: &RuntimeSpaces<'_, impl SpacesRuntimeHost + ?Sized>,
-    ) -> Result<u64, RuntimeStoreAccessError> {
-        runtime
-            .host
-            .now_unix_ms()
-            .ok_or(RuntimeStoreAccessError::Store(StoreError::NumericRange {
+    pub(super) fn membership_operation_now_unix_ms() -> Result<u64, RuntimeStoreAccessError> {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(RuntimeStoreAccessError::Store(
+            StoreError::NumericRange {
                 field: facets_store::StoreNumericField::SpacesMembershipOperationCheckClock,
                 prior_cause: None,
-            }))
+            },
+        ))
     }
 
     pub(super) fn record_membership_mutation_outcome(
@@ -1624,7 +1621,7 @@ pub mod member_transition_orchestration {
                     (!role.may_publish()).then_some(next_epoch),
                     None,
                     Some(client_mutation_id),
-                    membership_operation_now_unix_ms(runtime)?,
+                    membership_operation_now_unix_ms()?,
                 )?
             }
         };
@@ -1733,7 +1730,7 @@ pub mod member_transition_orchestration {
             publish_denied_at_epoch,
             None,
             Some(client_mutation_id),
-            membership_operation_now_unix_ms(runtime)?,
+            membership_operation_now_unix_ms()?,
         )?;
         Ok(PlannedSelfUpdateTransition {
             current_keying,
@@ -1879,7 +1876,7 @@ pub mod member_transition_orchestration {
             own_member.publish_denied_at_epoch,
             None,
             Some(&retirement_mutation_id),
-            membership_operation_now_unix_ms(runtime)?,
+            membership_operation_now_unix_ms()?,
         )?;
         reconciliation_job.retired_device_label = Some(retired.device_id.clone());
         Ok((
@@ -2272,7 +2269,7 @@ pub mod member_transition_orchestration {
             target.publish_denied_at_epoch,
             Some(next_epoch),
             Some(client_mutation_id),
-            membership_operation_now_unix_ms(runtime)?,
+            membership_operation_now_unix_ms()?,
         )?;
         Ok(PlannedMemberRemoval {
             current_keying,
@@ -2617,6 +2614,26 @@ pub mod member_transition_orchestration {
     ) -> Result<(), RuntimeStoreAccessError> {
         let base_epoch = transition.reconciliation_job.base_epoch;
         let resulting_epoch = transition.reconciliation_job.resulting_epoch;
+        let _epoch_hold = runtime
+            .host
+            .spaces_epoch_owner()
+            .take_epoch(
+                runtime.store,
+                runtime.diagnostics,
+                &transition.reconciliation_job.space_id,
+                &transition.reconciliation_job.client_mutation_id,
+            )
+            .map_err(|refusal| match refusal {
+                facets_runtime_foundation::SpaceEpochTakeRefusal::Held { .. } => {
+                    RuntimeStoreAccessError::SyncGateFailed {
+                        state: runtime.authority.state(),
+                        reason: crate::SyncGateRefusal::RuntimeBusy,
+                    }
+                }
+                facets_runtime_foundation::SpaceEpochTakeRefusal::Store(error) => {
+                    RuntimeStoreAccessError::Store(error)
+                }
+            })?;
         crate::spaces::space_membership_transition::record_membership_transition(
             runtime,
             crate::RuntimeDiagnosticStage::CANDIDATE_STAGING,

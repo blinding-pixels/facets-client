@@ -2,36 +2,56 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use reqwest::{header::CONTENT_TYPE, RequestBuilder};
 
 use crate::relay::transport::device_link::{
-    AccountDeviceSignOutRequest, DeviceLinkMessage, DeviceLinkSlot, DeviceLinkTakeRequest,
-    ACCOUNT_DEVICE_SIGN_OUT_ROUTE,
+    AccountDeviceSignOutRequest, DeviceLinkGrantRequest, DeviceLinkMessage,
+    DeviceLinkRedeemRequest, DeviceLinkSlot, DeviceLinkTakeRequest, ACCOUNT_DEVICE_SIGN_OUT_ROUTE,
+    DEVICE_LINK_GRANT_ROUTE, DEVICE_LINK_REDEEM_ROUTE,
 };
 use crate::{validate_request_limit, RelayClientError};
 
 use super::HttpRelayClient;
 
-#[derive(Clone, Copy)]
-pub struct DeviceLinkRecoveryLink<'a> {
-    pub challenge_id: &'a str,
-    pub short_code: &'a str,
-    pub challenge_nonce: &'a str,
-}
-
 impl HttpRelayClient {
-    fn device_link_request(
+    fn device_link_request(&self, request: RequestBuilder) -> RequestBuilder {
+        self.authorized_async(self.with_configured_control_plane_headers_async(request))
+    }
+
+    async fn post_device_link_json<T: serde::Serialize>(
         &self,
-        request: RequestBuilder,
-        recovery_link: Option<DeviceLinkRecoveryLink<'_>>,
-    ) -> RequestBuilder {
-        let request = match recovery_link {
-            Some(link) => self.account_recovery_link_request(
-                request,
-                link.challenge_id,
-                link.short_code,
-                link.challenge_nonce,
-            ),
-            None => self.with_configured_control_plane_headers_async(request),
-        };
-        self.authorized_async(request)
+        route: &str,
+        body: &T,
+    ) -> Result<(), RelayClientError> {
+        let body =
+            serde_json::to_vec(body).map_err(|error| RelayClientError::Decode(error.into()))?;
+        validate_request_limit(body.len(), self.config.payload_limits)?;
+        let request = self
+            .http
+            .post(format!("{}{route}", self.base_url))
+            .header(CONTENT_TYPE, "application/json")
+            .body(body);
+        self.send_json_async::<serde_json::Value>(self.device_link_request(request))
+            .await
+            .map(drop)
+    }
+
+    pub async fn issue_device_link_grant_async(
+        &self,
+        grant_sha256: &str,
+    ) -> Result<(), RelayClientError> {
+        self.post_device_link_json(
+            DEVICE_LINK_GRANT_ROUTE,
+            &DeviceLinkGrantRequest {
+                grant_sha256: grant_sha256.to_string(),
+            },
+        )
+        .await
+    }
+
+    pub async fn redeem_device_link_grant_async(
+        &self,
+        redeem: &DeviceLinkRedeemRequest,
+    ) -> Result<(), RelayClientError> {
+        self.post_device_link_json(DEVICE_LINK_REDEEM_ROUTE, redeem)
+            .await
     }
 
     pub async fn put_device_link_message_async(
@@ -39,7 +59,6 @@ impl HttpRelayClient {
         slot: DeviceLinkSlot,
         mailbox_address: &str,
         sealed_message: &[u8],
-        recovery_link: Option<DeviceLinkRecoveryLink<'_>>,
     ) -> Result<(), RelayClientError> {
         let message = DeviceLinkMessage {
             mailbox_address: mailbox_address.to_string(),
@@ -49,12 +68,12 @@ impl HttpRelayClient {
             serde_json::to_vec(&message).map_err(|error| RelayClientError::Decode(error.into()))?;
         validate_request_limit(body.len(), self.config.payload_limits)?;
         let request = self
-            .async_client
+            .http
             .put(format!("{}{}", self.base_url, slot.route()))
             .header(CONTENT_TYPE, "application/json")
             .body(body);
         let stored: DeviceLinkMessage = self
-            .send_json_async(self.device_link_request(request, recovery_link))
+            .send_json_async(self.device_link_request(request))
             .await?;
         if stored != message {
             return Err(RelayClientError::Protocol(
@@ -68,19 +87,18 @@ impl HttpRelayClient {
         &self,
         slot: DeviceLinkSlot,
         mailbox_address: &str,
-        recovery_link: Option<DeviceLinkRecoveryLink<'_>>,
     ) -> Result<Option<Vec<u8>>, RelayClientError> {
         let body = serde_json::to_vec(&DeviceLinkTakeRequest {
             mailbox_address: mailbox_address.to_string(),
         })
         .map_err(|error| RelayClientError::Decode(error.into()))?;
         let request = self
-            .async_client
+            .http
             .post(format!("{}{}/take", self.base_url, slot.route()))
             .header(CONTENT_TYPE, "application/json")
             .body(body);
         match self
-            .send_json_async::<DeviceLinkMessage>(self.device_link_request(request, recovery_link))
+            .send_json_async::<DeviceLinkMessage>(self.device_link_request(request))
             .await
         {
             Ok(message) if message.mailbox_address == mailbox_address => STANDARD
@@ -112,7 +130,7 @@ impl HttpRelayClient {
         let body = serde_json::to_vec(&sign_out)
             .map_err(|error| RelayClientError::Decode(error.into()))?;
         let request = self
-            .async_client
+            .http
             .post(format!(
                 "{}{}",
                 self.base_url, ACCOUNT_DEVICE_SIGN_OUT_ROUTE
@@ -120,7 +138,7 @@ impl HttpRelayClient {
             .header(CONTENT_TYPE, "application/json")
             .body(body);
         let echoed: AccountDeviceSignOutRequest = self
-            .send_json_async(self.device_link_request(request, None))
+            .send_json_async(self.device_link_request(request))
             .await?;
         if echoed != sign_out {
             return Err(RelayClientError::Protocol(

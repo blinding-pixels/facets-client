@@ -45,7 +45,7 @@ impl SessionStore {
         peer: VerifiedPeerFacts,
         client: DeclaredClientInfo,
     ) -> Result<BridgeAuthorizedSession, SessionError> {
-        self.create_at(peer, client, facets_sync::positive_unix_time_ms())
+        self.create_at(peer, client, facets_clock_entropy::positive_unix_time_ms())
     }
 
     fn create_at(
@@ -79,7 +79,7 @@ impl SessionStore {
         id: &str,
         peer: &VerifiedPeerFacts,
     ) -> Result<BridgeAuthorizedSession, SessionError> {
-        self.validate_at(id, peer, facets_sync::positive_unix_time_ms())
+        self.validate_at(id, peer, facets_clock_entropy::positive_unix_time_ms())
     }
 
     fn validate_at(

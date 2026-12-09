@@ -18,16 +18,18 @@ pub enum AccountSealedRecordKind {
     TrustDecisions,
     Invites,
     Profile,
+    Notices,
 }
 
 impl AccountSealedRecordKind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::SpaceDirectory,
         Self::QuickThoughts,
         Self::DeviceList,
         Self::TrustDecisions,
         Self::Invites,
         Self::Profile,
+        Self::Notices,
     ];
 
     pub fn slug(self) -> &'static str {
@@ -38,6 +40,7 @@ impl AccountSealedRecordKind {
             Self::TrustDecisions => "trust-decisions",
             Self::Invites => "invites",
             Self::Profile => "profile",
+            Self::Notices => "notices",
         }
     }
 
@@ -53,6 +56,7 @@ impl AccountSealedRecordKind {
             Self::TrustDecisions => LocalRootDerivation::TrustDecisionsKey,
             Self::Invites => LocalRootDerivation::AccountInvitesKey,
             Self::Profile => LocalRootDerivation::ProfileKey,
+            Self::Notices => LocalRootDerivation::NoticesKey,
         }
     }
 
@@ -64,6 +68,7 @@ impl AccountSealedRecordKind {
             Self::TrustDecisions => b"facets-trust-decisions-v1",
             Self::Invites => b"facets-account-invites-v1",
             Self::Profile => b"facets-profile-v1",
+            Self::Notices => b"facets-notices-v1",
         }
     }
 }
@@ -248,7 +253,7 @@ fn seal_with_key(
     padded.extend_from_slice(plaintext);
     padded.resize(account_sealed_record_padded_len(plaintext.len()), 0);
     let mut nonce = [0_u8; ACCOUNT_SEALED_RECORD_NONCE_BYTES];
-    rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut nonce);
+    facets_clock_entropy::fill_bytes(&mut nonce);
     let ciphertext = Aes256Gcm::new(key.into())
         .encrypt(
             Nonce::from_slice(&nonce),
@@ -329,7 +334,7 @@ fn open_with_key(
 mod tests {
     use super::*;
 
-    const KINDS: [AccountSealedRecordKind; 6] = AccountSealedRecordKind::ALL;
+    const KINDS: [AccountSealedRecordKind; 7] = AccountSealedRecordKind::ALL;
 
     fn root(byte: u8) -> LocalRootSecret {
         LocalRootSecret::from_bytes(vec![byte; 32]).expect("root")

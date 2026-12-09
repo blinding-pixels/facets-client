@@ -10,6 +10,18 @@ use crate::runtime_foundation::command_status::RuntimeCommandReport;
 
 const PROFILE_NAME_MAX_CHARS: usize = 60;
 
+pub(crate) fn valid_profile_name(first_name: &str, last_name: &str) -> Option<ProfileName> {
+    let name = ProfileName {
+        first_name: first_name.trim().to_string(),
+        last_name: last_name.trim().to_string(),
+    };
+    (!name.first_name.is_empty()
+        && [&name.first_name, &name.last_name].iter().all(|part| {
+            part.chars().count() <= PROFILE_NAME_MAX_CHARS && !part.chars().any(char::is_control)
+        }))
+    .then_some(name)
+}
+
 impl<H: AccountRuntimeHost + ?Sized> RuntimeAccount<'_, H> {
     pub async fn publish_profile_async<T>(
         &self,
@@ -24,23 +36,15 @@ impl<H: AccountRuntimeHost + ?Sized> RuntimeAccount<'_, H> {
 
     pub fn update_profile_name(&self, first_name: &str, last_name: &str) -> RuntimeCommandReport {
         let state = self.authority.state();
-        let name = ProfileName {
-            first_name: first_name.trim().to_string(),
-            last_name: last_name.trim().to_string(),
-        };
-        if name.first_name.is_empty()
-            || [&name.first_name, &name.last_name].iter().any(|part| {
-                part.chars().count() > PROFILE_NAME_MAX_CHARS || part.chars().any(char::is_control)
-            })
-        {
+        let Some(name) = valid_profile_name(first_name, last_name) else {
             return RuntimeCommandReport::unavailable(
                 state,
                 crate::RuntimeDiagnosticErrorClass::PROFILE_NAME_INVALID,
             );
-        }
+        };
         let (Ok(_), Some(now)) = (
             self.authority.required_account_binding(),
-            facets_sync::positive_unix_time_ms(),
+            facets_clock_entropy::positive_unix_time_ms(),
         ) else {
             return RuntimeCommandReport::unavailable(
                 state,

@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 mod candidate_sql;
 pub use candidate_sql::RetainedAuthoredMembershipCommit;
 pub(crate) use candidate_sql::{
+    another_membership_change_holds_space_epoch_in_connection,
     load_retained_authored_membership_commits_from_connection,
     load_space_membership_epoch_transition_candidate_from_connection,
     promote_space_membership_epoch_transition_candidate_to_connection,
@@ -406,7 +407,7 @@ fn commit_space_membership_epoch_transition_in_transaction(
         }
     }
     if reserved.is_some() {
-        let updated = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationSqlCommitSpaceMembershipEpochTransitionInTransactionCheckClock, prior_cause: None })?;
+        let updated = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationSqlCommitSpaceMembershipEpochTransitionInTransactionCheckClock, prior_cause: None })?;
         transaction
             .execute(
                 "UPDATE space_membership_reconciliation_outbox
@@ -922,7 +923,7 @@ pub(crate) fn mark_space_membership_reconciliation_accepted_in_connection(
     job_id: &str,
 ) -> Result<(), StoreError> {
     validate_job_id(job_id)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationSqlMarkSpaceMembershipReconciliationAcceptedInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationSqlMarkSpaceMembershipReconciliationAcceptedInConnectionCheckClock, prior_cause: None })?;
     connection
         .execute(
             r#"
@@ -955,7 +956,7 @@ pub(crate) fn mark_space_membership_reconciliation_failure_in_connection(
 ) -> Result<(), StoreError> {
     validate_job_id(job_id)?;
     validate_space_membership_reconciliation_failure_for_status(&failure, status, wait_kind)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationSqlMarkSpaceMembershipReconciliationFailureInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationSqlMarkSpaceMembershipReconciliationFailureInConnectionCheckClock, prior_cause: None })?;
     connection
         .execute(
             r#"
@@ -1010,7 +1011,7 @@ pub(crate) fn upsert_space_membership_relay_roster_projection_to_connection(
 ) -> Result<StoredSpaceMembershipRelayRosterProjection, StoreError> {
     validate_new_space_membership_relay_roster_projection(&projection)?;
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationSqlUpsertSpaceMembershipRelayRosterProjectionToConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpaceMembershipReconciliationSqlUpsertSpaceMembershipRelayRosterProjectionToConnectionCheckClock, prior_cause: None })?;
     transaction.execute(
         r#"
         INSERT INTO space_membership_relay_roster_state

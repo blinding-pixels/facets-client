@@ -63,7 +63,7 @@ pub(crate) fn save_local_device_identity_certificate_record_to_connection(
         }
     }
 
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustLocalDeviceAuthoritySqlSaveLocalDeviceIdentityCertificateRecordToConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustLocalDeviceAuthoritySqlSaveLocalDeviceIdentityCertificateRecordToConnectionCheckClock, prior_cause: None })?;
     let created_at_unix_ms = connection
         .query_row(
             r#"
@@ -226,7 +226,7 @@ pub(crate) fn save_account_authority_binding_public_key_to_connection(
             account_subject,
             to_i64(current_generation, crate::StoreNumericField::TrustLocalDeviceAuthoritySqlSaveAccountAuthorityBindingPublicKeyToConnectionWriteCurrentGeneration)?,
             account_binding_public_key,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustLocalDeviceAuthoritySqlSaveAccountAuthorityBindingPublicKeyToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::TrustLocalDeviceAuthoritySqlSaveAccountAuthorityBindingPublicKeyToConnectionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustLocalDeviceAuthoritySqlSaveAccountAuthorityBindingPublicKeyToConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::TrustLocalDeviceAuthoritySqlSaveAccountAuthorityBindingPublicKeyToConnectionWriteValue)?,
         ],
     )?;
     Ok(())
@@ -299,7 +299,7 @@ pub(crate) fn align_account_authority_to_pinned_generation_in_connection(
             account_subject,
             to_i64(pinned_authority_generation, crate::StoreNumericField::TrustLocalDeviceAuthoritySqlAlignAccountAuthorityToPinnedGenerationInConnectionWritePinnedAuthorityGeneration)?,
             account_binding_public_key,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustLocalDeviceAuthoritySqlAlignAccountAuthorityToPinnedGenerationInConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::TrustLocalDeviceAuthoritySqlAlignAccountAuthorityToPinnedGenerationInConnectionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustLocalDeviceAuthoritySqlAlignAccountAuthorityToPinnedGenerationInConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::TrustLocalDeviceAuthoritySqlAlignAccountAuthorityToPinnedGenerationInConnectionWriteValue)?,
         ],
     )?;
     transaction.commit()?;
@@ -346,7 +346,7 @@ pub(crate) fn set_account_authority_generation_in_connection(
         params![
             account_subject,
             to_i64(generation, crate::StoreNumericField::TrustLocalDeviceAuthoritySqlBumpAccountAuthorityGenerationInConnectionWriteNext)?,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustLocalDeviceAuthoritySqlBumpAccountAuthorityGenerationInConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::TrustLocalDeviceAuthoritySqlBumpAccountAuthorityGenerationInConnectionWriteValue)?
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::TrustLocalDeviceAuthoritySqlBumpAccountAuthorityGenerationInConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::TrustLocalDeviceAuthoritySqlBumpAccountAuthorityGenerationInConnectionWriteValue)?
         ],
     )?;
     Ok(())

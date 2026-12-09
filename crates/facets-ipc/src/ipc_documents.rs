@@ -2,9 +2,9 @@ use facets_sync::SpaceId;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine};
+use facets_clock_entropy::positive_unix_time_ms;
 use facets_runtime::{FacetsRuntime, RuntimeStoreAccessError};
 use facets_store::{NewOpaqueUpdate, StoreError, StoredSurfaceBinding};
-use facets_sync::positive_unix_time_ms;
 use serde::{Deserialize, Serialize};
 
 use crate::{unix_ms_to_iso, SpaceRefusalReasonDto};

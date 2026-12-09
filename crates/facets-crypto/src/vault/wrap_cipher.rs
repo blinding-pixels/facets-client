@@ -4,7 +4,6 @@ use aes_gcm::{
     Aes256Gcm, Nonce,
 };
 use hmac::Mac;
-use rand_core::{OsRng, RngCore};
 use serde::Deserialize;
 use zeroize::{Zeroize, Zeroizing};
 
@@ -87,7 +86,7 @@ pub(super) fn wrap_local_root(
 
     let aad = wrap_additional_data(metadata, suite)?;
     let mut nonce_bytes = [0_u8; WRAP_NONCE_LEN];
-    OsRng.fill_bytes(&mut nonce_bytes);
+    facets_clock_entropy::fill_bytes(&mut nonce_bytes);
     let ciphertext = cipher
         .encrypt(
             Nonce::from_slice(&nonce_bytes),

@@ -95,7 +95,7 @@ impl FacetsRuntime {
     ) -> Result<OperationalMutationOutcome, OperationalMutationFailure> {
         let authored_at = match authored_at {
             Some(authored_at) => authored_at.to_string(),
-            None => crate::unix_ms_to_iso(facets_sync::positive_unix_time_ms().ok_or(
+            None => crate::unix_ms_to_iso(facets_clock_entropy::positive_unix_time_ms().ok_or(
                 RuntimeStoreAccessError::Store(facets_store::StoreError::TimeFormat),
             )?),
         };

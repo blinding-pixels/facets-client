@@ -19,7 +19,8 @@ pub(crate) fn save_vault_metadata_to_connection(
 ) -> Result<StoredVaultMetadata, StoreError> {
     validate_new_vault_metadata(&metadata)?;
     ensure_no_other_vault_metadata(connection, &metadata.vault_id)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
+        .ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::VaultVaultAuthoritySqlSaveVaultMetadataToConnectionCheckClock,
         prior_cause: None,
@@ -111,7 +112,7 @@ pub(crate) fn save_vault_account_binding_to_connection(
             cause: crate::StoreVaultAuthorityCause::Direct,
         });
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::VaultVaultAuthoritySqlSaveVaultAccountBindingToConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         "INSERT INTO vault_account_binding (vault_id, account_subject, updated_at_unix_ms)
@@ -172,7 +173,7 @@ pub(crate) fn save_vault_device_binding_to_connection(
             cause: crate::StoreVaultAuthorityCause::Direct,
         });
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::VaultVaultAuthoritySqlSaveVaultDeviceBindingToConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         "INSERT INTO vault_device_binding (
@@ -240,7 +241,7 @@ pub(crate) fn replace_vault_device_binding_after_recovery_in_transaction(
             replacement.replacement.device_binding_id,
             replacement.replacement.provider_kind.as_str(),
             replacement.replacement.portability_class.as_str(),
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::VaultVaultAuthoritySqlReplaceVaultDeviceBindingAfterRecoveryInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::VaultVaultAuthoritySqlReplaceVaultDeviceBindingAfterRecoveryInTransactionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::VaultVaultAuthoritySqlReplaceVaultDeviceBindingAfterRecoveryInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::VaultVaultAuthoritySqlReplaceVaultDeviceBindingAfterRecoveryInTransactionWriteValue)?,
             replacement.replacement.vault_id,
             replacement.expected_device_binding_id,
         ],
@@ -762,7 +763,7 @@ fn next_space_grant_updated_at_unix_ms_in_transaction(
         .transpose()?
         .unwrap_or(0);
 
-    Ok(facets_sync::positive_unix_time_ms()
+    Ok(facets_clock_entropy::positive_unix_time_ms()
         .ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::VaultVaultAuthoritySqlNextSpaceGrantUpdatedAtUnixMsInTransactionCheckClock, prior_cause: None })?
         .max(max_updated_at_unix_ms.saturating_add(1)))
@@ -1008,7 +1009,7 @@ pub(crate) fn save_vault_session_checkpoint_to_connection(
 ) -> Result<StoredVaultSessionCheckpoint, StoreError> {
     validate_new_vault_session_checkpoint(&checkpoint)?;
     ensure_known_vault_metadata(connection, &checkpoint.vault_id)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::VaultVaultAuthoritySqlSaveVaultSessionCheckpointToConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         "INSERT INTO vault_session_checkpoints (

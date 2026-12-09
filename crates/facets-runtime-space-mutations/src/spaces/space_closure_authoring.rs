@@ -100,7 +100,7 @@ fn stage_space_closure(
         owner.publish_denied_at_epoch,
         Some(next_epoch),
         Some(&request.client_mutation_id),
-        membership_operation_now_unix_ms(runtime)?,
+        membership_operation_now_unix_ms()?,
     )?;
     job.authority_event_id = format!("pending-space-closure:{}", job.job_id);
     let generation = crate::next_host_mutation_generation();

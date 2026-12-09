@@ -376,9 +376,10 @@ impl SecurityEngine {
             &local_root,
         )
         .map_err(|error| map_provider_failure(self, error))?;
-        let binding_created_at_unix_ms = facets_sync::positive_unix_time_ms().ok_or_else(|| {
-            SecurityFailure::new(crate::SecurityFailureCode::SystemTimeUnavailable)
-        })?;
+        let binding_created_at_unix_ms =
+            facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
+                SecurityFailure::new(crate::SecurityFailureCode::SystemTimeUnavailable)
+            })?;
         let vault_lineage_id = snapshot.vault_lineage_id.clone().ok_or_else(|| {
             SecurityFailure::new(crate::SecurityFailureCode::RecoveryBindingLineageMissing)
         })?;
@@ -810,9 +811,11 @@ impl SecurityEngine {
                 .save_vault_session_checkpoint(NewVaultSessionCheckpoint {
                     vault_id: metadata.vault_id.clone(),
                     lock_state: VaultLockState::Locked,
-                    last_unlock_at_unix_ms: Some(facets_sync::positive_unix_time_ms().ok_or_else(
-                        || SecurityFailure::new(crate::SecurityFailureCode::SystemTimeUnavailable),
-                    )?),
+                    last_unlock_at_unix_ms: Some(
+                        facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
+                            SecurityFailure::new(crate::SecurityFailureCode::SystemTimeUnavailable)
+                        })?,
+                    ),
                     last_lock_reason: None,
                 })
                 .map_err(|error| self.record_deferred_security_failure(map_store_failure(error)))?;
@@ -909,7 +912,7 @@ fn validate_recovery_bootstrap_record(
             &context.account_subject,
             &context.device_binding_id,
         )?;
-        let now = facets_sync::positive_unix_time_ms().ok_or_else(|| {
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
             SecurityFailure::new(crate::SecurityFailureCode::SystemTimeUnavailable)
         })?;
         return Ok(ValidatedRecoveryBootstrap {

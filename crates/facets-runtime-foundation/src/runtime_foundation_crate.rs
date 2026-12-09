@@ -54,6 +54,7 @@ pub use runtime_foundation::device_list_contract::{
 };
 pub use runtime_foundation::gate_refusal_contracts::SyncGateRefusal;
 pub use runtime_foundation::identity_publication_contracts::IdentityPublicationFailureProjection;
+pub use runtime_foundation::notices_contract::NoticesContents;
 pub use runtime_foundation::profile_contract::{
     ProfileContents, ProfileIdentity, ProfileName, Stamped,
 };
@@ -142,7 +143,7 @@ pub use runtime_foundation::spaces_membership_catchup_contracts::{
 };
 pub use runtime_foundation::spaces_membership_progress_contracts::MembershipReconciliationDrainError;
 pub use runtime_foundation::spaces_membership_reconciliation_transport::{
-    publish_account_record, AsyncMembershipReconciliationTransport,
+    publish_account_record, publish_own_account_record, AsyncMembershipReconciliationTransport,
 };
 pub use runtime_foundation::spaces_mls_artifact_receive_contracts::{
     MlsArtifactCryptoError, MlsArtifactReceiveError,
@@ -158,6 +159,10 @@ pub use runtime_foundation::identity_publication_contracts::{
     IDENTITY_ASSERTION_PUBLICATION_PENDING_REASON,
 };
 pub use runtime_foundation::invite_admission_refusal_vocabulary::InviteAdmissionRefusal;
+pub use runtime_foundation::space_epoch_owner::{
+    SpaceEpochHold, SpaceEpochOwner, SpaceEpochRelease, SpaceEpochTakeRefusal,
+    SPACE_EPOCH_HELD_CLASS,
+};
 
 pub use runtime_foundation::spaces_runtime_sync_contracts::{
     relay_refusal_requires_removed_member_catchup, relay_waiting_executor_handoff,
@@ -261,7 +266,6 @@ pub use runtime_foundation::space_grant_contracts::SelectedSpaceGrantAuthority;
 pub use runtime_foundation::space_grant_contracts::SpaceGrantAuthorityError;
 
 pub use runtime_capabilities::RuntimeDeviceAuthorityAccess;
-pub use runtime_capabilities::RuntimeUnixClockAccess;
 pub use runtime_capabilities::{RuntimeSpaceAccess, RuntimeSpaceAuthorityGuard};
 pub use runtime_foundation::spaces_join_bundle_sealer_contracts::DocumentLaneAuthorshipError;
 

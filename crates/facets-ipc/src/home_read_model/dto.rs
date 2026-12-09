@@ -23,6 +23,8 @@ impl HomeReadModelNotificationScopeDto {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum HomeReadModelNotificationReasonDto {
+    #[serde(rename = "space-invite-received")]
+    SpaceInviteReceived,
     #[serde(rename = "space-invite-accepted")]
     SpaceInviteAccepted,
     #[serde(rename = "space-invite-processed")]
@@ -48,7 +50,8 @@ pub enum HomeReadModelNotificationReasonDto {
 }
 
 impl HomeReadModelNotificationReasonDto {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
+        Self::SpaceInviteReceived,
         Self::SpaceInviteAccepted,
         Self::SpaceInviteProcessed,
         Self::SpaceInviteExpired,
@@ -64,6 +67,7 @@ impl HomeReadModelNotificationReasonDto {
 
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::SpaceInviteReceived => "space-invite-received",
             Self::SpaceInviteAccepted => "space-invite-accepted",
             Self::SpaceInviteProcessed => "space-invite-processed",
             Self::SpaceInviteExpired => "space-invite-expired",

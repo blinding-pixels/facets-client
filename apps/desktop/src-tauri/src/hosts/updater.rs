@@ -28,11 +28,11 @@ pub(crate) fn start_background_update_checks<R: Runtime>(app: &AppHandle<R>) {
         use std::time::Duration;
 
         let app = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(10)).await;
+        facets_sync::launch(async move {
+            facets_clock_entropy::sleep(Duration::from_secs(10)).await;
             loop {
                 run_update_check(app.clone(), false).await;
-                tokio::time::sleep(Duration::from_secs(6 * 60 * 60)).await;
+                facets_clock_entropy::sleep(Duration::from_secs(6 * 60 * 60)).await;
             }
         });
     }
@@ -43,7 +43,7 @@ pub(crate) fn start_background_update_checks<R: Runtime>(app: &AppHandle<R>) {
 }
 
 pub(crate) fn check_for_updates<R: Runtime>(app: AppHandle<R>, interactive: bool) {
-    tauri::async_runtime::spawn(async move {
+    facets_sync::launch(async move {
         run_update_check(app, interactive).await;
     });
 }

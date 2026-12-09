@@ -2,7 +2,6 @@ use aes_gcm::{
     aead::{Aead, KeyInit, Payload},
     Aes256Gcm, Nonce,
 };
-use rand_core::{OsRng, RngCore};
 use sha1::{Digest, Sha1};
 use zeroize::Zeroizing;
 
@@ -57,12 +56,12 @@ impl FileFrameCipher {
 }
 
 pub fn fill_file_frame_nonce(nonce: &mut [u8; 12]) {
-    OsRng.fill_bytes(nonce);
+    facets_clock_entropy::fill_bytes(nonce);
 }
 
 pub fn file_session_suffix() -> String {
     let mut nonce = [0_u8; 16];
-    OsRng.fill_bytes(&mut nonce);
+    facets_clock_entropy::fill_bytes(&mut nonce);
     nonce.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 

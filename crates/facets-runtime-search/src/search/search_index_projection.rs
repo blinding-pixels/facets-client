@@ -31,7 +31,7 @@ struct PendingDocumentSearchReindex {
 
 impl DocumentSearchReindexSchedule {
     fn mark(&self) {
-        let now = Instant::now();
+        let now = facets_clock_entropy::monotonic_now();
         let mut pending = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
         let first_marked = pending.map_or(now, |pending| pending.first_marked);
         *pending = Some(PendingDocumentSearchReindex {
@@ -43,10 +43,10 @@ impl DocumentSearchReindexSchedule {
     }
 
     fn wait_until_due(&self, timeout: Duration) -> bool {
-        let deadline = Instant::now() + timeout;
+        let deadline = facets_clock_entropy::monotonic_now() + timeout;
         let mut pending = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
-            let now = Instant::now();
+            let now = facets_clock_entropy::monotonic_now();
             let wake_at = match *pending {
                 Some(marked) => {
                     let due = (marked.last_marked + DOCUMENT_SEARCH_REINDEX_QUIET)

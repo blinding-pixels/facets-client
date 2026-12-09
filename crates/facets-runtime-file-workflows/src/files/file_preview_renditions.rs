@@ -3,10 +3,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
-use facets_runtime_foundation::runtime_foundation::runtime_wait_clock::{
-    RuntimeWait, RuntimeWaits,
-};
-
 use facets_crypto::Zeroizing;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
@@ -54,16 +50,6 @@ impl AbandonedPdfRenders {
 #[derive(Default)]
 pub(super) struct PdfPreviewRenders {
     abandoned: Arc<AbandonedPdfRenders>,
-    waits: RuntimeWaits,
-}
-
-impl PdfPreviewRenders {
-    pub(super) fn new(waits: RuntimeWaits) -> Self {
-        Self {
-            waits,
-            ..Self::default()
-        }
-    }
 }
 
 pub(super) struct PlannedFileRenditions {
@@ -402,13 +388,10 @@ fn plan_pdf_renditions<R: Read + Seek + ?Sized>(
             let _ = sender.send(render_pdf_first_page(source, &render_store)).inspect_err(|error| { let _ = error; render_store.record_failure(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,crate::RuntimeDiagnosticErrorClass::FILES_RENDITION_PDF_RESULT_SEND_DISCONNECTED,crate::RuntimeDiagnosticErrorClass::FILES_RENDITION_PDF_RESULT_SEND_DISCONNECTED); });
             abandoned.abandoned_pdf_render_settled_by_render(&render_settled);
         }).inspect_err(|error| { store.record_failure(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,crate::RuntimeDiagnosticErrorClass::FILES_RENDITION_PDF_THREAD_SPAWN,crate::IoFailureSite::FilesRenditionPdfThreadSpawnIo.class(error.kind())); });
-    let deadline = pdf_renders.waits.deadline(PDF_PREVIEW_DEADLINE);
+    let deadline = facets_clock_entropy::monotonic_now().checked_add(PDF_PREVIEW_DEADLINE);
     let rendered = match (spawned, deadline) {
         (Ok(_), Some(deadline)) => {
-            match pdf_renders
-                .waits
-                .recv(RuntimeWait::PdfPreviewRender, &receiver, deadline)
-            {
+            match facets_clock_entropy::recv_until(&receiver, deadline) {
                 Ok(rendered) => rendered,
                 Err(error) => {
                     match error {

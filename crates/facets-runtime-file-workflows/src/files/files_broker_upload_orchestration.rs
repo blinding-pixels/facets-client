@@ -841,10 +841,8 @@ pub(super) fn upload_failure_is_retryable(error: &FilesRuntimeError) -> bool {
     settle_upload_attempt(error, 0, 0).0 == FileUploadJobState::FailedRetryable
 }
 
-pub(super) fn upload_clock_now_unix_ms(
-    clock: &crate::FileUploadClock,
-) -> Result<u64, FilesRuntimeError> {
-    clock().ok_or(FilesRuntimeError::Authority(
+pub(super) fn upload_clock_now_unix_ms() -> Result<u64, FilesRuntimeError> {
+    facets_clock_entropy::positive_unix_time_ms().ok_or(FilesRuntimeError::Authority(
         FilesAuthorityError::RuntimeUnavailable(crate::SyncGateRefusal::Security(
             crate::SecurityFailureCode::SystemTimeUnavailable,
         )),

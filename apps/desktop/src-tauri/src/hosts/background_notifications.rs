@@ -157,7 +157,7 @@ impl BackgroundNotificationHost {
 
     pub(crate) fn ask_permission(&self, app: &DesktopAppHandle) {
         let (app, bridge) = (app.clone(), Arc::clone(&self.inner.bridge));
-        tauri::async_runtime::spawn_blocking(move || {
+        facets_sync::run_blocking(move || {
             authorize_notification(
                 &app.state::<FacetsRuntime>(),
                 bridge.as_ref(),
@@ -182,7 +182,7 @@ impl BackgroundNotificationHost {
             let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
             let app = app.clone();
             let bridge = Arc::clone(&self.inner.bridge);
-            tauri::async_runtime::spawn(async move {
+            facets_sync::launch(async move {
                 worker::run_notification_worker(
                     &app,
                     bridge.as_ref(),
@@ -773,7 +773,11 @@ mod macos {
                     let answer = if !error.is_null() {
                         let cause = super::super::background_notification_submission::notification_provider_causes(unsafe { &*error }).0;
                         super::super::background_notification_submission::record_authorization_failure(&callback_diagnostics, cause);
-                        NotificationAuthorization::Unavailable
+                        if cause == facets_runtime::RuntimeDiagnosticErrorClass::NOTIFICATION_AUTHORIZE_NOT_ALLOWED {
+                            NotificationAuthorization::Denied
+                        } else {
+                            NotificationAuthorization::Unavailable
+                        }
                     } else if !bool::from(granted) {
                         NotificationAuthorization::Denied
                     } else {
@@ -1014,7 +1018,7 @@ mod tests {
             self.reached_macos_at
                 .lock()
                 .expect("submission times should lock")
-                .push(Instant::now());
+                .push(facets_clock_entropy::monotonic_now());
             let confirmed = {
                 let mut failures = self.transient_confirmation_failures.lock().unwrap();
                 if *failures > 0 {
@@ -1042,14 +1046,14 @@ mod tests {
             self.removed_at
                 .lock()
                 .expect("removal times should lock")
-                .push(Instant::now());
+                .push(facets_clock_entropy::monotonic_now());
             Ok(())
         }
     }
 
     fn withdrawals_reach(bridge: &ScriptedBridge, at_least: usize) -> bool {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < deadline {
+        let deadline = facets_clock_entropy::monotonic_now() + Duration::from_secs(5);
+        while facets_clock_entropy::monotonic_now() < deadline {
             if bridge.withdrawals.load(Ordering::SeqCst) >= at_least {
                 return true;
             }
@@ -1224,7 +1228,7 @@ mod tests {
                     .recv_timeout(Duration::from_secs(10));
             }));
 
-        let started = Instant::now();
+        let started = facets_clock_entropy::monotonic_now();
         let _ = runtime.vault_lock();
         let lock_took = started.elapsed();
         let _ = release_tx.send(());
@@ -1276,7 +1280,7 @@ mod tests {
             .recv_timeout(Duration::from_secs(10))
             .expect("delivery should reach the permission wait");
 
-        let started = Instant::now();
+        let started = facets_clock_entropy::monotonic_now();
         let _ = runtime.vault_lock();
         let lock_took = started.elapsed();
         assert_eq!(runtime.authority().state(), LocalRuntimeState::Locked);
@@ -1338,9 +1342,9 @@ mod tests {
                 .recv_timeout(Duration::from_secs(10))
                 .expect("delivery should pass its final check");
 
-            let started = Instant::now();
+            let started = facets_clock_entropy::monotonic_now();
             let _ = runtime.vault_lock();
-            let lock_completed_at = Instant::now();
+            let lock_completed_at = facets_clock_entropy::monotonic_now();
             delivery.join().expect("delivery thread should finish");
 
             let lock_took = lock_completed_at - started;
@@ -1471,12 +1475,13 @@ mod tests {
                     db_path.clone(), provider, facets_runtime::MockAccountVerificationProvider::verified(),
                 ).unwrap()
             }).unwrap();
+            facets_sync::set_process_runtime(crate::hosts::tauri_runtime);
             let app = tauri::test::mock_app();
             app.manage(runtime);
             let runtime = app.state::<FacetsRuntime>();
             let wall_start = std::time::SystemTime::UNIX_EPOCH
                 + Duration::from_secs(
-                    facets_sync::system_time_now()
+                    facets_clock_entropy::wall_now()
                         .duration_since(std::time::SystemTime::UNIX_EPOCH)
                         .unwrap()
                         .as_secs(),
@@ -2263,12 +2268,12 @@ mod tests {
 
     #[test]
     fn past_due_reminders_schedule_immediately() {
-        assert!(due_after("2000-01-01T00:00:00.000Z", facets_sync::system_time_now()).is_zero());
+        assert!(due_after("2000-01-01T00:00:00.000Z", facets_clock_entropy::wall_now()).is_zero());
     }
 
     #[test]
     fn invalid_due_dates_fail_closed_to_immediate() {
-        assert!(due_after("not-a-date", facets_sync::system_time_now()).is_zero());
+        assert!(due_after("not-a-date", facets_clock_entropy::wall_now()).is_zero());
     }
 
     #[cfg(target_os = "macos")]

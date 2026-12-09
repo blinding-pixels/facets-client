@@ -68,8 +68,7 @@ impl DesktopCommandError {
             tauri::Error::InvalidArgs(_, _, error) => {
                 facets_runtime::JsonFailureSite::DesktopTauriInvalidArgs.class(error.classify())
             }
-            tauri::Error::JoinError(_) => Self::from_tauri_error(error)
-                .class(facets_runtime::TaskFailureSite::DesktopTauriTask),
+            tauri::Error::JoinError(error) => Self::join_error_cause(error),
             _ => Class::DESKTOP_TAURI_UNKNOWN_VARIANT,
         }
     }
@@ -80,12 +79,33 @@ impl DesktopCommandError {
         facets_runtime::JsonFailureSite::DesktopTauriJson.class(error.classify())
     }
 
+    fn join_error_cause(
+        error: &tokio::task::JoinError,
+    ) -> facets_runtime::RuntimeDiagnosticErrorClass {
+        Self::from_join_error(error).class(facets_runtime::TaskFailureSite::DesktopTauriTask)
+    }
+
     pub(crate) fn record_tauri_failure(
         runtime: &facets_runtime::FacetsRuntime,
         step: facets_runtime::RuntimeDiagnosticErrorClass,
         error: &tauri::Error,
     ) {
-        let cause = Self::tauri_error_cause(error);
+        Self::record_cause(runtime, step, Self::tauri_error_cause(error));
+    }
+
+    pub(crate) fn record_join_failure(
+        runtime: &facets_runtime::FacetsRuntime,
+        step: facets_runtime::RuntimeDiagnosticErrorClass,
+        error: &tokio::task::JoinError,
+    ) {
+        Self::record_cause(runtime, step, Self::join_error_cause(error));
+    }
+
+    fn record_cause(
+        runtime: &facets_runtime::FacetsRuntime,
+        step: facets_runtime::RuntimeDiagnosticErrorClass,
+        cause: facets_runtime::RuntimeDiagnosticErrorClass,
+    ) {
         let recorder = runtime.runtime_diagnostics_recorder();
         recorder.record_runtime_local_failure(
             step.as_str(),
@@ -114,12 +134,13 @@ impl DesktopCommandError {
         self.class(facets_runtime::TaskFailureSite::DesktopHostRefreshTask)
     }
 
-    pub(crate) fn from_tauri_error(error: &tauri::Error) -> Self {
-        Self(match error {
-            tauri::Error::JoinError(error) if error.is_panic() => TaskFailure::Panicked,
-            tauri::Error::JoinError(error) if error.is_cancelled() => TaskFailure::Cancelled,
-            tauri::Error::JoinError(_) => TaskFailure::JoinUnavailable,
-            _ => TaskFailure::Failed,
+    pub(crate) fn from_join_error(error: &tokio::task::JoinError) -> Self {
+        Self(if error.is_panic() {
+            TaskFailure::Panicked
+        } else if error.is_cancelled() {
+            TaskFailure::Cancelled
+        } else {
+            TaskFailure::JoinUnavailable
         })
     }
 

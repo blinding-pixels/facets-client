@@ -68,13 +68,13 @@ pub(crate) fn mark_local_removal_pending_to_connection(
             &transaction,
             &transition.space_id,
             &transition.participant_id,
-            facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpacePurgeCompositionMarkLocalRemovalPendingToConnectionCheckClock, prior_cause: None })?,
+            facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesSpacePurgeCompositionMarkLocalRemovalPendingToConnectionCheckClock, prior_cause: None })?,
         )?;
         transaction.commit()?;
         return Ok(());
     }
 
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesSpacePurgeCompositionMarkLocalRemovalPendingToConnectionCheckClockStep2, prior_cause: None })?;
     let changed = crate::mark_space_grants_removal_pending_in_transaction(
         &transaction,
@@ -165,7 +165,7 @@ pub(crate) fn apply_local_self_removal_to_connection(
             transaction.commit()?;
             return Ok(());
         }
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SpacesSpacePurgeCompositionApplyLocalSelfRemovalToConnectionCheckClock, prior_cause: None })?;
         crate::apply_local_device_retirement_authority_in_transaction(
             &transaction,
@@ -247,14 +247,14 @@ pub(crate) fn apply_local_self_removal_to_connection(
             &transaction,
             &transition.space_id,
             &transition.participant_id,
-            facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+            facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
                 field:
                     crate::StoreNumericField::SpacesSpacePurgeCompositionApplyLocalSelfRemovalToConnectionCheckClockStep2, prior_cause: None })?,
         )?;
         transaction.commit()?;
         return Ok(());
     }
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesSpacePurgeCompositionApplyLocalSelfRemovalToConnectionCheckClockStep3, prior_cause: None })?;
     crate::apply_local_self_removal_authority_in_transaction(
         &transaction,
@@ -709,7 +709,7 @@ pub(crate) fn apply_local_space_closure_to_connection(
     let outcome = crate::apply_local_space_closure_in_transaction(
         &transaction,
         &transition,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SpacesSpacePurgeCompositionApplyLocalSpaceClosureToConnectionCheckClock, prior_cause: None })?,
     )?;
     transaction.commit()?;
@@ -802,7 +802,7 @@ pub(crate) fn record_received_space_closure_to_connection(
             cause: crate::StoreVaultAuthorityCause::Direct,
         });
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesSpacePurgeCompositionRecordReceivedSpaceClosureToConnectionCheckClock, prior_cause: None })?;
     if evidence.applied {
         crate::apply_local_self_removal_authority_in_transaction(

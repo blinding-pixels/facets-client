@@ -237,7 +237,7 @@ fn write_trust_decision_through(
         })
     };
     let timestamp_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::TrustTrustPinSqlWriteTrustDecisionThroughCheckClock,
             prior_cause: None,
         })?;
@@ -530,7 +530,7 @@ fn append_trust_pin_entry(
     supersedes_entry_id: Option<String>,
     conflict_with_entry_id: Option<String>,
 ) -> Result<StoredTrustPinEntry, TrustPinStoreError> {
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::TrustTrustPinSqlAppendTrustPinEntryCheckClock,
         prior_cause: None,
     })?;
@@ -573,7 +573,7 @@ fn append_trust_pin_alarm_event(
     active: &StoredTrustPinEntry,
     quarantine: &StoredTrustPinEntry,
 ) -> Result<StoredTrustPinAlarmEvent, TrustPinStoreError> {
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::TrustTrustPinSqlAppendTrustPinAlarmEventCheckClock,
         prior_cause: None,
     })?;

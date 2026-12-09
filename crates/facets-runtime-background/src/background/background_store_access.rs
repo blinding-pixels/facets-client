@@ -286,6 +286,26 @@ impl BackgroundStoreGuard<'_> {
         )
     }
 
+    pub(super) fn mark_account_notification_read_if_present(
+        &mut self,
+        notification_id: &str,
+        read_at: &str,
+    ) -> Result<(), RuntimeStoreAccessError> {
+        let result = match self
+            .store
+            .mark_account_notification_read(notification_id, read_at)
+        {
+            Err(facets_store::StoreError::Validation(
+                facets_store::StoreValidationFailure::ShellNotificationNotFound,
+            )) => Ok(()),
+            other => other.map_err(RuntimeStoreAccessError::from),
+        };
+        self.recorded(
+            crate::RuntimeDiagnosticErrorClass::NOTIFICATION_STORE_MARK_ACCOUNT_NOTIFICATION_READ,
+            result,
+        )
+    }
+
     pub(super) fn load_background_notification_record(
         &mut self,
         notification_id: &str,

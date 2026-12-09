@@ -102,4 +102,32 @@ impl SharedSurfacesRuntimeHost for FacetsRuntime {
     {
         self.spaces_read_model().load_spaces_read_model()
     }
+
+    fn show_arrived_notices(&self, notices: Vec<facets_store::AccountNotification>) {
+        for notice in notices {
+            let Ok(summary) = serde_json::from_str::<serde_json::Value>(&notice.summary_json)
+            else {
+                continue;
+            };
+            let text = |key: &str| summary[key].as_str().map(str::to_string);
+            let (Some(title), Some(body)) = (text("title"), text("body")) else {
+                continue;
+            };
+            if let Err(denial) = self.background().background_enqueue_product_notification(
+                notice.notification_id,
+                notice.space_id,
+                text("routePath"),
+                title,
+                body,
+                None,
+            ) {
+                self.diagnostics.record_runtime_local_failure(
+                    "notices-publication",
+                    crate::RuntimeDiagnosticStage::NOTICES_PUBLICATION,
+                    denial.diagnostic_class(),
+                    false,
+                );
+            }
+        }
+    }
 }

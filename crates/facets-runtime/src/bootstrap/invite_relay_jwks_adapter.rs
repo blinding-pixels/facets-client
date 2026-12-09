@@ -5,7 +5,7 @@ pub(crate) struct InviteRelayJwksAdapter(
 impl crate::sync::InviteRelayJwksFetch for InviteRelayJwksAdapter {
     fn fetch(
         &self,
-        client: &reqwest::blocking::Client,
+        client: &facets_sync::BlockingRelayHttp,
         expected_issuer_url: &str,
         limits: facets_sync::RelayPayloadLimits,
         diagnostics: &facets_runtime_foundation::diagnostics::runtime_diagnostics_recorder::RuntimeDiagnosticsRecorder,

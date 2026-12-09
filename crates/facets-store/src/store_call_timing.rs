@@ -79,7 +79,7 @@ impl StoreCallTimer {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .calls += 1;
-            Some(Instant::now())
+            Some(facets_clock_entropy::monotonic_now())
         }))
     }
 }
@@ -117,15 +117,16 @@ mod tests {
             std::thread::spawn(move || {
                 worker.capture(|| {
                     let mut timer = StoreCallTimer::start();
-                    timer.0 = Some(Instant::now() - Duration::from_secs(600));
+                    timer.0 =
+                        Some(facets_clock_entropy::monotonic_now() - Duration::from_secs(600));
                 })
             })
             .join()
             .unwrap();
             let mut outer = StoreCallTimer::start();
-            outer.0 = Some(Instant::now() - Duration::from_secs(3600));
+            outer.0 = Some(facets_clock_entropy::monotonic_now() - Duration::from_secs(3600));
             let mut inner = StoreCallTimer::start();
-            inner.0 = Some(Instant::now() - Duration::from_secs(1800));
+            inner.0 = Some(facets_clock_entropy::monotonic_now() - Duration::from_secs(1800));
         });
         assert_eq!(timing.calls, 3);
         assert!(timing.elapsed >= Duration::from_secs(4200));

@@ -19,11 +19,12 @@ struct SearchScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var results: Result<[SearchResultDto], Unavailable>?
+    @State private var path: [Destination] = []
 
     private static let kinds: Set<String> = ["space", "project", "task", "event", "reminder", "thought", "document", "file"]
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             FacetsList {
                 switch results {
                 case nil:
@@ -42,6 +43,7 @@ struct SearchScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Type to search across Facets")
             .navigationDestination(for: Destination.self) { DestinationView(session: session, destination: $0) }
+            .environment(\.openPlace) { path.append($0) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.accessibilityLabel("Close search") }
             }

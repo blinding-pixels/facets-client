@@ -103,9 +103,9 @@ impl RecoveryWallBudget {
         let Some(step_timeout) = self.next_step_timeout() else {
             return Ok(None);
         };
-        tokio::time::timeout(step_timeout, future)
+        facets_clock_entropy::timeout(step_timeout, future)
             .await
-            .map_err(|tokio::time::error::Elapsed { .. }| {
+            .map_err(|facets_clock_entropy::Elapsed { .. }| {
                 crate::MembershipAuthorityCatchupError::Cycle(crate::RuntimeSyncCycleError::Replay(
                     facets_sync::ReplayApplyError::Transport(RelayClientError::Transport(
                         "membership-recovery-step-timeout".into(),

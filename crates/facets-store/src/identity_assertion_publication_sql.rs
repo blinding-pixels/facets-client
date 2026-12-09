@@ -23,7 +23,7 @@ pub(crate) fn ensure_identity_assertion_publication_intent_in_connection(
         return Ok(existing);
     }
 
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlEnsureIdentityAssertionPublicationIntentInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlEnsureIdentityAssertionPublicationIntentInConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         r#"
         INSERT INTO identity_assertion_publication_state
@@ -102,7 +102,7 @@ pub(crate) fn mark_identity_assertion_publication_failed_in_connection(
 ) -> Result<StoredIdentityAssertionPublicationState, StoreError> {
     validate_account_subject(account_subject)?;
     validate_error_reason(reason)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlMarkIdentityAssertionPublicationFailedInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlMarkIdentityAssertionPublicationFailedInConnectionCheckClock, prior_cause: None })?;
     let changed = connection.execute(
         r#"
         UPDATE identity_assertion_publication_state
@@ -139,7 +139,7 @@ pub(crate) fn mark_identity_assertion_publication_published_in_connection(
     sent_compact_jws_token: Option<&str>,
 ) -> Result<Option<StoredIdentityAssertionPublicationState>, StoreError> {
     validate_account_subject(account_subject)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlMarkIdentityAssertionPublicationPublishedInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlMarkIdentityAssertionPublicationPublishedInConnectionCheckClock, prior_cause: None })?;
     let changed = connection.execute(
         r#"
         UPDATE identity_assertion_publication_state
@@ -262,7 +262,7 @@ pub(crate) fn record_pending_link_countersignature_request_in_connection(
     {
         return Err(StoreError::InvalidLocalAccountState);
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlRecordPendingLinkCountersignatureRequestInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlRecordPendingLinkCountersignatureRequestInConnectionCheckClock, prior_cause: None })?;
     let changed = connection.execute(
         r#"
         UPDATE identity_assertion_publication_state
@@ -299,7 +299,7 @@ pub(crate) fn record_link_minted_countersignature_in_connection(
     if required_text_is_invalid(compact_jws_token) || required_text_is_invalid(link_challenge_id) {
         return Err(StoreError::InvalidLocalAccountState);
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlRecordLinkMintedCountersignatureInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::IdentityAssertionPublicationSqlRecordLinkMintedCountersignatureInConnectionCheckClock, prior_cause: None })?;
     let changed = connection.execute(
         r#"
         UPDATE identity_assertion_publication_state

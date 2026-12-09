@@ -1,8 +1,6 @@
 use std::future::Future;
 
-use facets_runtime::{
-    FacetsRuntime, RuntimeUnixClockAccess, SyncRoundChanges, SyncServiceHostHooks,
-};
+use facets_runtime::{FacetsRuntime, SyncRoundChanges, SyncServiceHostHooks};
 use tauri::{AppHandle, Manager, Wry};
 
 #[derive(Clone)]
@@ -14,11 +12,11 @@ impl SyncServiceHostHooks for DesktopSyncServiceHooks {
     }
 
     fn spawn_sync_service_run(&self, run: impl Future<Output = ()> + Send + 'static) {
-        tauri::async_runtime::spawn(run);
+        facets_sync::launch(run);
     }
 
     fn spawn_sync_service(&self, service: impl Future<Output = ()> + Send + 'static) {
-        tauri::async_runtime::spawn(service);
+        facets_sync::launch(service);
     }
 
     async fn run_blocking<F, T>(
@@ -49,8 +47,8 @@ impl SyncServiceHostHooks for DesktopSyncServiceHooks {
     }
 
     async fn wait_until_unix_ms(&self, deadline_unix_ms: u64) {
-        let now_unix_ms = self.runtime().now_unix_ms().unwrap_or(deadline_unix_ms);
-        tokio::time::sleep(std::time::Duration::from_millis(
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().unwrap_or(deadline_unix_ms);
+        facets_clock_entropy::sleep(std::time::Duration::from_millis(
             deadline_unix_ms.saturating_sub(now_unix_ms),
         ))
         .await;

@@ -1,7 +1,6 @@
 use facets_runtime_foundation::runtime_foundation::runtime_delivery_contracts::ProcessedOpenMlsSyncApplication;
 pub trait OrderedLaneRuntimeHost:
     super::courier_registry_receive_host::CourierRegistryReceiveHost
-    + facets_runtime_foundation::RuntimeUnixClockAccess
     + crate::runtime_capabilities::RuntimeReplayDiagnosticsAccess
     + facets_runtime_foundation::RuntimeRemoteAccountAuthority
     + facets_runtime_foundation::RuntimeSpaceAccess

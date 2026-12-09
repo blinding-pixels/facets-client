@@ -79,7 +79,6 @@ pub trait ProjectDocumentCourierHost {
 
 pub trait ProjectDocumentsRuntimeHost:
     crate::runtime_capabilities::RuntimeReplayDiagnosticsAccess
-    + facets_runtime_foundation::RuntimeUnixClockAccess
     + crate::runtime_capabilities::RuntimeYdocMaintenanceAccess
     + Sync
     + ProjectDocumentCourierHost

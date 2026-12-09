@@ -1,11 +1,8 @@
 use super::DeliveredInviteDiscoverySnapshot;
-use std::collections::BTreeMap;
 use std::sync::Mutex;
-use std::time::Instant;
 
 pub struct InviteOrchestrationState {
     discovery: Mutex<Option<DeliveredInviteDiscoverySnapshot>>,
-    admission_lease_grants: Mutex<BTreeMap<String, Instant>>,
     #[cfg(any(test, feature = "test-support"))]
     roster_settlement: Mutex<crate::TestClaimedInviteRosterSettlement>,
     #[cfg(any(test, feature = "test-support"))]
@@ -18,7 +15,6 @@ impl InviteOrchestrationState {
     pub fn new() -> Self {
         Self {
             discovery: Mutex::new(None),
-            admission_lease_grants: Mutex::new(BTreeMap::new()),
             #[cfg(any(test, feature = "test-support"))]
             roster_settlement: Mutex::new(
                 crate::TestClaimedInviteRosterSettlement::RequireConfiguredRelay,
@@ -52,32 +48,6 @@ impl InviteOrchestrationState {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *current = Some(snapshot.clone());
-    }
-
-    pub(crate) fn record_admission_lease_grant(
-        &self,
-        client_mutation_id: &str,
-        received_at: Instant,
-    ) {
-        self.admission_lease_grants
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(client_mutation_id.to_string(), received_at);
-    }
-
-    pub fn admission_lease_grant(&self, client_mutation_id: &str) -> Option<Instant> {
-        self.admission_lease_grants
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(client_mutation_id)
-            .copied()
-    }
-
-    pub fn clear_admission_lease_grant(&self, client_mutation_id: &str) {
-        self.admission_lease_grants
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(client_mutation_id);
     }
 
     pub(crate) fn clear_discovery_snapshot(&self) {
@@ -166,14 +136,6 @@ impl InviteOrchestrationState {
         &self,
     ) -> Result<Option<DeliveredInviteDiscoverySnapshot>, crate::SyncGateRefusal> {
         self.discovery_snapshot()
-    }
-    #[cfg(feature = "test-support")]
-    pub fn record_admission_lease_grant_for_test(
-        &self,
-        client_mutation_id: &str,
-        received_at: Instant,
-    ) {
-        self.record_admission_lease_grant(client_mutation_id, received_at)
     }
     #[cfg(feature = "test-support")]
     pub fn clear_discovery_snapshot_for_test(&self) {

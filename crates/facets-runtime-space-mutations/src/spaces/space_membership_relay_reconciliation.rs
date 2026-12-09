@@ -272,7 +272,7 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                 space_id: job.space_id.clone(),
                 job_id: job.job_id.clone(),
                 claimed_at_unix_ms: now_unix_ms,
-                claimed_at: std::time::Instant::now(),
+                claimed_at: facets_clock_entropy::monotonic_now(),
             };
             report.claimed += 1;
             self.notify_member_removal_stuck_past_time_limit(&job, now_unix_ms);
@@ -287,6 +287,36 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                 report.retryable_failures += 1;
                 break 'reconcile_one_job;
             }
+            let _epoch_hold = match self.host.spaces_epoch_owner().take_epoch(
+                self.store,
+                self.diagnostics,
+                &job.space_id,
+                &job.client_mutation_id,
+            ) {
+                Ok(hold) => hold,
+                Err(facets_runtime_foundation::SpaceEpochTakeRefusal::Held { window_ends_in }) => {
+                    match window_ends_in {
+                        Some(remaining) => self.record_membership_retry(
+                            &job,
+                            facets_runtime_foundation::SPACE_EPOCH_HELD_CLASS,
+                            MembershipRetry::At(Some(now_unix_ms.saturating_add(
+                                u64::try_from(remaining.as_millis()).unwrap_or(u64::MAX),
+                            ))),
+                        )?,
+                        None => self.settle_membership_job(
+                            &job,
+                            AttemptReport::NotPrepared(RetryReason::LocalPreparation),
+                            facets_runtime_foundation::SPACE_EPOCH_HELD_CLASS,
+                            now_unix_ms,
+                        )?,
+                    }
+                    report.retryable_failures += 1;
+                    break 'reconcile_one_job;
+                }
+                Err(facets_runtime_foundation::SpaceEpochTakeRefusal::Store(error)) => {
+                    return Err(MembershipReconciliationDrainError::Store(error));
+                }
+            };
 
             let closing = job.operation == SpaceMembershipReconciliationOperation::CloseSpace;
             if closing {
@@ -1053,6 +1083,12 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                                         .map_err(MembershipReconciliationDrainError::Store)?
                                 }
                             {
+                                self.host.spaces_epoch_owner().release_epoch_of_change(
+                                    self.store,
+                                    self.diagnostics,
+                                    &job.client_mutation_id,
+                                    facets_runtime_foundation::SpaceEpochRelease::LetGo,
+                                );
                                 crate::spaces::space_membership_transition::record_membership_transition(
                                     self,
                                     crate::RuntimeDiagnosticStage::CANDIDATE_DISCARD,
@@ -1420,6 +1456,22 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
     }
 
     pub fn complete_relay_accepted_membership_job(
+        &self,
+        job: &StoredSpaceMembershipReconciliationJob,
+        control_relay_sequence: Option<u64>,
+    ) -> Result<(), MembershipReconciliationDrainError<RelayClientError>> {
+        self.promote_relay_accepted_membership_job(job, control_relay_sequence)?;
+        self.host.spaces_epoch_owner().release_epoch(
+            self.store,
+            self.diagnostics,
+            &job.space_id,
+            &job.client_mutation_id,
+            facets_runtime_foundation::SpaceEpochRelease::Applied,
+        );
+        Ok(())
+    }
+
+    fn promote_relay_accepted_membership_job(
         &self,
         job: &StoredSpaceMembershipReconciliationJob,
         control_relay_sequence: Option<u64>,

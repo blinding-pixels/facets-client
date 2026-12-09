@@ -675,7 +675,6 @@ impl PersistedRuntimeBootstrapConfig {
             identity_assertion_source: std::sync::Arc::new(
                 crate::UnavailableRuntimeIdentityAssertionSource,
             ),
-            unix_clock: crate::system_runtime_unix_clock(),
         }
     }
 }

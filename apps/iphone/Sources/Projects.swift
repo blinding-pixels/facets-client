@@ -128,7 +128,9 @@ struct ProjectScreen: View {
     @ObservedObject var session: PhoneSession
     let spaceId: String
     let projectId: String
+    @Environment(\.dismiss) private var dismiss
     @State private var jotting = false
+    @State private var confirmingDelete = false
 
     var body: some View {
         let detail = session.detail(spaceId)
@@ -144,7 +146,22 @@ struct ProjectScreen: View {
             }
         }
         .navigationTitle(project?.name ?? "Project")
-        .toolbar { SearchButton(session: session, scope: project.map { SpaceScope(spaceId: spaceId, projectId: projectId, name: $0.name) }) }
+        .toolbar {
+            SearchButton(session: session, scope: project.map { SpaceScope(spaceId: spaceId, projectId: projectId, name: $0.name) })
+            if let space, let project, space.editable {
+                Menu {
+                    Button("Delete Project", role: .destructive) { confirmingDelete = true }
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+                .confirmationDialog("Delete \(project.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    Button("Delete \(project.name)", role: .destructive) { Task { await delete(project) } }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("\(project.name) and its documents are removed for every member of this Space. Its tasks, events and reminders stay in the Space, and its files stay in Space Files.")
+                }
+            }
+        }
     }
 
     @ViewBuilder private func hub(_ space: SpacesReadModelSpaceDto, _ project: SpacesReadModelProjectDto,
@@ -182,6 +199,18 @@ struct ProjectScreen: View {
                 }
             case nil: EmptyView()
             }
+        }
+    }
+
+    private func delete(_ project: SpacesReadModelProjectDto) async {
+        guard let result = await session.deleteProject(project.sourceProjectId, in: spaceId) else { return }
+        switch result.status {
+        case .applied, .replayed:
+            announce("Deleted Project \(project.name).")
+            dismiss()
+        case .denied, .unavailable:
+            session.problem = (result.denialReason ?? result.unavailableReason).map(SpaceWords.refusal)
+                ?? "Project deletion didn't go through. \(project.name) was not deleted."
         }
     }
 }

@@ -92,13 +92,17 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                     fence,
                     transport,
                 );
-                tokio::time::timeout(remaining, fenced.account_billing_status_async()).await
+                facets_clock_entropy::timeout(remaining, fenced.account_billing_status_async())
+                    .await
             }
-            None => tokio::time::timeout(remaining, transport.account_billing_status_async()).await,
+            None => {
+                facets_clock_entropy::timeout(remaining, transport.account_billing_status_async())
+                    .await
+            }
         };
         let read = match read {
             Ok(read) => read,
-            Err(tokio::time::error::Elapsed { .. }) => {
+            Err(facets_clock_entropy::Elapsed { .. }) => {
                 super::record_sync_progress_fixed_cause(
                     &self.runtime,
                     stage,

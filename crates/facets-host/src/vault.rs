@@ -274,7 +274,7 @@ impl crate::UnlockOrchestrator {
                     Err(error) if error.retryable() => {}
                     Err(error) => return Err(error.reason()),
                 }
-                let pause = tokio::time::sleep(std::time::Duration::from_millis(750));
+                let pause = facets_clock_entropy::sleep(std::time::Duration::from_millis(750));
                 if self
                     .unless_account_recovery_cancelled(since, pause)
                     .await

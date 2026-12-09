@@ -17,6 +17,7 @@ aes-gcm = { version = "0.10", features = ["zeroize"] }
 # these wipe the AES key schedule, CTR state and GHASH/POLYVAL state on drop.
 aes = { version = "0.8", features = ["zeroize"] }
 ctr = { version = "0.9", features = ["zeroize"] }
+facets-clock-entropy = { path = "../facets-clock-entropy" }
 ghash = { version = "0.5", features = ["zeroize"] }
 polyval = { version = "0.6", features = ["zeroize"] }
 base64 = "0.22"
@@ -36,7 +37,6 @@ openmls_libcrux_crypto = { version = "0.4.0", features = ["draft-ietf-mls-pq-cip
 openmls_memory_storage = { version = "0.6.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
 openmls_traits = { version = "0.6.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
 p256 = { version = "0.13", features = ["ecdh"] }
-rand_core = "0.6"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std"] }
 ring = { version = "0.17", optional = true }
 serde = { version = "1", features = ["derive"] }
@@ -75,6 +75,5 @@ sensitive-dependencies = [
   "openmls_memory_storage",
   "openmls_traits",
   "p256",
-  "rand_core",
   "webpki-roots",
 ]

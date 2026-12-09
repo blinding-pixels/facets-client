@@ -19,6 +19,7 @@ pub(crate) enum LocalRootDerivation {
     TrustDecisionsKey,
     AccountInvitesKey,
     ProfileKey,
+    NoticesKey,
     SpaceMemberRegistrationToken,
     SpaceDeviceLabelSeed,
     InviteEnvelopeOwnerSecret,
@@ -27,7 +28,7 @@ pub(crate) enum LocalRootDerivation {
 
 impl LocalRootDerivation {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 17] = [
+    pub(crate) const ALL: [Self; 18] = [
         Self::SqlcipherPassphrase,
         Self::VaultLineageId,
         Self::AccountBindingSigningKey,
@@ -41,6 +42,7 @@ impl LocalRootDerivation {
         Self::TrustDecisionsKey,
         Self::AccountInvitesKey,
         Self::ProfileKey,
+        Self::NoticesKey,
         Self::SpaceMemberRegistrationToken,
         Self::SpaceDeviceLabelSeed,
         Self::InviteEnvelopeOwnerSecret,
@@ -67,6 +69,7 @@ impl LocalRootDerivation {
             Self::TrustDecisionsKey => (None, b"facets-trust-decisions-v1"),
             Self::AccountInvitesKey => (None, b"facets-account-invites-v1"),
             Self::ProfileKey => (None, b"facets-profile-key-v1"),
+            Self::NoticesKey => (None, b"facets-notices-v1"),
             Self::SpaceMemberRegistrationToken => {
                 (None, b"facets-space-member-registration-token-v1")
             }
@@ -223,6 +226,9 @@ mod tests {
             }
             LocalRootDerivation::ProfileKey => {
                 "e2a30c15c803553fd5ff64647aa2bf1d8ed5ef2db8142289803efa1ed3f770a7"
+            }
+            LocalRootDerivation::NoticesKey => {
+                "355ffd18f0412af75ff2786bbf106015083232e86febe1c6e92e80a3f4cadff2"
             }
             LocalRootDerivation::SpaceMemberRegistrationToken => {
                 "269d2349a2e4471e55c52cce80a66ba4c727beb3b451f17ef6ee896eb0146410"

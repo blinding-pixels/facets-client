@@ -112,7 +112,7 @@ async fn obtain_link_minted_countersignature(
         }
         let Some(delay) = retry_state.next_transient_delay(
             expires_at,
-            time::OffsetDateTime::from(facets_sync::system_time_now()),
+            time::OffsetDateTime::from(facets_clock_entropy::wall_now()),
         ) else {
             app.runtime()
                 .account()
@@ -121,7 +121,7 @@ async fn obtain_link_minted_countersignature(
                 );
             return Err(SYNC_LINK_COUNTERSIGNATURE_REQUIRED);
         };
-        tokio::time::sleep(delay).await;
+        facets_clock_entropy::sleep(delay).await;
     }
     loop {
         ensure_sync_link_authority(app.runtime(), challenge)?;
@@ -149,7 +149,7 @@ async fn obtain_link_minted_countersignature(
         }
         let Some(delay) = retry_state.pending_delay(
             expires_at,
-            time::OffsetDateTime::from(facets_sync::system_time_now()),
+            time::OffsetDateTime::from(facets_clock_entropy::wall_now()),
         ) else {
             app.runtime()
                 .account()
@@ -158,7 +158,7 @@ async fn obtain_link_minted_countersignature(
                 );
             return Err(SYNC_LINK_COUNTERSIGNATURE_REQUIRED);
         };
-        tokio::time::sleep(delay).await;
+        facets_clock_entropy::sleep(delay).await;
     }
 }
 
@@ -315,7 +315,7 @@ fn sync_link_challenge_expired(
     challenge: &facets_ipc::SyncLinkChallengeDto,
 ) -> bool {
     sync_link_challenge_expires_at(diagnostics, challenge).is_none_or(|expires_at| {
-        expires_at <= time::OffsetDateTime::from(facets_sync::system_time_now())
+        expires_at <= time::OffsetDateTime::from(facets_clock_entropy::wall_now())
     })
 }
 
@@ -400,7 +400,7 @@ pub fn facets_account_open_sync_link(
             |expires_at| {
                 sync_link_delay_before_expiry(
                     expires_at,
-                    time::OffsetDateTime::from(facets_sync::system_time_now()),
+                    time::OffsetDateTime::from(facets_clock_entropy::wall_now()),
                     std::time::Duration::MAX,
                 )
             },
@@ -408,7 +408,7 @@ pub fn facets_account_open_sync_link(
     {
         let expiring = host.clone();
         host.spawn_async(async move {
-            tokio::time::sleep(until_expiry).await;
+            facets_clock_entropy::sleep(until_expiry).await;
             expiring.emit_refresh(RuntimeRefresh::from_surfaces([
                 facets_ipc::AppRuntimeSurfaceDto::Runtime,
             ]));
@@ -432,7 +432,7 @@ async fn claim_polled_sync_link_approval(
         .callback_awaited(&challenge.link_challenge_id)
         == Some(true)
     {
-        let now = time::OffsetDateTime::from(facets_sync::system_time_now());
+        let now = time::OffsetDateTime::from(facets_clock_entropy::wall_now());
         let delay = match website_link_acknowledgement(host, challenge).await {
             (
                 WebsiteLinkAcknowledgementPoll::Acknowledged(_),
@@ -455,7 +455,7 @@ async fn claim_polled_sync_link_approval(
         let Some(delay) = delay else {
             return;
         };
-        tokio::time::sleep(delay).await;
+        facets_clock_entropy::sleep(delay).await;
     }
 }
 
@@ -466,7 +466,7 @@ pub fn facets_account_poll_sync_link_outcome(
     host.sync_link_coordinator().observe(
         &host.runtime().runtime_diagnostics_recorder(),
         &request.link_challenge_id,
-        time::OffsetDateTime::from(facets_sync::system_time_now()),
+        time::OffsetDateTime::from(facets_clock_entropy::wall_now()),
     )
 }
 
@@ -741,7 +741,7 @@ async fn run_sync_link_callback_completion(
             .ok_or("sync-link-invalid")?;
     loop {
         ensure_sync_link_authority(app.runtime(), challenge)?;
-        if time::OffsetDateTime::from(facets_sync::system_time_now()) >= expires_at {
+        if time::OffsetDateTime::from(facets_clock_entropy::wall_now()) >= expires_at {
             return Err("sync-link-expired");
         }
         if signed_response.is_none() {
@@ -784,10 +784,10 @@ async fn run_sync_link_callback_completion(
                     let delay = retry_state
                         .pending_delay(
                             expires_at,
-                            time::OffsetDateTime::from(facets_sync::system_time_now()),
+                            time::OffsetDateTime::from(facets_clock_entropy::wall_now()),
                         )
                         .ok_or("sync-link-expired")?;
-                    tokio::time::sleep(delay).await;
+                    facets_clock_entropy::sleep(delay).await;
                     continue;
                 }
                 WebsiteLinkAcknowledgementPoll::Unavailable(reason)
@@ -833,10 +833,10 @@ async fn wait_for_sync_link_transient_retry(
     let delay = retry_state
         .next_transient_delay(
             expires_at,
-            time::OffsetDateTime::from(facets_sync::system_time_now()),
+            time::OffsetDateTime::from(facets_clock_entropy::wall_now()),
         )
         .ok_or(reason)?;
-    tokio::time::sleep(delay).await;
+    facets_clock_entropy::sleep(delay).await;
     Ok(())
 }
 

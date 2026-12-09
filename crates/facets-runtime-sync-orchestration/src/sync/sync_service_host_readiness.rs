@@ -136,7 +136,7 @@ impl SyncDemand {
     }
 
     pub async fn wait_for_change(&self, observed_generation: u64) -> u64 {
-        facets_runtime_foundation::runtime_foundation::runtime_wait_clock::changed_generation(
+        facets_runtime_foundation::runtime_foundation::generation_wait::changed_generation(
             &self.notify,
             || self.generation(),
             observed_generation,

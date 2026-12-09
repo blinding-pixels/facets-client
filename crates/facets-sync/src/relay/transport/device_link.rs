@@ -33,11 +33,19 @@ impl DeviceLinkSlot {
     }
 }
 
-pub fn valid_device_link_mailbox_address(address: &str) -> bool {
-    address.len() == 22
-        && address
+fn base64url_of_length(text: &str, length: usize) -> bool {
+    text.len() == length
+        && text
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
+pub fn valid_device_link_mailbox_address(address: &str) -> bool {
+    base64url_of_length(address, 22)
+}
+
+pub fn valid_device_link_grant_sha256(digest: &str) -> bool {
+    base64url_of_length(digest, 43)
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,6 +73,38 @@ pub struct DeviceLinkTakeRequest {
 impl std::fmt::Debug for DeviceLinkTakeRequest {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("DeviceLinkTakeRequest").finish()
+    }
+}
+
+pub const DEVICE_LINK_GRANT_ROUTE: &str = "/v1/control/account/devices/link-grant";
+pub const DEVICE_LINK_REDEEM_ROUTE: &str = "/v1/link/device-grant";
+pub const DEVICE_LINK_GRANT_TTL_SECONDS: i64 = 300;
+
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DeviceLinkGrantRequest {
+    pub grant_sha256: String,
+}
+
+impl std::fmt::Debug for DeviceLinkGrantRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("DeviceLinkGrantRequest").finish()
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DeviceLinkRedeemRequest {
+    pub grant: String,
+    pub proof: crate::relay::transport::link::CloudSessionRefreshRequest,
+}
+
+impl std::fmt::Debug for DeviceLinkRedeemRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DeviceLinkRedeemRequest")
+            .field("device_id", &self.proof.device_id)
+            .finish_non_exhaustive()
     }
 }
 

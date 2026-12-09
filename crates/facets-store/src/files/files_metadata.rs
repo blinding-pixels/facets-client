@@ -13,7 +13,7 @@ pub(crate) fn upsert_file_metadata_to_connection(
     let stored = upsert_file_metadata_in_connection(
         &transaction,
         metadata,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::FilesFilesMetadataUpsertFileMetadataToConnectionCheckClock, prior_cause: None })?,
     )?;
     transaction.commit()?;

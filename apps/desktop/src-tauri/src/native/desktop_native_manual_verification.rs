@@ -241,10 +241,10 @@ mod tests {
             )
         });
         cancel_native_manual_verification_windows();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let deadline = facets_clock_entropy::monotonic_now() + std::time::Duration::from_secs(5);
         while !flow.is_finished() {
             assert!(
-                std::time::Instant::now() < deadline,
+                facets_clock_entropy::monotonic_now() < deadline,
                 "a window requested before the lock must not stay open after it"
             );
             std::thread::sleep(std::time::Duration::from_millis(10));

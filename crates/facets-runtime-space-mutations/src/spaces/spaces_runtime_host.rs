@@ -115,7 +115,6 @@ pub trait SpacesAdmissionExecutionHost {
 pub trait SpacesRuntimeHost:
     facets_runtime_foundation::SpaceAccessEventDispatch
     + crate::runtime_capabilities::RuntimeHostLocalRoot
-    + facets_runtime_foundation::RuntimeUnixClockAccess
     + crate::runtime_capabilities::SpaceAuthorityChangeDelivery
     + crate::runtime_capabilities::RuntimeSyncProgressReportingAccess
     + crate::runtime_capabilities::RuntimeRemoteChangePresentation
@@ -149,8 +148,7 @@ pub trait SpacesRuntimeHost:
         &self,
         proof: &crate::RuntimeRecoveryPhraseFreshProof,
     ) -> Result<(), facets_runtime_foundation::FreshProofRequired>;
-    fn spaces_admission_lease_received_at(&self, mutation: &str) -> Option<std::time::Instant>;
-    fn spaces_clear_admission_lease(&self, mutation: &str);
+    fn spaces_epoch_owner(&self) -> &facets_runtime_foundation::SpaceEpochOwner;
     fn spaces_upload_join_bundle_parts(
         &self,
         configured: &facets_runtime_foundation::cloud_session::types::RuntimeCloudRelayConfig,

@@ -7,8 +7,8 @@ export type {
   CreateSpaceRequestDto,
   CreateSpaceResponseDto,
   DeleteSpaceRequestDto,
+  DeleteProjectRequestDto,
   ForgetSpaceRequestDto,
-  ForgetSpaceResponseDto,
   OpenAccountBillingRequestDto,
   OpenSpaceBillingRequestDto,
   OpenSpaceBillingResponseDto,
@@ -16,7 +16,7 @@ export type {
   OpenSpaceBillingUnavailableReasonDto,
   OpenSpaceRequestDto,
   ReorderSpaceProjectsRequestDto,
-  ReorderSpaceProjectsResponseDto,
+  SpaceProjectMutationResponseDto,
   SpaceProjectMutationStatusDto,
 } from "../generated/spaces-read-model";
 
@@ -24,6 +24,7 @@ export const FACETS_SPACES_COMMANDS = {
   createSpace: "facets_spaces_create_space",
   createProject: "facets_spaces_create_project",
   reorderProjects: "facets_spaces_reorder_projects",
+  deleteProject: "facets_spaces_delete_project",
   deleteSpace: "facets_spaces_delete_space",
   openSpace: "facets_spaces_open_space",
   forgetSpace: "facets_spaces_forget_space",

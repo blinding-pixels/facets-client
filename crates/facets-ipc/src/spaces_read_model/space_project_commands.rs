@@ -1,9 +1,9 @@
 use super::result_mapping::space_project_mutation_status;
 use super::{
     CreateProjectRequest, CreateProjectRequestDto, CreateProjectResponseDto, CreateSpaceRequest,
-    CreateSpaceRequestDto, CreateSpaceResponseDto, FacetsRuntime, ForgetSpaceRequestDto,
-    ForgetSpaceResponseDto, ReorderSpaceProjectsRequest, ReorderSpaceProjectsRequestDto,
-    ReorderSpaceProjectsResponseDto, SpaceProjectMutationStatus,
+    CreateSpaceRequestDto, CreateSpaceResponseDto, DeleteProjectRequestDto, FacetsRuntime,
+    ForgetSpaceRequestDto, ReorderSpaceProjectsRequest, ReorderSpaceProjectsRequestDto,
+    SpaceProjectMutationResponseDto, SpaceProjectMutationStatus,
 };
 
 pub fn create_space(
@@ -95,28 +95,24 @@ pub fn create_project(
 pub fn reorder_projects(
     runtime: &FacetsRuntime,
     request: ReorderSpaceProjectsRequestDto,
-) -> ReorderSpaceProjectsResponseDto {
+) -> SpaceProjectMutationResponseDto {
     let result = runtime
         .spaces()
         .reorder_projects(ReorderSpaceProjectsRequest {
             space_id: request.space_id,
             ordered_project_ids: request.ordered_project_ids,
         });
-    ReorderSpaceProjectsResponseDto {
-        status: space_project_mutation_status(result.status),
-        unavailable_reason: refusal_reason(
-            runtime,
-            result.status,
-            SpaceProjectMutationStatus::Unavailable,
-            result.refusal.as_ref(),
-        ),
-        denial_reason: refusal_reason(
-            runtime,
-            result.status,
-            SpaceProjectMutationStatus::Denied,
-            result.refusal.as_ref(),
-        ),
-    }
+    mutation_response(runtime, result.status, result.refusal.as_ref())
+}
+
+pub fn delete_project(
+    runtime: &FacetsRuntime,
+    request: DeleteProjectRequestDto,
+) -> SpaceProjectMutationResponseDto {
+    let result = runtime
+        .spaces()
+        .delete_project(&request.space_id, &request.project_id);
+    mutation_response(runtime, result.status, result.refusal.as_ref())
 }
 
 pub fn open_space(
@@ -133,27 +129,30 @@ pub fn open_space(
 pub fn forget_space(
     runtime: &FacetsRuntime,
     request: ForgetSpaceRequestDto,
-) -> ForgetSpaceResponseDto {
+) -> SpaceProjectMutationResponseDto {
     let result = runtime
         .spaces()
         .forget_space(facets_runtime::ForgetSpaceRequest {
             space_id: request.space_id,
             client_mutation_id: request.client_mutation_id,
         });
-    ForgetSpaceResponseDto {
-        status: space_project_mutation_status(result.status),
+    mutation_response(runtime, result.status, result.refusal.as_ref())
+}
+
+fn mutation_response(
+    runtime: &FacetsRuntime,
+    status: SpaceProjectMutationStatus,
+    refusal: Option<&facets_runtime::SpaceProjectMutationRefusal>,
+) -> SpaceProjectMutationResponseDto {
+    SpaceProjectMutationResponseDto {
+        status: space_project_mutation_status(status),
         unavailable_reason: refusal_reason(
             runtime,
-            result.status,
+            status,
             SpaceProjectMutationStatus::Unavailable,
-            result.refusal.as_ref(),
+            refusal,
         ),
-        denial_reason: refusal_reason(
-            runtime,
-            result.status,
-            SpaceProjectMutationStatus::Denied,
-            result.refusal.as_ref(),
-        ),
+        denial_reason: refusal_reason(runtime, status, SpaceProjectMutationStatus::Denied, refusal),
     }
 }
 

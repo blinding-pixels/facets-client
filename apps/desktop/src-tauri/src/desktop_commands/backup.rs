@@ -13,10 +13,10 @@ use tauri::Wry;
 pub(super) async fn facets_backup_query_cloud_status(
     app: tauri::AppHandle<Wry>,
 ) -> facets_ipc::DataBackupCloudStatusDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let host = DesktopCommandHost::new(&app);
     let worker_host = host.clone();
-    let response = tauri::async_runtime::spawn_blocking(move || {
+    let response = facets_sync::run_blocking(move || {
         facets_host::facets_backup_query_cloud_status(&worker_host)
     })
     .await
@@ -30,7 +30,7 @@ pub(super) async fn facets_backup_query_cloud_status(
         unavailable_stage: Some("worker".to_string()),
         unavailable_reason: Some(DataBackupUnavailableReasonDto::Unavailable),
         diagnostic_reason: Some(
-            DesktopCommandError::from_tauri_error(&error)
+            DesktopCommandError::from_join_error(&error)
                 .backup_cloud_query_diagnostic_reason()
                 .to_owned(),
         ),
@@ -52,24 +52,23 @@ pub(super) async fn facets_backup_query_cloud_status(
 pub(super) async fn facets_backup_create_cloud(
     app: tauri::AppHandle<Wry>,
 ) -> DataBackupCloudCreateResponseDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let host = DesktopCommandHost::new(&app);
     let worker_host = host.clone();
-    let response = tauri::async_runtime::spawn_blocking(move || {
-        facets_host::facets_backup_create_cloud(&worker_host)
-    })
-    .await
-    .unwrap_or_else(|error| DataBackupCloudCreateResponseDto {
-        status: DataBackupCloudCreateStateDto::Unavailable,
-        backup: None,
-        unavailable_stage: Some("worker".to_string()),
-        unavailable_reason: Some(DataBackupUnavailableReasonDto::Unavailable),
-        diagnostic_reason: Some(
-            DesktopCommandError::from_tauri_error(&error)
-                .backup_cloud_create_diagnostic_reason()
-                .to_owned(),
-        ),
-    });
+    let response =
+        facets_sync::run_blocking(move || facets_host::facets_backup_create_cloud(&worker_host))
+            .await
+            .unwrap_or_else(|error| DataBackupCloudCreateResponseDto {
+                status: DataBackupCloudCreateStateDto::Unavailable,
+                backup: None,
+                unavailable_stage: Some("worker".to_string()),
+                unavailable_reason: Some(DataBackupUnavailableReasonDto::Unavailable),
+                diagnostic_reason: Some(
+                    DesktopCommandError::from_join_error(&error)
+                        .backup_cloud_create_diagnostic_reason()
+                        .to_owned(),
+                ),
+            });
     facets_host::record_backup_diagnostic(
         &host,
         "facets-backup-create-cloud",
@@ -104,10 +103,10 @@ pub(super) async fn facets_backup_restore_from_cloud(
     app: tauri::AppHandle<Wry>,
     confirmed_backup_generation: Option<u64>,
 ) -> DataBackupRestoreResponseDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let host = DesktopCommandHost::new(&app);
     let worker_host = host.clone();
-    let response = tauri::async_runtime::spawn_blocking(move || {
+    let response = facets_sync::run_blocking(move || {
         facets_host::facets_backup_restore_from_cloud(
             &worker_host,
             facets_ipc::RestoreCloudDataBackupRequestDto {
@@ -122,7 +121,7 @@ pub(super) async fn facets_backup_restore_from_cloud(
         response.unavailable_stage = Some("worker".to_string());
         response.unavailable_reason = Some(DataBackupUnavailableReasonDto::Unavailable);
         response.diagnostic_reason = Some(
-            DesktopCommandError::from_tauri_error(&error)
+            DesktopCommandError::from_join_error(&error)
                 .backup_cloud_restore_diagnostic_reason()
                 .to_owned(),
         );

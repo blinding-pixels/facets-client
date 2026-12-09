@@ -99,6 +99,12 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         &self,
         profile: Option<&crate::RuntimeProfileRegistrationIntent>,
     ) -> RuntimeCommandReport {
+        if profile.is_some_and(|profile| !profile.has_valid_name()) {
+            return RuntimeCommandReport::unavailable(
+                self.authority.state(),
+                crate::RuntimeDiagnosticErrorClass::PROFILE_NAME_INVALID,
+            );
+        }
         let _store_access = match self.authority.enter_store_access() {
             Some(ticket) => ticket,
             None => {
@@ -164,7 +170,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         let facets_account_id = generate_prefixed_id("account");
         let device_id = generate_prefixed_id("device");
         let vault_id = generate_vault_id();
-        let Some(now) = facets_sync::positive_unix_time_ms() else {
+        let Some(now) = facets_clock_entropy::positive_unix_time_ms() else {
             return RuntimeCommandReport::unavailable(
                 state,
                 crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,
@@ -176,7 +182,8 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             vault_id: vault_id.clone(),
             bootstrap_state: LocalBootstrapState::BindingUnlockKey,
             profile_first_name: profile.map(|profile| profile.first_name.clone()),
-            profile_last_name: profile.map(|profile| profile.last_name.clone()),
+            profile_last_name: profile
+                .and_then(|profile| optional_profile_metadata(Some(&profile.last_name))),
             profile_email: profile
                 .and_then(|profile| optional_profile_metadata(profile.email.as_deref())),
             profile_picture_ref: profile
@@ -526,6 +533,12 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         if snapshot.onboarding_completed_at_unix_ms.is_some() {
             return Ok(bootstrap_record_from_snapshot(snapshot));
         }
+        if !request.has_valid_name() {
+            return Err(RuntimeCommandReport::unavailable(
+                state,
+                crate::RuntimeDiagnosticErrorClass::PROFILE_NAME_INVALID,
+            ));
+        }
         if snapshot.recovery_phrase_confirmed_at_unix_ms.is_none() {
             return Err(RuntimeCommandReport::unavailable(
                 state,
@@ -541,7 +554,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 crate::RuntimeDiagnosticErrorClass::BINDING_STATEMENT_REQUIRED,
             ));
         }
-        let Some(completed_at_unix_ms) = facets_sync::positive_unix_time_ms() else {
+        let Some(completed_at_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return Err(RuntimeCommandReport::unavailable(
                 state,
                 crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,
@@ -550,7 +563,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         let mut account_record = bootstrap_record_from_snapshot(snapshot);
         account_record.bootstrap_state = LocalBootstrapState::BootstrapComplete;
         account_record.profile_first_name = Some(request.first_name.clone());
-        account_record.profile_last_name = Some(request.last_name.clone());
+        account_record.profile_last_name = optional_profile_metadata(Some(&request.last_name));
         account_record.profile_email = optional_profile_metadata(request.email.as_deref())
             .or_else(|| snapshot.profile_email.clone());
         account_record.profile_picture_ref = snapshot

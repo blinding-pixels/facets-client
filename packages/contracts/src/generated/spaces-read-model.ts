@@ -66,6 +66,11 @@ export type CreateSpaceResponseDto = {
 	denialReason: SpaceRefusalReasonDto | null,
 };
 
+export type DeleteProjectRequestDto = {
+	spaceId: string,
+	projectId: string,
+};
+
 export type DeleteSpaceRequestDto = {
 	spaceId: string,
 	clientMutationId: string,
@@ -96,12 +101,6 @@ export type DeliveredInviteDiscoveryUnavailableReasonDto = "account-verification
 export type ForgetSpaceRequestDto = {
 	spaceId: string,
 	clientMutationId?: string | null,
-};
-
-export type ForgetSpaceResponseDto = {
-	status: SpaceProjectMutationStatusDto,
-	unavailableReason: SpaceRefusalReasonDto | null,
-	denialReason: SpaceRefusalReasonDto | null,
 };
 
 export type InviteSpaceMemberRequestDto = {
@@ -229,12 +228,6 @@ export type ReorderSpaceProjectsRequestDto = {
 	orderedProjectIds: string[],
 };
 
-export type ReorderSpaceProjectsResponseDto = {
-	status: SpaceProjectMutationStatusDto,
-	unavailableReason: SpaceRefusalReasonDto | null,
-	denialReason: SpaceRefusalReasonDto | null,
-};
-
 export type RetryMembershipActionRequestDto = {
 	spaceId: string,
 	actionId: string,
@@ -277,6 +270,12 @@ export type SpaceMembershipMutationStatusDto = "applied" | "pending" | "replayed
 export type SpaceMembershipRoleDto = "owner" | "admin" | "member" | "viewer";
 
 export type SpaceMembershipStatusDto = "active" | "joining" | "removed" | "closed" | "device-revoked";
+
+export type SpaceProjectMutationResponseDto = {
+	status: SpaceProjectMutationStatusDto,
+	unavailableReason: SpaceRefusalReasonDto | null,
+	denialReason: SpaceRefusalReasonDto | null,
+};
 
 export type SpaceProjectMutationStatusDto = "applied" | "replayed" | "denied" | "unavailable";
 

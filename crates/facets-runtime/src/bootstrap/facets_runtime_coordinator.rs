@@ -41,6 +41,7 @@ pub struct FacetsRuntime {
     pub(crate) document_join_publication_searches:
         crate::project_documents::DocumentJoinPublicationSearches,
     pub(crate) invite_orchestration: InviteOrchestrationState,
+    pub(crate) space_epoch_owner: facets_runtime_foundation::SpaceEpochOwner,
     pub(crate) diagnostics: Arc<crate::RuntimeDiagnosticsRecorder>,
     pub(crate) openmls_application_diagnostics:
         Mutex<crate::mls::application_diagnostics::OpenMlsApplicationDiagnosticObserver>,
@@ -52,8 +53,6 @@ pub struct FacetsRuntime {
     pub(crate) device_secret_port: Option<Arc<dyn crate::RuntimeBootstrapSecretPort + Send + Sync>>,
     pub(crate) local_vault: Option<crate::bootstrap::vault_bootstrap_secret::LocalVault>,
     pub(crate) identity_assertion_source: IdentityAssertionSourceHandle,
-    pub(crate) unix_clock:
-        facets_runtime_foundation::runtime_foundation::runtime_unix_clock::RuntimeUnixClockHandle,
     pub(crate) vault_bootstrap_store: VaultBootstrapStoreHandle,
     pub(crate) store: LocalStoreHandle,
     pub(crate) files: FilesRuntime,

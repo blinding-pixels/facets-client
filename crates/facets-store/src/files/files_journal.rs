@@ -15,7 +15,7 @@ pub(crate) fn upsert_file_materialization_journal_to_connection(
         load_file_materialization_journal_from_connection(&transaction, &journal.file_id)?;
     validate_file_journal(&journal, previous.as_ref())?;
 
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesFilesJournalUpsertFileMaterializationJournalToConnectionCheckClock, prior_cause: None })?;
     let created_at_unix_ms = previous
         .as_ref()

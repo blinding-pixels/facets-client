@@ -24,10 +24,12 @@ impl RuntimeCloudSessionRefresher for RuntimeRelayCloudSessionRefresher {
             url.set_query(None);
             url.set_fragment(None);
 
-            let response = cloud_session_http_client()?
-                .post(url)
-                .json(&proof)
-                .send()
+            let http =
+                facets_sync::RelayDestination::relay_within(std::time::Duration::from_secs(10))
+                    .connect()
+                    .map_err(refresh_unavailable)?;
+            let response = http
+                .exchange(http.post(url).json(&proof))
                 .await
                 .map_err(refresh_unavailable)?;
             if response.status() != reqwest::StatusCode::OK {
@@ -63,12 +65,4 @@ pub(super) fn runtime_cloud_session_credential_from_wire(
         credential.issued_at_unix_ms,
         credential.expires_at_unix_ms,
     )
-}
-
-pub(super) fn cloud_session_http_client() -> Result<reqwest::Client, RuntimeCloudSessionError> {
-    reqwest::Client::builder()
-        .default_headers(facets_sync::relay_client_default_headers())
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(refresh_unavailable)
 }

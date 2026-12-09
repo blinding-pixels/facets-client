@@ -172,7 +172,7 @@ impl<H: SecurityEngineRuntimeHost + ?Sized> RuntimeSecurityEngine<'_, H> {
                 );
             }
         };
-        let Some(now) = facets_sync::positive_unix_time_ms() else {
+        let Some(now) = facets_clock_entropy::positive_unix_time_ms() else {
             return BeginManualVerificationReport::unavailable(
                 state,
                 crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,
@@ -229,7 +229,7 @@ impl<H: SecurityEngineRuntimeHost + ?Sized> RuntimeSecurityEngine<'_, H> {
             ));
         }
         require_runtime_unlocked_for_manual_verification(self, state)?;
-        let now = facets_sync::positive_unix_time_ms().ok_or_else(|| {
+        let now = facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
             RuntimeCommandReport::unavailable(
                 state,
                 crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,
@@ -371,7 +371,7 @@ impl<H: SecurityEngineRuntimeHost + ?Sized> RuntimeSecurityEngine<'_, H> {
             "manual-confirm-reserved",
             &request.session_id,
         );
-        let now = match facets_sync::positive_unix_time_ms() {
+        let now = match facets_clock_entropy::positive_unix_time_ms() {
             Some(now) => now,
             None => {
                 return self.manual_verification_confirmation_failure(
@@ -565,7 +565,7 @@ impl<H: SecurityEngineRuntimeHost + ?Sized> RuntimeSecurityEngine<'_, H> {
         state: LocalRuntimeState,
         reason: crate::RuntimeDiagnosticErrorClass,
     ) -> ConfirmManualVerificationReport {
-        let Some(now) = facets_sync::positive_unix_time_ms() else {
+        let Some(now) = facets_clock_entropy::positive_unix_time_ms() else {
             return ConfirmManualVerificationReport::unavailable(
                 state,
                 crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,

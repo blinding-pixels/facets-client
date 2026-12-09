@@ -88,4 +88,15 @@ impl AuthorityChecksRuntimeHost for FacetsRuntime {
             invite_details,
         )
     }
+    fn authority_checks_member_presentation(
+        &self,
+        store: &mut dyn crate::LocalRuntimeStore,
+        binding: &facets_runtime_foundation::RuntimeAccountBinding,
+        member: &facets_store::StoredSpaceMemberAuthorityRecord,
+    ) -> Result<
+        facets_runtime_foundation::runtime_foundation::member_presentation_contracts::MemberPresentation,
+        facets_store::StoreError,
+    >{
+        crate::identity::member_presentation::member_presentation(store, binding, member)
+    }
 }

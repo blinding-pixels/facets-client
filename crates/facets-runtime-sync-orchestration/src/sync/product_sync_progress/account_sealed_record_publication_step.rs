@@ -44,7 +44,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                     fence,
                     transport,
                 );
-                tokio::time::timeout(
+                facets_clock_entropy::timeout(
                     remaining,
                     self.runtime.host.publish_account_sealed_record_async(
                         kind,
@@ -55,7 +55,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                 .await
             }
             None => {
-                tokio::time::timeout(
+                facets_clock_entropy::timeout(
                     remaining,
                     self.runtime.host.publish_account_sealed_record_async(
                         kind,
@@ -124,7 +124,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
     fn record_account_sealed_record_timeout(
         &self,
         kind: facets_crypto::AccountSealedRecordKind,
-        _: tokio::time::error::Elapsed,
+        _: facets_clock_entropy::Elapsed,
     ) {
         super::record_sync_progress_fixed_cause(
             &self.runtime,
@@ -178,5 +178,6 @@ fn publishes_every_pass(kind: facets_crypto::AccountSealedRecordKind) -> bool {
         kind,
         facets_crypto::AccountSealedRecordKind::SpaceDirectory
             | facets_crypto::AccountSealedRecordKind::QuickThoughts
+            | facets_crypto::AccountSealedRecordKind::Notices
     )
 }

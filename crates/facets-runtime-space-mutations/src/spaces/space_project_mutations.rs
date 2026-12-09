@@ -55,7 +55,7 @@ pub struct SurfaceBindingReconciliationReport {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReorderSpaceProjectsResult {
+pub struct SpaceProjectMutationResult {
     pub status: SpaceProjectMutationStatus,
     pub refusal: Option<SpaceProjectMutationRefusal>,
 }
@@ -522,7 +522,7 @@ self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::CONTR
                 );
             }
         };
-        let issued_at_unix_ms = match facets_sync::positive_unix_time_ms() {
+        let issued_at_unix_ms = match facets_clock_entropy::positive_unix_time_ms() {
             Some(timestamp) => timestamp,
             None => {
                 self.diagnostics.record_runtime_local_cause(
@@ -975,29 +975,31 @@ self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::CONTR
         self.space_project_structure_mutation
             .serialize(|| {
                 {
-                    let mut store = match self.store.main_store_handle_lock_or_record_failure(self.diagnostics) {
+                    let mut store = match self
+                        .store
+                        .main_store_handle_lock_or_record_failure(self.diagnostics)
+                    {
                         Ok(store) => store,
                         Err(diagnostic_discard_error) => {
                             let diagnostic_discard_step =
                                 crate::RuntimeDiagnosticErrorClass::SPACES_PROJECT_REPLAY_STORE;
-                            self.diagnostics
-                                .record_runtime_local_failure(
-                                    diagnostic_discard_step.as_str(),
-                                    crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
-                                    diagnostic_discard_step,
-                                    false,
-                                );
-                            self.diagnostics
-                                .record_runtime_local_failure(
-                                    diagnostic_discard_step.as_str(),
-                                    crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
-                                    diagnostic_discard_error
-                                        .diagnostic()
-                                        .error_class,
-                                    false,
-                                );
+                            self.diagnostics.record_runtime_local_failure(
+                                diagnostic_discard_step.as_str(),
+                                crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                                diagnostic_discard_step,
+                                false,
+                            );
+                            self.diagnostics.record_runtime_local_failure(
+                                diagnostic_discard_step.as_str(),
+                                crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                                diagnostic_discard_error.diagnostic().error_class,
+                                false,
+                            );
                             return unavailable_create_project(SpaceProjectMutationRefusal::Store(
-                                StoreError::StoreUnavailable { cause: facets_store::StoreUnavailableCause::Direct, prior_cause: None },
+                                StoreError::StoreUnavailable {
+                                    cause: facets_store::StoreUnavailableCause::Direct,
+                                    prior_cause: None,
+                                },
                             ));
                         }
                     };
@@ -1021,29 +1023,31 @@ self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::CONTR
                     "create-project",
                     &request.client_mutation_id,
                 );
-                let mut store = match self.store.main_store_handle_lock_or_record_failure(self.diagnostics) {
+                let mut store = match self
+                    .store
+                    .main_store_handle_lock_or_record_failure(self.diagnostics)
+                {
                     Ok(store) => store,
                     Err(diagnostic_discard_error) => {
                         let diagnostic_discard_step =
                             crate::RuntimeDiagnosticErrorClass::SPACES_PROJECT_RECONCILE_STORE;
-                        self.diagnostics
-                            .record_runtime_local_failure(
-                                diagnostic_discard_step.as_str(),
-                                crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
-                                diagnostic_discard_step,
-                                false,
-                            );
-                        self.diagnostics
-                            .record_runtime_local_failure(
-                                diagnostic_discard_step.as_str(),
-                                crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
-                                diagnostic_discard_error
-                                    .diagnostic()
-                                    .error_class,
-                                false,
-                            );
+                        self.diagnostics.record_runtime_local_failure(
+                            diagnostic_discard_step.as_str(),
+                            crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                            diagnostic_discard_step,
+                            false,
+                        );
+                        self.diagnostics.record_runtime_local_failure(
+                            diagnostic_discard_step.as_str(),
+                            crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                            diagnostic_discard_error.diagnostic().error_class,
+                            false,
+                        );
                         return unavailable_create_project(SpaceProjectMutationRefusal::Store(
-                            StoreError::StoreUnavailable { cause: facets_store::StoreUnavailableCause::Direct, prior_cause: None },
+                            StoreError::StoreUnavailable {
+                                cause: facets_store::StoreUnavailableCause::Direct,
+                                prior_cause: None,
+                            },
                         ));
                     }
                 };
@@ -1123,91 +1127,11 @@ self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::CONTR
                 };
                 drop(store);
 
-                let update_bytes = match encode_project_structure_update(
-                    &host_space,
-                    &project_record,
-                    self.diagnostics,
-                ) {
-                    Ok(bytes) => bytes,
-                    Err(reason) => {
-                        return unavailable_create_project(SpaceProjectMutationRefusal::Gate(
-                            reason,
-                        ))
-                    }
-                };
-                let structure_scope_id = context
-                    .space_grant
-                    .as_ref()
-                    .map(|grant| grant.scope_id.clone())
-                    .unwrap_or_else(|| {
-                        ScopeId::for_space(&SpaceId::from(request.space_id.as_str()))
-                    });
-                let prepared_publish = match self
-                    .host
-                    .prepare_publish_authorized_local_opaque_update(NewOpaqueUpdate {
-                        scope_id: structure_scope_id,
-                        stream_id: SPACE_AUTHORITY_STREAM_ID.to_string(),
-                        expected_after_sequence: None,
-                        update_bytes,
-                        origin_id: Some(STRUCTURE_PROJECT_UPDATE_ORIGIN.to_string()),
-                    }) {
-                    Ok(prepared_publish) => Some(prepared_publish),
-                    Err(RuntimeStoreAccessError::SyncGateFailed {
-                        reason: crate::SyncGateRefusal::SpaceGrantMismatch,
-                        ..
-                    }) => None,
-                    Err(error) => {
-                        return unavailable_create_project(SpaceProjectMutationRefusal::Access(
-                            error,
-                        ))
-                    }
-                };
-
-                let mut store = match self.store.main_store_handle_lock_or_record_failure(self.diagnostics) {
-                    Ok(store) => store,
-                    Err(diagnostic_discard_error) => {
-                        let diagnostic_discard_step =
-                            crate::RuntimeDiagnosticErrorClass::SPACES_PROJECT_COMMIT_STORE;
-                        self.diagnostics
-                            .record_runtime_local_failure(
-                                diagnostic_discard_step.as_str(),
-                                crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
-                                diagnostic_discard_step,
-                                false,
-                            );
-                        self.diagnostics
-                            .record_runtime_local_failure(
-                                diagnostic_discard_step.as_str(),
-                                crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
-                                diagnostic_discard_error
-                                    .diagnostic()
-                                    .error_class,
-                                false,
-                            );
-                        return unavailable_create_project(SpaceProjectMutationRefusal::Store(
-                            StoreError::StoreUnavailable { cause: facets_store::StoreUnavailableCause::Direct, prior_cause: None },
-                        ));
-                    }
-                };
-                if let Some(prepared_publish) = prepared_publish {
-                    let (prepared_update, prepared_outbox_item) =
-                        prepared_publish.into_parts();
-                    if let Err(error) = store
-                        .upsert_host_project_structure_record_and_sync_outbox_item(
-                            project_record,
-                            prepared_update,
-                            prepared_outbox_item,
-                        ).inspect_err(|error| { self.diagnostics.record_store_error_causes(facets_runtime_foundation::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, error); })
-                    {
-                        return unavailable_create_project(SpaceProjectMutationRefusal::Store(
-                            error,
-                        ));
-                    }
-                } else if let Err(error) =
-                    store.upsert_host_project_structure_record(project_record)
-                {
-                    return unavailable_create_project(SpaceProjectMutationRefusal::Store(error));
-                }
+                let mut store =
+                    match self.write_project_structure(&context, &host_space, project_record) {
+                        Ok(store) => store,
+                        Err(refusal) => return unavailable_create_project(refusal),
+                    };
                 if let Err(error) = record_create_project_mutation(
                     &mut **store,
                     ledger_request.clone(),
@@ -1521,24 +1445,24 @@ RuntimeStoreAccessError::SyncGateFailed {
     pub fn reorder_projects(
         &self,
         request: ReorderSpaceProjectsRequest,
-    ) -> ReorderSpaceProjectsResult {
+    ) -> SpaceProjectMutationResult {
         let context = match self.authorized_structure_mutation_context(Some(&request.space_id)) {
             Ok(context) => context,
             Err(error) => {
-                return unavailable_reorder_projects(SpaceProjectMutationRefusal::Access(error));
+                return unavailable_project_change(SpaceProjectMutationRefusal::Access(error));
             }
         };
         let authority = match self.host.project_current_space_authority(&request.space_id) {
             Ok(authority) => authority,
             Err(error) => {
-                return unavailable_reorder_projects(SpaceProjectMutationRefusal::Access(error));
+                return unavailable_project_change(SpaceProjectMutationRefusal::Access(error));
             }
         };
         if let Some(reason) = project_structure_mutation_denial_reason(&authority) {
-            return denied_reorder_projects(SpaceProjectMutationRefusal::Gate(reason));
+            return denied_project_change(SpaceProjectMutationRefusal::Gate(reason));
         }
         if let Err(error) = self.validate_structure_publish_context(&context) {
-            return unavailable_reorder_projects(SpaceProjectMutationRefusal::Access(error));
+            return unavailable_project_change(SpaceProjectMutationRefusal::Access(error));
         }
         let mut store = match self
             .store
@@ -1560,7 +1484,7 @@ RuntimeStoreAccessError::SyncGateFailed {
                     diagnostic_discard_error.diagnostic().error_class,
                     false,
                 );
-                return unavailable_reorder_projects(SpaceProjectMutationRefusal::Store(
+                return unavailable_project_change(SpaceProjectMutationRefusal::Store(
                     StoreError::StoreUnavailable {
                         cause: facets_store::StoreUnavailableCause::Direct,
                         prior_cause: None,
@@ -1571,23 +1495,171 @@ RuntimeStoreAccessError::SyncGateFailed {
         let existing = match store.list_host_project_structure_records(&request.space_id) {
             Ok(projects) => projects,
             Err(error) => {
-                return unavailable_reorder_projects(SpaceProjectMutationRefusal::Store(error));
+                return unavailable_project_change(SpaceProjectMutationRefusal::Store(error));
             }
         };
         if let Err(refusal) =
             validate_project_reorder_request(&existing, &request.ordered_project_ids)
         {
-            return denied_reorder_projects(refusal);
+            return denied_project_change(refusal);
         }
         if let Err(error) = store
             .reorder_host_project_structure_records(&request.space_id, &request.ordered_project_ids)
         {
-            return unavailable_reorder_projects(SpaceProjectMutationRefusal::Store(error));
+            return unavailable_project_change(SpaceProjectMutationRefusal::Store(error));
         }
-        ReorderSpaceProjectsResult {
-            status: SpaceProjectMutationStatus::Applied,
-            refusal: None,
+        project_change(SpaceProjectMutationStatus::Applied)
+    }
+
+    pub fn delete_project(
+        &self,
+        space_id: &facets_sync::SpaceId,
+        project_id: &str,
+    ) -> SpaceProjectMutationResult {
+        let context = match self.authorized_structure_mutation_context(Some(space_id)) {
+            Ok(context) => context,
+            Err(error) => {
+                return unavailable_project_change(SpaceProjectMutationRefusal::Access(error))
+            }
+        };
+        match self.host.project_current_space_authority(space_id) {
+            Ok(authority) => {
+                if let Some(reason) = project_structure_mutation_denial_reason(&authority) {
+                    return denied_project_change(SpaceProjectMutationRefusal::Gate(reason));
+                }
+            }
+            Err(error) => {
+                return unavailable_project_change(SpaceProjectMutationRefusal::Access(error))
+            }
         }
+        if let Err(error) = self.validate_structure_publish_context(&context) {
+            return unavailable_project_change(SpaceProjectMutationRefusal::Access(error));
+        }
+        self.space_project_structure_mutation
+            .serialize(|| {
+                self.mark_project_deleted(&context, space_id, project_id)
+                    .unwrap_or_else(|refusal| match refusal {
+                        SpaceProjectMutationRefusal::ProjectOrderStale => {
+                            denied_project_change(refusal)
+                        }
+                        refusal => unavailable_project_change(refusal),
+                    })
+            })
+            .unwrap_or_else(|_| {
+                unavailable_project_change(SpaceProjectMutationRefusal::Gate(
+                    crate::SyncGateRefusal::RuntimeBusy,
+                ))
+            })
+    }
+
+    fn mark_project_deleted(
+        &self,
+        context: &AuthorizedStructureMutationContext,
+        space_id: &facets_sync::SpaceId,
+        project_id: &str,
+    ) -> Result<SpaceProjectMutationResult, SpaceProjectMutationRefusal> {
+        let mut store = self
+            .store
+            .main_store_handle_lock_or_record_unavailable(self.diagnostics)
+            .map_err(SpaceProjectMutationRefusal::Store)?;
+        let space = store
+            .load_host_space_structure_record(space_id)
+            .map_err(SpaceProjectMutationRefusal::Store)?;
+        let project = store
+            .load_host_project_structure_record(project_id)
+            .map_err(SpaceProjectMutationRefusal::Store)?;
+        drop(store);
+        let (Some(space), Some(project)) = (space, project.filter(|p| p.space_id == *space_id))
+        else {
+            return Err(SpaceProjectMutationRefusal::ProjectOrderStale);
+        };
+        if !project.is_accessible {
+            return Ok(project_change(SpaceProjectMutationStatus::Replayed));
+        }
+        let record = NewHostProjectStructureRecord {
+            project_id: project.project_id,
+            space_id: project.space_id,
+            display_name: project.display_name,
+            is_pinned: project.is_pinned,
+            is_accessible: false,
+            visible_order: project.visible_order,
+        };
+        self.write_project_structure(context, &space, record)?;
+        Ok(project_change(SpaceProjectMutationStatus::Applied))
+    }
+
+    fn write_project_structure(
+        &self,
+        context: &AuthorizedStructureMutationContext,
+        space: &StoredHostSpaceStructureRecord,
+        record: NewHostProjectStructureRecord,
+    ) -> Result<
+        facets_runtime_foundation::bootstrap::main_store_access::MainStoreGuard<'_>,
+        SpaceProjectMutationRefusal,
+    > {
+        let update_bytes = encode_project_structure_update(space, &record, self.diagnostics)
+            .map_err(SpaceProjectMutationRefusal::Gate)?;
+        let prepared_publish =
+            match self
+                .host
+                .prepare_publish_authorized_local_opaque_update(NewOpaqueUpdate {
+                    scope_id: context.space_grant.as_ref().map_or_else(
+                        || ScopeId::for_space(&record.space_id),
+                        |grant| grant.scope_id.clone(),
+                    ),
+                    stream_id: SPACE_AUTHORITY_STREAM_ID.to_string(),
+                    expected_after_sequence: None,
+                    update_bytes,
+                    origin_id: Some(STRUCTURE_PROJECT_UPDATE_ORIGIN.to_string()),
+                }) {
+                Ok(prepared_publish) => Some(prepared_publish.into_parts()),
+                Err(RuntimeStoreAccessError::SyncGateFailed {
+                    reason: crate::SyncGateRefusal::SpaceGrantMismatch,
+                    ..
+                }) => None,
+                Err(error) => return Err(SpaceProjectMutationRefusal::Access(error)),
+            };
+        let mut store = self
+            .store
+            .main_store_handle_lock_or_record_failure(self.diagnostics)
+            .map_err(|diagnostic_discard_error| {
+                let diagnostic_discard_step =
+                    crate::RuntimeDiagnosticErrorClass::SPACES_PROJECT_COMMIT_STORE;
+                self.diagnostics.record_runtime_local_failure(
+                    diagnostic_discard_step.as_str(),
+                    crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                    diagnostic_discard_step,
+                    false,
+                );
+                self.diagnostics.record_runtime_local_failure(
+                    diagnostic_discard_step.as_str(),
+                    crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                    diagnostic_discard_error.diagnostic().error_class,
+                    false,
+                );
+                SpaceProjectMutationRefusal::Store(StoreError::StoreUnavailable {
+                    cause: facets_store::StoreUnavailableCause::Direct,
+                    prior_cause: None,
+                })
+            })?;
+        match prepared_publish {
+            Some((update, outbox_item)) => store
+                .upsert_host_project_structure_record_and_sync_outbox_item(
+                    record,
+                    update,
+                    outbox_item,
+                )
+                .inspect_err(|error| {
+                    self.diagnostics.record_store_error_causes(
+                        facets_runtime_foundation::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                        error,
+                    );
+                })
+                .map(drop),
+            None => store.upsert_host_project_structure_record(record).map(drop),
+        }
+        .map_err(SpaceProjectMutationRefusal::Store)?;
+        Ok(store)
     }
 
     pub(crate) fn authorized_structure_mutation_context(
@@ -2343,17 +2415,22 @@ fn replayed_create_project(project_id: String) -> CreateProjectResult {
     }
 }
 
-fn denied_reorder_projects(refusal: SpaceProjectMutationRefusal) -> ReorderSpaceProjectsResult {
-    ReorderSpaceProjectsResult {
+fn project_change(status: SpaceProjectMutationStatus) -> SpaceProjectMutationResult {
+    SpaceProjectMutationResult {
+        status,
+        refusal: None,
+    }
+}
+
+fn denied_project_change(refusal: SpaceProjectMutationRefusal) -> SpaceProjectMutationResult {
+    SpaceProjectMutationResult {
         status: SpaceProjectMutationStatus::Denied,
         refusal: Some(refusal),
     }
 }
 
-fn unavailable_reorder_projects(
-    refusal: SpaceProjectMutationRefusal,
-) -> ReorderSpaceProjectsResult {
-    ReorderSpaceProjectsResult {
+fn unavailable_project_change(refusal: SpaceProjectMutationRefusal) -> SpaceProjectMutationResult {
+    SpaceProjectMutationResult {
         status: SpaceProjectMutationStatus::Unavailable,
         refusal: Some(refusal),
     }

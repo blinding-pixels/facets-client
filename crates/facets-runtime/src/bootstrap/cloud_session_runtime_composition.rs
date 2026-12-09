@@ -72,16 +72,3 @@ impl CloudSessionRuntimeHost for FacetsRuntime {
         self.account().sign_cloud_session_refresh_request()
     }
 }
-
-impl facets_runtime_foundation::RuntimeUnixClockAccess for FacetsRuntime {
-    fn now_unix_ms(&self) -> Option<u64> {
-        self.unix_clock.now_unix_ms()
-    }
-
-    fn handle(
-        &self,
-    ) -> facets_runtime_foundation::runtime_foundation::runtime_unix_clock::RuntimeUnixClockHandle
-    {
-        std::sync::Arc::clone(&self.unix_clock)
-    }
-}

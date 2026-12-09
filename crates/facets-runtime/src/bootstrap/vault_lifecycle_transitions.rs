@@ -497,20 +497,12 @@ impl FacetsRuntime {
         &self,
         close: impl FnOnce() -> RuntimeCommandReport,
     ) -> RuntimeCommandReport {
-        let stop_and_close = || {
+        facets_sync::run_blocking_in_place(|| {
             self.stop_sync_service_before_data_close();
             let report = close();
             self.start_sync_service_while_data_open();
             report
-        };
-        let on_multi_thread_runtime = tokio::runtime::Handle::try_current().is_ok_and(|handle| {
-            handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread
-        });
-        if on_multi_thread_runtime {
-            tokio::task::block_in_place(stop_and_close)
-        } else {
-            stop_and_close()
-        }
+        })
     }
 
     fn close_data_after_sync_stop(&self) -> RuntimeCommandReport {

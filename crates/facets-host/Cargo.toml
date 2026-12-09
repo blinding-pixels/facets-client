@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 facets-bridge = { path = "../facets-bridge" }
+facets-clock-entropy = { path = "../facets-clock-entropy" }
 facets-dispatch = { path = "../facets-dispatch" }
 facets-ipc = { path = "../facets-ipc" }
 facets-runtime = { path = "../facets-runtime" }

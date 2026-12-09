@@ -33,9 +33,12 @@ pub(super) fn enqueue_invite_relay_package_upload_in_transaction(
     now_unix_ms: u64,
 ) -> Result<StoredInviteRelayPackageUpload, StoreError> {
     validate_new_invite_relay_package_upload(&upload)?;
-    let accepted = status == InviteRelayPackageUploadStatus::Accepted
-        && upload.package_kind == InviteRelayPackageUploadKind::Envelope;
+    let envelope = upload.package_kind == InviteRelayPackageUploadKind::Envelope;
+    let accepted = envelope && status == InviteRelayPackageUploadStatus::Accepted;
+    let awaiting_recipient =
+        envelope && status == InviteRelayPackageUploadStatus::AwaitingRecipient;
     if !accepted
+        && !awaiting_recipient
         && !matches!(
             status,
             InviteRelayPackageUploadStatus::Pending | InviteRelayPackageUploadStatus::Publishing
@@ -87,7 +90,7 @@ pub(super) fn enqueue_invite_relay_package_upload_in_transaction(
            package_sha256, package_bytes, status, attempt_count, next_retry_unix_ms,
            last_error_class, relay_claim_package_id, accepted_at_unix_ms,
            created_at_unix_ms, updated_at_unix_ms)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, NULL, NULL, NULL, ?10, ?9, ?9)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?11, NULL, NULL, ?10, ?9, ?9)
         "#,
         params![
             &upload.upload_id,
@@ -100,6 +103,7 @@ pub(super) fn enqueue_invite_relay_package_upload_in_transaction(
             status.as_str(),
             now_sql,
             accepted.then_some(now_sql),
+            awaiting_recipient.then_some(now_sql),
         ],
     )?;
     Ok(StoredInviteRelayPackageUpload {
@@ -112,7 +116,7 @@ pub(super) fn enqueue_invite_relay_package_upload_in_transaction(
         package_bytes: upload.package_bytes,
         status,
         attempt_count: 0,
-        next_retry_unix_ms: None,
+        next_retry_unix_ms: awaiting_recipient.then_some(now),
         last_error_class: None,
         relay_claim_package_id: None,
         accepted_at_unix_ms: accepted.then_some(now),
@@ -708,6 +712,22 @@ pub(crate) fn mark_invite_relay_package_upload_awaiting_recipient_in_connection(
         return Ok(());
     }
     invites_record_owed_once_envelope_sent(connection, upload_id)
+}
+
+pub(crate) fn owe_invite_relay_package_uploads_awaiting_recipient_in_connection(
+    connection: &mut Connection,
+    now: u64,
+) -> Result<(), StoreError> {
+    connection.execute(
+        "UPDATE invite_relay_package_upload_outbox
+            SET next_retry_unix_ms = ?1
+          WHERE status = 'awaiting-recipient' AND next_retry_unix_ms > ?1",
+        params![to_i64(
+            now,
+            crate::StoreNumericField::InviteUploadsAwaitingRecipientWriteNow
+        )?],
+    )?;
+    Ok(())
 }
 
 pub(crate) fn list_invite_relay_package_uploads_for_invite_from_connection(

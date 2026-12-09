@@ -358,7 +358,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             .host
             .current_context()
             .map_err(InviteAdmissionRefusal::from)?;
-        let now_unix_ms = facets_sync::positive_unix_time_ms()
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)?;
         let mut store = self
             .store
@@ -503,7 +503,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         if let Some(outcome) = self.existing_member_return_outcome(&request)? {
             return Ok(outcome);
         }
-        let now_unix_ms = facets_sync::positive_unix_time_ms()
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)?;
         let request = self
             .store
@@ -593,7 +593,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             .host
             .current_context()
             .map_err(InviteAdmissionRefusal::from)?;
-        let now_unix_ms = facets_sync::positive_unix_time_ms()
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)?;
         self.approve_member_returns_without_a_person(
             &binding,
@@ -782,7 +782,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         &self,
         space_id: &facets_sync::SpaceId,
     ) -> Result<bool, facets_runtime_foundation::SpaceSyncStep> {
-        facets_sync::positive_unix_time_ms()
+        facets_clock_entropy::positive_unix_time_ms()
             .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)
             .and_then(|now_unix_ms| {
                 self.unsettled_approved_member_returns(Some(space_id), now_unix_ms)
@@ -861,7 +861,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 candidate.sync_transition.authority.authority.accepted_epoch,
             );
         }
-        let now_unix_ms = facets_sync::positive_unix_time_ms()
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)?;
         let preparation_timing = self.diagnostics.admission_stage(
             &request.request_id,

@@ -61,10 +61,10 @@ pub(super) async fn facets_sync_activity(
     app: tauri::AppHandle<Wry>,
 ) -> Result<facets_ipc::SyncActivityDto, DesktopCommandError> {
     let host = DesktopCommandHost::new(&app);
-    tauri::async_runtime::spawn_blocking(move || facets_host::facets_sync_activity(&host))
+    facets_sync::run_blocking(move || facets_host::facets_sync_activity(&host))
         .await
         .map_err(|error| {
-            let cause = DesktopCommandError::from_tauri_error(&error)
+            let cause = DesktopCommandError::from_join_error(&error)
                 .class(facets_runtime::TaskFailureSite::SyncActivityTask);
             app.state::<facets_runtime::FacetsRuntime>()
                 .runtime_diagnostics_recorder()

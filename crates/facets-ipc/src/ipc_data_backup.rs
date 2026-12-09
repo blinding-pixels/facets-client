@@ -283,10 +283,12 @@ pub fn restored_response(
     }
 }
 
-pub fn backup_clock_reason(error: facets_sync::PositiveUnixTimeError) -> &'static str {
+pub fn backup_clock_reason(error: facets_clock_entropy::PositiveUnixTimeError) -> &'static str {
     match error {
-        facets_sync::PositiveUnixTimeError::BeforeUnixEpoch => "backup-clock-before-unix-epoch",
-        facets_sync::PositiveUnixTimeError::NumericRange => "backup-clock-numeric-range",
-        facets_sync::PositiveUnixTimeError::NotPositive => "backup-clock-not-positive",
+        facets_clock_entropy::PositiveUnixTimeError::BeforeUnixEpoch => {
+            "backup-clock-before-unix-epoch"
+        }
+        facets_clock_entropy::PositiveUnixTimeError::NumericRange => "backup-clock-numeric-range",
+        facets_clock_entropy::PositiveUnixTimeError::NotPositive => "backup-clock-not-positive",
     }
 }

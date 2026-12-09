@@ -6,6 +6,8 @@ pub mod account_sealed_record_contract;
 pub mod command_status;
 #[path = "runtime_foundation/device_list_contract.rs"]
 pub mod device_list_contract;
+#[path = "runtime_foundation/notices_contract.rs"]
+pub mod notices_contract;
 #[path = "runtime_foundation/profile_contract.rs"]
 pub mod profile_contract;
 #[path = "runtime_foundation/quick_thoughts_contract.rs"]
@@ -101,6 +103,8 @@ pub mod invite_security_preparation_values;
 pub mod invite_service_outcome_values;
 #[path = "runtime_foundation/mls_artifact_read_contracts.rs"]
 pub mod mls_artifact_read_contracts;
+#[path = "runtime_foundation/space_epoch_owner.rs"]
+pub mod space_epoch_owner;
 #[path = "runtime_foundation/spaces_mls_commit_packaging_contracts.rs"]
 pub mod spaces_mls_commit_packaging_contracts;
 #[path = "runtime_foundation/sync_link_origin_policy.rs"]
@@ -162,11 +166,8 @@ pub mod runtime_delivery_contracts;
 #[path = "runtime_foundation/sync_cycle_contracts.rs"]
 pub mod sync_cycle_contracts;
 
-#[path = "runtime_foundation/runtime_wait_clock.rs"]
-pub mod runtime_wait_clock;
-
-#[path = "runtime_foundation/runtime_unix_clock.rs"]
-pub mod runtime_unix_clock;
+#[path = "runtime_foundation/generation_wait.rs"]
+pub mod generation_wait;
 
 #[path = "runtime_foundation/runtime_control_contracts.rs"]
 pub mod runtime_control_contracts;

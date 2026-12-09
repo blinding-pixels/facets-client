@@ -441,7 +441,7 @@ impl<H: SpacesReadModelRuntimeHost + ?Sized> RuntimeSpacesReadModel<'_, H> {
                 )
                 .can_manage_roster
         }) {
-            let now_unix_ms = facets_sync::positive_unix_time_ms()
+            let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
                 .ok_or(StoreError::NumericRange { field: facets_store::StoreNumericField::SpacesReadModelSpacesReadModelProjectionLoadSpacesReadModelCheckClock, prior_cause: None })?;
             let mut store = self
                 .store

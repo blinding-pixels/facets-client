@@ -25,7 +25,7 @@ pub(crate) fn record_received_file_delete_to_connection(
     deleted_by_device_id: Option<&str>,
 ) -> Result<StoredFileManifestTombstone, StoreError> {
     validate_file_id(file_id)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::FilesLinkedFileDeletionNoticeSqlRecordReceivedFileDeleteToConnectionCheckClock, prior_cause: None })?;
     let transaction = connection.transaction()?;
     let stored =

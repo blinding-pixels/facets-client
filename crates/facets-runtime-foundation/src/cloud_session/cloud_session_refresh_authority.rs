@@ -135,7 +135,7 @@ impl CloudSessionAuthority {
     }
 
     pub async fn wait_for_change(&self, observed_generation: u64) -> u64 {
-        crate::runtime_foundation::runtime_wait_clock::changed_generation(
+        crate::runtime_foundation::generation_wait::changed_generation(
             &self.notify,
             || self.change_generation(),
             observed_generation,

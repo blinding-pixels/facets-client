@@ -141,7 +141,7 @@ pub(super) fn save_invite_authority_record_in_connection_with_authorization(
         }
         return Err(InviteAdmissionError::AuthorityEventConflict);
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveInviteAuthorityRecordInConnectionWithAuthorizationCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveInviteAuthorityRecordInConnectionWithAuthorizationCheckClock, prior_cause: None })?;
     let existing_by_id =
         load_invite_authority_record_from_connection(connection, &record.invite_id)?;
     if let Some(existing) = existing_by_id.as_ref() {
@@ -523,7 +523,7 @@ fn save_delivered_invite_relay_material_in_connection(
             cause: crate::StoreInviteAdmissionCause::Direct,
         });
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveDeliveredInviteRelayMaterialInConnectionCheckClock, prior_cause: None })?;
     let package_sha256 = facets_crypto::invite_package_sha256_hex(&material.package_bytes);
     connection.execute(
@@ -633,7 +633,7 @@ pub(crate) fn set_invite_expected_joiner_bootstrap_control_event_id_in_connectio
             cause: crate::StoreInviteAdmissionCause::Direct,
         });
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::InvitesInviteAdmissionSqlSetInviteExpectedJoinerBootstrapControlEventIdInConnectionCheckClock, prior_cause: None })?;
     let changed = transaction.execute(
         "UPDATE invite_authority
@@ -889,7 +889,7 @@ pub(crate) fn mark_delivered_invite_relay_material_consumed_in_connection(
             cause: crate::StoreInviteAdmissionCause::Direct,
         });
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlMarkDeliveredInviteRelayMaterialConsumedInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlMarkDeliveredInviteRelayMaterialConsumedInConnectionCheckClock, prior_cause: None })?;
     let changed = connection.execute(
         r#"
         UPDATE delivered_invite_relay_material
@@ -917,7 +917,7 @@ pub(crate) fn mark_delivered_invite_relay_material_admission_completed_in_connec
             cause: crate::StoreInviteAdmissionCause::Direct,
         });
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlMarkDeliveredInviteRelayMaterialAdmissionCompletedInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlMarkDeliveredInviteRelayMaterialAdmissionCompletedInConnectionCheckClock, prior_cause: None })?;
     let changed = connection.execute(
         r#"
         UPDATE delivered_invite_relay_material
@@ -946,7 +946,7 @@ pub(crate) fn attach_sealed_admission_welcome_to_delivered_material_in_connectio
             cause: crate::StoreInviteAdmissionCause::Direct,
         });
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlAttachSealedAdmissionWelcomeToDeliveredMaterialInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlAttachSealedAdmissionWelcomeToDeliveredMaterialInConnectionCheckClock, prior_cause: None })?;
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let attached = transaction.execute(
         r#"
@@ -1034,7 +1034,7 @@ pub(crate) fn load_pending_invite_authority_records_for_claim_handles_from_conne
     }
 
     let now = to_i64(
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field:
                 crate::StoreNumericField::InvitesInviteAdmissionSqlLoadPendingInviteAuthorityRecordsForClaimHandlesFromConnectionCheckClock, prior_cause: None })?,
         crate::StoreNumericField::InvitesInviteAdmissionSqlLoadPendingInviteAuthorityRecordsForClaimHandlesFromConnectionWriteValue,
@@ -1090,7 +1090,7 @@ pub(crate) fn load_pending_invite_authority_records_for_claim_handles_from_conne
 pub(crate) fn load_pending_delivered_invite_authority_records_from_connection(
     connection: &Connection,
 ) -> Result<Vec<StoredInviteAuthorityRecord>, StoreError> {
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlLoadPendingDeliveredInviteAuthorityRecordsFromConnectionCheckClock, prior_cause: None })?;
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlLoadPendingDeliveredInviteAuthorityRecordsFromConnectionCheckClock, prior_cause: None })?;
     let now = to_i64(
         now_unix_ms,
         crate::StoreNumericField::InvitesInviteAdmissionSqlLoadPendingDeliveredInviteAuthorityRecordsFromConnectionWriteNowUnixMs,
@@ -1362,7 +1362,7 @@ pub(crate) fn load_invite_authority_records_awaiting_claim_for_inviter_account_f
     inviter_account_subject: &str,
 ) -> Result<Vec<StoredInviteAuthorityRecord>, StoreError> {
     crate::validate_account_subject(inviter_account_subject)?;
-    let now = to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlLoadInviteAuthorityRecordsAwaitingClaimForInviterAccountFromConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::InvitesInviteAdmissionSqlLoadInviteAuthorityRecordsAwaitingClaimForInviterAccountFromConnectionWriteValue)?;
+    let now = to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlLoadInviteAuthorityRecordsAwaitingClaimForInviterAccountFromConnectionCheckClock, prior_cause: None })?, crate::StoreNumericField::InvitesInviteAdmissionSqlLoadInviteAuthorityRecordsAwaitingClaimForInviterAccountFromConnectionWriteValue)?;
     let invite_ids = connection
         .prepare(
             "SELECT invite_id
@@ -1519,7 +1519,7 @@ fn prune_invite_retained_material_in_transaction(
             INVITE_MATERIAL_PRUNE_OUTCOME_MEMBERSHIP_ACTIVE,
             key_package_hash,
             assertion_hash,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlPruneInviteRetainedMaterialInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::InvitesInviteAdmissionSqlPruneInviteRetainedMaterialInTransactionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlPruneInviteRetainedMaterialInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::InvitesInviteAdmissionSqlPruneInviteRetainedMaterialInTransactionWriteValue)?,
         ],
     )?;
     if changed != 1 {
@@ -1725,7 +1725,7 @@ fn save_validated_device_admission_request_record_in_connection(
         }
         return Err(InviteAdmissionError::AuthorityEventConflict);
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveValidatedDeviceAdmissionRequestRecordInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveValidatedDeviceAdmissionRequestRecordInConnectionCheckClock, prior_cause: None })?;
     let existing_by_id =
         load_device_admission_request_record_from_connection(connection, &record.request_id)?;
     if let Some(existing) = existing_by_id.as_ref() {
@@ -1823,7 +1823,7 @@ pub(super) fn save_device_admission_request_record_without_space_authority_in_co
             Err(InviteAdmissionError::DeviceAdmissionDenied)
         };
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveDeviceAdmissionRequestRecordWithoutSpaceAuthorityInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveDeviceAdmissionRequestRecordWithoutSpaceAuthorityInConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         "INSERT INTO device_admission_request (
             request_id, space_id, requesting_account_subject, new_device_id,
@@ -2242,7 +2242,7 @@ pub(crate) fn save_device_admission_approval_record_in_connection(
         return Err(map_admission_terminal(request.admission_state));
     }
     if request.expires_at_unix_ms
-        <= facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveDeviceAdmissionApprovalRecordInConnectionCheckClock, prior_cause: None })?
+        <= facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveDeviceAdmissionApprovalRecordInConnectionCheckClock, prior_cause: None })?
     {
         return Err(InviteAdmissionError::DeviceAdmissionExpired);
     }
@@ -2260,7 +2260,7 @@ pub(crate) fn save_device_admission_approval_record_in_connection(
         }
         return Err(InviteAdmissionError::AuthorityEventConflict);
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::InvitesInviteAdmissionSqlSaveDeviceAdmissionApprovalRecordInConnectionCheckClockStep2, prior_cause: None })?;
     let existing_by_id =
         load_device_admission_approval_record_from_connection(connection, &record.approval_id)?;
@@ -2459,7 +2459,7 @@ pub(crate) fn save_authority_grant_provenance_record_in_connection(
         }
         return Err(InviteAdmissionError::AuthorityEventConflict);
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::InvitesInviteAdmissionSqlSaveAuthorityGrantProvenanceRecordInConnectionCheckClock, prior_cause: None })?;
     connection.execute(
@@ -2658,7 +2658,7 @@ pub(super) fn claim_invite_authority_in_transaction(
         )?,
     }
     if existing.expires_at_unix_ms
-        <= facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        <= facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::InvitesInviteAdmissionSqlClaimInviteAuthorityInTransactionCheckClock, prior_cause: None })?
     {
         return Err(InviteAdmissionError::InviteExpired);
@@ -2736,7 +2736,7 @@ pub(super) fn claim_invite_authority_in_transaction(
                 claim_handle: existing.intended_recipient_binding.claim_handle.clone(),
             },
             expires_at_unix_ms: existing.expires_at_unix_ms,
-            claimed_at_unix_ms: Some(facets_sync::positive_unix_time_ms().ok_or(
+            claimed_at_unix_ms: Some(facets_clock_entropy::positive_unix_time_ms().ok_or(
                 StoreError::NumericRange {
                     field: crate::StoreNumericField::InvitesInviteAdmissionSqlClaimInviteAuthorityInTransactionCheckClockStep2, prior_cause: None },
             )?),
@@ -3537,7 +3537,7 @@ pub(super) fn revoke_invite_authority_record_with_withdrawal_in_transaction(
         transaction,
         invite_id,
         super::invite_state_transition_sql::InviteStateTransition::RevokeWithWithdrawal { withdrawal_bytes },
-        to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlRevokeInviteAuthorityRecordWithWithdrawalInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::InvitesInviteAdmissionSqlRevokeInviteAuthorityRecordWithWithdrawalInTransactionWriteClock)?,
+        to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::InvitesInviteAdmissionSqlRevokeInviteAuthorityRecordWithWithdrawalInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::InvitesInviteAdmissionSqlRevokeInviteAuthorityRecordWithWithdrawalInTransactionWriteClock)?,
     )?;
     Ok(())
 }

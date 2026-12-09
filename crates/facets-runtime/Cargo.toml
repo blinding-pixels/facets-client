@@ -15,6 +15,7 @@ test-support = ["facets-runtime-space-mutations/test-support", "facets-runtime-f
 
 [dependencies]
 facets-authority-judge = { path = "../facets-authority-judge" }
+facets-clock-entropy = { path = "../facets-clock-entropy" }
 facets-runtime-space-mutations = { path = "../facets-runtime-space-mutations" }
 facets-runtime-file-workflows = { path = "../facets-runtime-file-workflows" }
 facets-runtime-profile-avatar = { path = "../facets-runtime-profile-avatar" }
@@ -44,7 +45,6 @@ infer = "0.19"
 image = { version = "0.25.8", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 hayro = "0.8"
 regex = "1"
-rand_core = "0.6"
 reqwest = { version = "0.13.3", default-features = false, features = ["blocking", "json", "rustls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }

@@ -11,7 +11,7 @@ pub(crate) fn register_file_embed_scheme<R: Runtime>(
         |context, request, responder| {
             let app = context.app_handle().clone();
             let target = file_embed_target(request.uri());
-            tauri::async_runtime::spawn_blocking(move || {
+            facets_sync::run_blocking(move || {
                 let runtime = app.state::<facets_runtime::FacetsRuntime>();
                 let response = runtime
                     .host_handoff()

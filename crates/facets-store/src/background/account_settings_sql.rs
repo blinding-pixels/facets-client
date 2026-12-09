@@ -46,7 +46,7 @@ pub(crate) fn write_account_setting_in_connection(
     mutation: &NewShellMutationLedgerEntry,
 ) -> Result<(), StoreError> {
     validate_required(crate::StoreValidationField::Setting, setting)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::BackgroundAccountSettingsSqlWriteAccountSettingInConnectionCheckClock, prior_cause: None })?;
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     match value_json {

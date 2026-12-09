@@ -20,6 +20,7 @@ pub enum InviteAdmissionRefusal {
     AdmissionCatchUpPending,
     AdmissionLeaseCoolDown,
     AdmissionLeaseDeadline,
+    AdmissionEpochHeldOnDevice,
     AdmissionLeaseHeld,
     CloudSessionUnavailable,
     DeviceAdmissionDenied,
@@ -83,6 +84,9 @@ impl InviteAdmissionRefusal {
             Self::AdmissionLeaseCoolDown => crate::RuntimeDiagnosticErrorClass::ADMISSION_LEASE_COOL_DOWN,
             Self::AdmissionLeaseDeadline => crate::RuntimeDiagnosticErrorClass::ADMISSION_LEASE_DEADLINE,
             Self::AdmissionLeaseHeld => crate::RuntimeDiagnosticErrorClass::ADMISSION_LEASE_HELD,
+            Self::AdmissionEpochHeldOnDevice => {
+                crate::RuntimeDiagnosticErrorClass::ADMISSION_EPOCH_HELD_ON_DEVICE
+            }
             Self::CloudSessionUnavailable => crate::RuntimeDiagnosticErrorClass::CLOUD_SESSION_UNAVAILABLE,
             Self::DeviceAdmissionDenied => crate::RuntimeDiagnosticErrorClass::DEVICE_ADMISSION_DENIED,
             Self::DeviceAuthorityRequired => crate::RuntimeDiagnosticErrorClass::DEVICE_AUTHORITY_REQUIRED,
@@ -134,6 +138,7 @@ impl InviteAdmissionRefusal {
             | Self::AdmissionLeaseCoolDown
             | Self::AdmissionLeaseDeadline
             | Self::AdmissionLeaseHeld
+            | Self::AdmissionEpochHeldOnDevice
             | Self::CloudSessionUnavailable
             | Self::IssuanceAdmissionPending
             | Self::RelayUnavailable => true,

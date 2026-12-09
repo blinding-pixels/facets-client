@@ -235,7 +235,7 @@ impl InviteAdmissionCeremony<'_> {
             claimant_identity_assertion_bytes: None,
         };
         let provisional = stored_invite_from_new_within_security_engine(&invite);
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or_else(|| {
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
             SecurityFailure::new(crate::SecurityFailureCode::SystemTimeUnavailable)
         })?;
         Ok(Some(

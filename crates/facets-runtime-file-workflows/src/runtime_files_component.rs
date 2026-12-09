@@ -128,7 +128,7 @@ pub use types::{
 pub(crate) use types::{
     DeleteAssociatedProjectSummary, DeleteConfirmationSummary, FileDeleteDrainReport,
     FileDownloadMaterializationRequest, FileRecoveryOutcome, FileTransferCompletion,
-    FileUploadClock, FileUploadDrainReport, HostMutationAppliedSummary, MaterializedFileHandle,
+    FileUploadDrainReport, HostMutationAppliedSummary, MaterializedFileHandle,
     FILE_UPLOAD_MINIMUM_RETRY_DELAY_MS,
 };
 

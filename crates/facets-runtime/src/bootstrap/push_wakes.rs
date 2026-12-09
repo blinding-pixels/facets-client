@@ -186,7 +186,7 @@ impl FacetsRuntime {
         self.send_owed_wakes_alone(flush).await;
         let (Ok(binding), Some(now_unix_ms)) = (
             self.authority().required_account_binding(),
-            self.unix_clock.now_unix_ms(),
+            facets_clock_entropy::positive_unix_time_ms(),
         ) else {
             return;
         };
@@ -309,7 +309,7 @@ impl FacetsRuntime {
             .kept_push_registration()
             .filter(|kept| sent && kept.registration == registration)
         {
-            kept.relay_confirmed_unix_ms = self.unix_clock.now_unix_ms();
+            kept.relay_confirmed_unix_ms = facets_clock_entropy::positive_unix_time_ms();
             self.keep_push_registration(&kept);
         }
         sent
@@ -334,7 +334,7 @@ impl FacetsRuntime {
         if !kept.owed_removal {
             let confirmed_lately = kept
                 .relay_confirmed_unix_ms
-                .zip(self.unix_clock.now_unix_ms())
+                .zip(facets_clock_entropy::positive_unix_time_ms())
                 .and_then(|(confirmed, now)| now.checked_sub(confirmed))
                 .is_some_and(|age| age < REGISTRATION_RENEWAL_MS);
             if opened
@@ -361,7 +361,7 @@ impl FacetsRuntime {
 
     async fn retire_replaced_wake_secrets(&self) {
         const RETIRE: facets_store::SyncStepKind = facets_store::SyncStepKind::WakeSecretRetire;
-        let Some(now_unix_ms) = self.unix_clock.now_unix_ms() else {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return;
         };
         let owed = self

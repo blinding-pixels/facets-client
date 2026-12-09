@@ -14,5 +14,10 @@ pub trait AccountNotificationStore: Send {
         notification_id: &str,
         read_at: &str,
     ) -> Result<(), StoreError>;
+
+    fn merge_account_notifications(
+        &mut self,
+        notifications: &[AccountNotification],
+    ) -> Result<(Vec<String>, bool), StoreError>;
 }
 }

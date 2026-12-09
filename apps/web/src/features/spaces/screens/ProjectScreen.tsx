@@ -61,8 +61,10 @@ export const ProjectScreen = ({
               instructionText={runtime.isReadOnly || runtime.canPublish !== true
                 ? "Left and Right arrows move between Projects."
                 : runtime.projectRail.instructionText}
+              isDeleting={runtime.projectRail.isDeleting}
               isReordering={runtime.projectRail.isReordering}
               items={runtime.projectRail.items}
+              onDeleteProject={runtime.projectRail.onDeleteProject}
               onMoveProject={runtime.projectRail.onMoveProject}
               onSelectProject={runtime.projectRail.onSelectProject}
               parentSpaceLabel={runtime.parentSpaceLabel}

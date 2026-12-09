@@ -93,6 +93,9 @@ pub(crate) fn background_manage(
     app.manage(crate::shell::WindowSaveFlush::default());
     app.manage(crate::shell::DroppedFiles::default());
     let notification_host = BackgroundNotificationHost::new(app)?;
+    if facets_ipc::query_account_status(&app.state::<FacetsRuntime>()).onboarding_complete {
+        notification_host.ask_permission(app);
+    }
     app.manage(notification_host);
     Ok(())
 }
@@ -103,7 +106,7 @@ fn handle_window_event(window: &Window<Wry>, event: &WindowEvent) {
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             let window = window.clone();
-            tauri::async_runtime::spawn(async move {
+            facets_sync::launch(async move {
                 if crate::shell::save_and_hide_main_window(window.app_handle())
                     .await
                     .is_ok()
@@ -215,7 +218,7 @@ pub(crate) fn sync_runtime_to_host_without_sync_request_with_refresh(
     refresh: facets_host::RuntimeRefresh,
 ) -> facets_host::RuntimeRefresh {
     let publication_app = app.clone();
-    tauri::async_runtime::spawn(async move {
+    facets_sync::launch(async move {
         let diagnostics = publication_app
             .state::<FacetsRuntime>()
             .runtime_diagnostics_recorder();
@@ -322,7 +325,7 @@ fn handle_exit_requested(app: &AppHandle<Wry>, api: &ExitRequestApi, exit_code: 
         return;
     }
     let app = app.clone();
-    tauri::async_runtime::spawn(async move {
+    facets_sync::launch(async move {
         quit_after_confirmation(app, DesktopQuitEnd::Exit(exit_code)).await;
     });
 }
@@ -350,7 +353,7 @@ pub(crate) fn handle_terminate_requested(
     let app = app.clone();
     if session_ending {
         orchestrator.begin_session_ending_process_exit();
-        tauri::async_runtime::spawn(async move {
+        facets_sync::launch(async move {
             close_runtime_data(&app, DesktopDataClose::Quit).await;
             crate::native::reply_to_application_terminate(&app, true);
         });
@@ -359,7 +362,7 @@ pub(crate) fn handle_terminate_requested(
     if !orchestrator.begin_process_exit() {
         return DesktopTerminateReply::Cancel;
     }
-    tauri::async_runtime::spawn(async move {
+    facets_sync::launch(async move {
         quit_after_confirmation(app, DesktopQuitEnd::ReplyToTerminate).await;
     });
     DesktopTerminateReply::Later
@@ -392,7 +395,7 @@ impl DesktopQuitEnd {
 
 async fn quit_after_confirmation(app: AppHandle<Wry>, end: DesktopQuitEnd) {
     let unsent_app = app.clone();
-    let unsent = tauri::async_runtime::spawn_blocking(move || {
+    let unsent = facets_sync::run_blocking(move || {
         unsent_app
             .state::<FacetsRuntime>()
             .has_unsent_retryable_work()
@@ -465,7 +468,7 @@ pub(crate) async fn close_runtime_data_from_host(app: &AppHandle<Wry>) {
 
 fn wait_for_native_close(close: impl std::future::Future<Output = ()> + Send + 'static) {
     let (closed, wait_for_close) = std::sync::mpsc::channel();
-    tauri::async_runtime::spawn(async move {
+    facets_sync::launch(async move {
         close.await;
         let _ = closed.send(());
     });
@@ -491,7 +494,7 @@ pub(crate) fn after_presentation_lock(app: &AppHandle<Wry>) {
     let (_, _, locked_generation) = runtime.authority().presented_authority_snapshot();
     if runtime.authority().presentation_locked() {
         let app = app.clone();
-        tauri::async_runtime::spawn(async move {
+        facets_sync::launch(async move {
             close_data_when_login_ends(app, locked_generation).await;
         });
     }
@@ -564,10 +567,11 @@ mod tests {
 
     #[test]
     fn a_native_close_waits_on_a_plain_thread_and_never_past_its_limit() {
+        facets_sync::set_process_runtime(crate::hosts::tauri_runtime);
         let closed = Arc::new(AtomicBool::new(false));
         let finishing = Arc::clone(&closed);
         wait_for_native_close(async move {
-            tokio::time::sleep(Duration::from_millis(50)).await;
+            facets_clock_entropy::sleep(Duration::from_millis(50)).await;
             finishing.store(true, Ordering::Release);
         });
         assert!(
@@ -575,7 +579,7 @@ mod tests {
             "the native close waits for the data close to finish"
         );
 
-        let started = std::time::Instant::now();
+        let started = facets_clock_entropy::monotonic_now();
         wait_for_native_close(std::future::pending());
         assert!(
             started.elapsed() < NATIVE_CLOSE_LIMIT + Duration::from_secs(1),

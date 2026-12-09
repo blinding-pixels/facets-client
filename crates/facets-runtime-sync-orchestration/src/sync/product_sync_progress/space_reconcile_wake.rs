@@ -114,15 +114,14 @@ impl<H: crate::sync::CourierServiceRuntimeHost> crate::sync::RuntimeCourierServi
         )
     }
 
-    pub fn owe_account_checks(&self) {
+    pub fn owe_account_checks(&self, now_unix_ms: u64) {
         self.with_lane_exchange_attempts(|store| {
             store.mark_account_checks_owed(&facets_store::AccountCheck::ALL)?;
-            if let Some(now_unix_ms) = facets_sync::positive_unix_time_ms() {
-                store.owe_cloud_backup_listing(
-                    now_unix_ms.saturating_sub(facets_store::CLOUD_BACKUP_STATUS_FRESHNESS_MS),
-                    true,
-                )?;
-            }
+            store.owe_invite_relay_package_uploads_awaiting_recipient(now_unix_ms)?;
+            store.owe_cloud_backup_listing(
+                now_unix_ms.saturating_sub(facets_store::CLOUD_BACKUP_STATUS_FRESHNESS_MS),
+                true,
+            )?;
             store.mark_account_records_owed(&facets_crypto::AccountSealedRecordKind::ALL)
         });
     }
@@ -310,7 +309,7 @@ impl<H: crate::sync::CourierServiceRuntimeHost> crate::sync::RuntimeCourierServi
             );
             lane.document_dependency_catchup = Some(DocumentDependencyCatchup {
                 observed_through_relay_sequence,
-                requested_at: Instant::now(),
+                requested_at: facets_clock_entropy::monotonic_now(),
                 native_head_confirmed: false,
             });
         });

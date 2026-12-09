@@ -186,7 +186,7 @@ pub(crate) fn reserve_document_pending_part(
             to_i64(part.part_index, crate::StoreNumericField::SyncDocumentLanePendingPartsSqlReserveDocumentPendingPartWritePartPartIndexStep2)?,
             to_i64(part.part_count, crate::StoreNumericField::SyncDocumentLanePendingPartsSqlReserveDocumentPendingPartWritePartPartCount)?,
             to_i64(receipt.protected_body_bytes, crate::StoreNumericField::SyncDocumentLanePendingPartsSqlReserveDocumentPendingPartWriteReceiptProtectedBodyBytes)?,
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentLanePendingPartsSqlReserveDocumentPendingPartCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentLanePendingPartsSqlReserveDocumentPendingPartWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncDocumentLanePendingPartsSqlReserveDocumentPendingPartCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncDocumentLanePendingPartsSqlReserveDocumentPendingPartWriteValue)?,
         ],
     )?;
     Ok(DocumentPendingPartReservation::Reserved)

@@ -71,7 +71,7 @@ pub(super) fn facets_documents_create_project_document(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::QueryProjectDocumentsRequestDto,
 ) -> facets_ipc::CreateProjectDocumentResponseDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let response = facets_host::facets_documents_create_project_document(
         &DesktopCommandHost::new(&app),
         request,
@@ -104,7 +104,7 @@ pub(super) fn facets_documents_get_project_document(
         &runtime,
         LargeDocument,
         {
-            let started = std::time::Instant::now();
+            let started = facets_clock_entropy::monotonic_now();
             let response = facets_host::facets_documents_get_project_document(
                 &DesktopCommandHost::new(&app),
                 request,
@@ -145,7 +145,7 @@ pub(super) fn facets_documents_save_document_update(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::SaveDocumentUpdateRequestDto,
 ) -> facets_ipc::DocumentMutationResultDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let response =
         facets_host::facets_documents_save_document_update(&DesktopCommandHost::new(&app), request);
     record_document_mutation(
@@ -163,7 +163,7 @@ pub(super) fn facets_documents_delete_project_document(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::DeleteProjectDocumentRequestDto,
 ) -> facets_ipc::DocumentMutationResultDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let response = facets_host::facets_documents_delete_project_document(
         &DesktopCommandHost::new(&app),
         request,
@@ -247,7 +247,7 @@ pub(super) async fn facets_documents_embed_native_files(
     request: facets_ipc::EmbedNativeFilesRequestDto,
 ) -> facets_ipc::EmbedNativeFilesResponseDto {
     let host = DesktopCommandHost::new(&app);
-    tauri::async_runtime::spawn_blocking(move || {
+    facets_sync::run_blocking(move || {
         facets_host::facets_documents_embed_native_files(&host, request)
     })
     .await

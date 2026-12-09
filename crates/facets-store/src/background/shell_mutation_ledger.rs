@@ -37,7 +37,7 @@ pub(crate) fn insert_shell_mutation_ledger_entry_in_transaction(
     entry: &NewShellMutationLedgerEntry,
 ) -> Result<StoredShellMutationLedgerEntry, StoreError> {
     validate_shell_mutation_entry(entry)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::BackgroundShellMutationLedgerInsertShellMutationLedgerEntryInTransactionCheckClock, prior_cause: None })?;
     let request = &entry.request;

@@ -13,14 +13,11 @@ use futures_util::{SinkExt, StreamExt};
 use reqwest::Url;
 use tokio::sync::{mpsc as tokio_mpsc, oneshot};
 use tokio_tungstenite::{
-    connect_async_tls_with_config,
     tungstenite::client::IntoClientRequest,
-    tungstenite::error::TlsError,
     tungstenite::{
         http::{self, HeaderValue},
         Message,
     },
-    Connector,
 };
 
 use crate::{
@@ -228,7 +225,7 @@ impl RelayWebSocketClient {
         let connect_timeout = config.timeout;
         let payload_limits = config.payload_limits;
 
-        let loop_handle = tokio::spawn(async move {
+        let loop_handle = crate::launch(async move {
             let _ = run_websocket_loop(
                 RelayWebSocketConnection {
                     websocket_url,
@@ -245,7 +242,7 @@ impl RelayWebSocketClient {
             .await;
         });
 
-        match tokio::time::timeout(connect_timeout, ready_rx).await {
+        match facets_clock_entropy::timeout(connect_timeout, ready_rx).await {
             Ok(Ok(Ok(()))) => {}
             Ok(Ok(Err(error))) => {
                 loop_handle.abort();
@@ -255,7 +252,7 @@ impl RelayWebSocketClient {
                 loop_handle.abort();
                 return Err(RelayClientError::Disconnected);
             }
-            Err(tokio::time::error::Elapsed { .. }) => {
+            Err(facets_clock_entropy::Elapsed { .. }) => {
                 loop_handle.abort();
                 return Err(RelayClientError::Transport(
                     "websocket connect timeout".into(),
@@ -450,10 +447,10 @@ impl RelayWebSocketClient {
         request_id: String,
         timeout: &'static str,
     ) -> Result<Response, RelayClientError> {
-        match tokio::time::timeout(self.operation_timeout, response_rx).await {
+        match facets_clock_entropy::timeout(self.operation_timeout, response_rx).await {
             Ok(Ok(result)) => result,
             Ok(Err(oneshot::error::RecvError { .. })) => Err(RelayClientError::Disconnected),
-            Err(tokio::time::error::Elapsed { .. }) => {
+            Err(facets_clock_entropy::Elapsed { .. }) => {
                 self.cancel_pending_request(request_id);
                 Err(RelayClientError::Transport(timeout.into()))
             }
@@ -626,11 +623,7 @@ async fn run_websocket_loop(
         )?;
     }
 
-    let connected = match relay_tls_connector() {
-        Ok(connector) => connect_async_tls_with_config(request, None, false, Some(connector)).await,
-        Err(error) => Err(error.into()),
-    };
-    let (socket, _) = match connected {
+    let (socket, _) = match super::gateway::dial_relay_websocket(request).await {
         Ok(connection) => {
             if let Some(ready_tx) = ready_tx {
                 ready_tx.send(Ok(()));
@@ -872,10 +865,6 @@ async fn run_connected_websocket_session(
     Ok(())
 }
 
-fn relay_tls_connector() -> Result<Connector, TlsError> {
-    Ok(Connector::Rustls(facets_crypto::relay_tls_client_config()?))
-}
-
 fn websocket_connect_error(error: tokio_tungstenite::tungstenite::Error) -> RelayClientError {
     match error {
         tokio_tungstenite::tungstenite::Error::Http(response) => {
@@ -977,7 +966,7 @@ mod tests {
                 .await
                 .expect("websocket client should connect");
 
-        tokio::time::timeout(Duration::from_millis(100), server)
+        facets_clock_entropy::timeout(Duration::from_millis(100), server)
             .await
             .expect("idle websocket should send a keepalive")
             .expect("server task should finish");
@@ -1052,7 +1041,7 @@ mod tests {
         );
 
         let accepted = document_publish_request_for_test(1024);
-        let _ = tokio::time::timeout(
+        let _ = facets_clock_entropy::timeout(
             Duration::from_millis(50),
             client.publish_document_async(accepted, None),
         )
@@ -1233,7 +1222,7 @@ mod tests {
                 .send(Message::Text(frame.into()))
                 .await
                 .expect("server should send the inbox push frame");
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            facets_clock_entropy::sleep(Duration::from_millis(100)).await;
         });
 
         let config =
@@ -1247,7 +1236,7 @@ mod tests {
             .await
             .expect("websocket client should connect");
 
-        tokio::time::timeout(Duration::from_millis(500), activity_notify.notified())
+        facets_clock_entropy::timeout(Duration::from_millis(500), activity_notify.notified())
             .await
             .expect("an InboxPush frame must fire the activity callback");
         assert_eq!(

@@ -5,7 +5,6 @@ use facets_crypto::{
     SyncLinkChallengeResponsePayload, CLOUD_SESSION_REFRESH_PROOF_PAYLOAD_TYPE,
     CLOUD_SESSION_REFRESH_PROOF_VERSION, SYNC_LINK_CHALLENGE_RESPONSE_VERSION,
 };
-use rand_core::{OsRng, RngCore};
 
 use crate::runtime_foundation::command_status::RuntimeCommandReport;
 use crate::RuntimeSyncStartError;
@@ -27,7 +26,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 crate::RuntimeDiagnosticErrorClass::BINDING_STATEMENT_REQUIRED,
             )
         })?;
-        let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or_else(|| {
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
             RuntimeCommandReport::unavailable(
                 self.authority.state(),
                 crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,
@@ -231,7 +230,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         authority_generation: u64,
     ) -> Result<facets_store::PendingLinkCountersignature, RuntimeCommandReport> {
         let state = self.authority.state();
-        let issued_at_unix_ms = facets_sync::positive_unix_time_ms().ok_or_else(|| {
+        let issued_at_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
             RuntimeCommandReport::unavailable(
                 state,
                 crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,
@@ -481,7 +480,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             ));
         }
         let _record = self.require_sync_link_account_record()?;
-        let signed_at_unix_ms = facets_sync::positive_unix_time_ms().ok_or_else(|| {
+        let signed_at_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
             RuntimeCommandReport::unavailable(
                 self.authority.state(),
                 crate::RuntimeDiagnosticErrorClass::SYSTEM_TIME_UNAVAILABLE,
@@ -591,57 +590,23 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             );
             crate::RuntimeCloudSessionError::AccountLinkRequired
         })?;
-        let signed_at_unix_ms = facets_sync::positive_unix_time_ms().ok_or_else(|| {
+        self.with_host_local_root(|local_root| {
+            signed_cloud_session_refresh_proof(
+                local_root,
+                &record.facets_account_id,
+                &record.device_id,
+                &account_public_key,
+            )
+        })
+        .unwrap_or_else(|error| Err(error.reason.diagnostic_class()))
+        .map_err(|class| {
             self.diagnostics.record_runtime_local_failure(
                 "native-account-ceremony",
                 crate::RuntimeDiagnosticStage::ACCOUNT_AUTH,
-                crate::RuntimeDiagnosticErrorClass::ACCOUNT_REFRESH_SIGNING_TIME_UNAVAILABLE,
+                class,
                 false,
             );
             crate::RuntimeCloudSessionError::RefreshUnavailable
-        })?;
-        let request_nonce = random_url_token(32);
-        let payload = CloudSessionRefreshProofPayload {
-            payload_type: CLOUD_SESSION_REFRESH_PROOF_PAYLOAD_TYPE.to_string(),
-            proof_version: CLOUD_SESSION_REFRESH_PROOF_VERSION,
-            facets_account_id: record.facets_account_id.clone(),
-            device_id: record.device_id.clone(),
-            account_public_key_commitment: account_public_key_commitment(&account_public_key),
-            device_public_key_commitment: device_public_key_commitment(
-                &record.device_id,
-                &account_public_key,
-            ),
-            request_nonce: request_nonce.clone(),
-            signed_at_unix_ms,
-        };
-        let signed = match self.with_host_local_root(|local_root| {
-            sign_cloud_session_refresh_proof(local_root, &payload)
-        }) {
-            Ok(Ok(signed)) => signed,
-            Ok(Err(error)) => {
-                self.diagnostics.record_runtime_local_failure("native-account-ceremony", crate::RuntimeDiagnosticStage::ACCOUNT_AUTH, crate::diagnostics::runtime_cloud_session_refresh_proof_signing_diagnostic_class(&error), false);
-                return Err(crate::RuntimeCloudSessionError::RefreshUnavailable);
-            }
-            Err(error) => {
-                self.diagnostics.record_runtime_local_failure(
-                    "native-account-ceremony",
-                    crate::RuntimeDiagnosticStage::ACCOUNT_AUTH,
-                    error.reason.diagnostic_class(),
-                    false,
-                );
-                return Err(crate::RuntimeCloudSessionError::RefreshUnavailable);
-            }
-        };
-
-        Ok(crate::RuntimeCloudSessionRefreshProof {
-            proof_version: signed.proof_version,
-            facets_account_id: record.facets_account_id,
-            device_id: record.device_id,
-            account_public_key,
-            request_nonce,
-            signed_payload: signed.payload_base64,
-            signature: signed.signature_base64,
-            signed_at_unix_ms,
         })
     }
 
@@ -825,14 +790,48 @@ fn decoded_link_acknowledgement(
         })
 }
 
+pub(crate) fn signed_cloud_session_refresh_proof(
+    local_root: &facets_crypto::LocalRootSecret,
+    facets_account_id: &str,
+    device_id: &str,
+    account_public_key: &str,
+) -> Result<crate::RuntimeCloudSessionRefreshProof, crate::RuntimeDiagnosticErrorClass> {
+    let signed_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
+        .ok_or(crate::RuntimeDiagnosticErrorClass::ACCOUNT_REFRESH_SIGNING_TIME_UNAVAILABLE)?;
+    let request_nonce = random_url_token(32);
+    let payload = CloudSessionRefreshProofPayload {
+        payload_type: CLOUD_SESSION_REFRESH_PROOF_PAYLOAD_TYPE.to_string(),
+        proof_version: CLOUD_SESSION_REFRESH_PROOF_VERSION,
+        facets_account_id: facets_account_id.to_string(),
+        device_id: device_id.to_string(),
+        account_public_key_commitment: account_public_key_commitment(account_public_key),
+        device_public_key_commitment: device_public_key_commitment(device_id, account_public_key),
+        request_nonce: request_nonce.clone(),
+        signed_at_unix_ms,
+    };
+    let signed = sign_cloud_session_refresh_proof(local_root, &payload).map_err(|error| {
+        crate::diagnostics::runtime_cloud_session_refresh_proof_signing_diagnostic_class(&error)
+    })?;
+    Ok(crate::RuntimeCloudSessionRefreshProof {
+        proof_version: signed.proof_version,
+        facets_account_id: facets_account_id.to_string(),
+        device_id: device_id.to_string(),
+        account_public_key: account_public_key.to_string(),
+        request_nonce,
+        signed_payload: signed.payload_base64,
+        signature: signed.signature_base64,
+        signed_at_unix_ms,
+    })
+}
+
 pub(crate) fn random_url_token(len: usize) -> String {
     let mut bytes = vec![0_u8; len];
-    OsRng.fill_bytes(&mut bytes);
+    facets_clock_entropy::fill_bytes(&mut bytes);
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
 fn random_short_code() -> String {
     let mut bytes = [0_u8; 5];
-    OsRng.fill_bytes(&mut bytes);
+    facets_clock_entropy::fill_bytes(&mut bytes);
     bytes.iter().map(|byte| format!("{byte:02X}")).collect()
 }

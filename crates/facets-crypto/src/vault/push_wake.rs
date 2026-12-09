@@ -25,7 +25,7 @@ impl PushWakeSecret {
 
     pub fn random() -> Self {
         let mut bytes = Zeroizing::new([0_u8; PUSH_WAKE_SECRET_BYTES]);
-        rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, bytes.as_mut_slice());
+        facets_clock_entropy::fill_bytes(bytes.as_mut_slice());
         Self(bytes)
     }
 

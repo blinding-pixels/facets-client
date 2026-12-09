@@ -29,6 +29,7 @@ pub const FACETS_SPACES_PENDING_INVITES_QUERY: &str = "facets_spaces_pending_inv
 pub const FACETS_SPACES_CREATE_SPACE: &str = "facets_spaces_create_space";
 pub const FACETS_SPACES_CREATE_PROJECT: &str = "facets_spaces_create_project";
 pub const FACETS_SPACES_REORDER_PROJECTS: &str = "facets_spaces_reorder_projects";
+pub const FACETS_SPACES_DELETE_PROJECT: &str = "facets_spaces_delete_project";
 pub const FACETS_SPACES_FORGET_SPACE: &str = "facets_spaces_forget_space";
 pub const FACETS_SPACES_DELETE_SPACE: &str = "facets_spaces_delete_space";
 pub const FACETS_SPACES_INVITE_MEMBER: &str = "facets_spaces_invite_member";
@@ -92,6 +93,7 @@ pub fn command_registry() -> DispatchCommandRegistry {
         spaces_create_space_entry(),
         spaces_create_project_entry(),
         spaces_reorder_projects_entry(),
+        spaces_delete_project_entry(),
         spaces_delete_space_entry(),
         spaces_forget_space_entry(),
         spaces_invite_member_entry(),
@@ -284,7 +286,9 @@ pub fn command_cli_grant_capabilities(command: &str) -> Vec<CliGrantCapability> 
         FACETS_SPACES_CREATE_SPACE | FACETS_SPACES_FORGET_SPACE => {
             vec![CliGrantCapability::Write]
         }
-        FACETS_SPACES_CREATE_PROJECT | FACETS_SPACES_REORDER_PROJECTS => {
+        FACETS_SPACES_CREATE_PROJECT
+        | FACETS_SPACES_REORDER_PROJECTS
+        | FACETS_SPACES_DELETE_PROJECT => {
             vec![CliGrantCapability::Write]
         }
         FACETS_SPACES_INVITE_MEMBER | FACETS_SPACES_ACCEPT_INVITE => {
@@ -437,6 +441,14 @@ pub(crate) fn spaces_reorder_projects_entry() -> CommandEntry {
     capability_entry(
         FACETS_SPACES_REORDER_PROJECTS,
         Arc::new(SpacesReorderProjectsHandler),
+        CliGrantCapability::Write,
+    )
+}
+
+pub(crate) fn spaces_delete_project_entry() -> CommandEntry {
+    capability_entry(
+        FACETS_SPACES_DELETE_PROJECT,
+        Arc::new(SpacesDeleteProjectHandler),
         CliGrantCapability::Write,
     )
 }
@@ -796,6 +808,7 @@ struct SpacesPendingInvitesQueryHandler;
 struct SpacesCreateSpaceHandler;
 struct SpacesCreateProjectHandler;
 struct SpacesReorderProjectsHandler;
+struct SpacesDeleteProjectHandler;
 struct SpacesForgetSpaceHandler;
 struct SpacesInviteMemberHandler;
 struct SpacesRemoveMemberHandler;
@@ -1199,6 +1212,13 @@ impl_request_handler!(
     facets_ipc::reorder_projects,
     "spaces-reorder-projects-request-invalid",
     "spaces-reorder-projects-serialization-failed"
+);
+impl_request_handler!(
+    SpacesDeleteProjectHandler,
+    facets_ipc::DeleteProjectRequestDto,
+    facets_ipc::delete_project,
+    "spaces-delete-project-request-invalid",
+    "spaces-delete-project-serialization-failed"
 );
 impl_request_handler!(
     SpacesForgetSpaceHandler,

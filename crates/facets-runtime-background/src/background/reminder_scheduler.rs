@@ -361,7 +361,7 @@ impl BackgroundKernel {
         &self,
         authority: &BackgroundWorkspaceAuthority<'_, impl crate::BackgroundRuntimeHost + ?Sized>,
     ) -> Result<Vec<super::types::UpcomingReminder>, RuntimeStoreAccessError> {
-        let now = facets_sync::positive_unix_time_ms()
+        let now = facets_clock_entropy::positive_unix_time_ms()
             .map(|now| {
                 chrono::DateTime::<chrono::Utc>::from(
                     std::time::UNIX_EPOCH + std::time::Duration::from_millis(now),
@@ -495,7 +495,7 @@ impl BackgroundKernel {
                 dismissed_at: None,
                 clicked_at: None,
                 cancelled_at: Some(
-                    facets_sync::positive_unix_time_ms()
+                    facets_clock_entropy::positive_unix_time_ms()
                         .ok_or(RuntimeStoreAccessError::Store(
                             facets_store::StoreError::StoreUnavailable {
                                 cause: facets_store::StoreUnavailableCause::Direct,
@@ -566,7 +566,7 @@ fn cancelled_notification_record(
         dismissed_at: None,
         clicked_at: None,
         cancelled_at: Some(
-            facets_sync::positive_unix_time_ms()
+            facets_clock_entropy::positive_unix_time_ms()
                 .ok_or(RuntimeStoreAccessError::Store(
                     facets_store::StoreError::StoreUnavailable {
                         cause: facets_store::StoreUnavailableCause::Direct,

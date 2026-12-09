@@ -541,7 +541,7 @@ impl crate::runtime_capabilities::RuntimeRelayAccess for crate::FacetsRuntime {
     }
     fn relay_blocking_http_client(
         &self,
-    ) -> Result<std::sync::Arc<reqwest::blocking::Client>, facets_sync::RelayClientError> {
+    ) -> Result<std::sync::Arc<facets_sync::BlockingRelayHttp>, facets_sync::RelayClientError> {
         self.sync.relay_blocking_http_client()
     }
 }

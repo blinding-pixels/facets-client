@@ -93,7 +93,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         kind: AccountRecoveryRelayWorkKind,
         key: &str,
     ) -> Option<u64> {
-        let now_unix_ms = facets_sync::positive_unix_time_ms()?;
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()?;
         let Ok(mut store) = self
             .store
             .main_store_handle_lock_or_record_failure(self.diagnostics)
@@ -140,7 +140,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
             RecoveryRelayWorkOutcome::Retryable => (
                 AccountRecoveryRelayWorkState::Owed,
                 attempts.saturating_add(1),
-                facets_sync::positive_unix_time_ms().and_then(|now_unix_ms| {
+                facets_clock_entropy::positive_unix_time_ms().and_then(|now_unix_ms| {
                     facets_sync::settle_attempt(
                         facets_sync::AttemptReport::RelayUnreachable,
                         attempts,

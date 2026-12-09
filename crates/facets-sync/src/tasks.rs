@@ -1,6 +1,45 @@
-pub fn run_in_place<T>(operation: impl FnOnce() -> T) -> T {
-    if tokio::runtime::Handle::try_current()
-        .is_ok_and(|handle| handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread)
+use std::{future::Future, sync::OnceLock};
+
+use tokio::{
+    runtime::{Handle, RuntimeFlavor},
+    task::JoinHandle,
+};
+
+static PROCESS_RUNTIME: OnceLock<fn() -> Handle> = OnceLock::new();
+
+pub fn set_process_runtime(runtime: fn() -> Handle) {
+    let _ = PROCESS_RUNTIME.set(runtime);
+}
+
+fn runtime() -> Handle {
+    Handle::try_current().unwrap_or_else(|_| {
+        PROCESS_RUNTIME
+            .get()
+            .map_or_else(Handle::current, |runtime| runtime())
+    })
+}
+
+#[track_caller]
+pub fn launch<F>(work: F) -> JoinHandle<F::Output>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    runtime().spawn(work)
+}
+
+#[track_caller]
+pub fn run_blocking<F, T>(job: F) -> JoinHandle<T>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    runtime().spawn_blocking(job)
+}
+
+pub fn run_blocking_in_place<T>(operation: impl FnOnce() -> T) -> T {
+    if Handle::try_current()
+        .is_ok_and(|handle| handle.runtime_flavor() == RuntimeFlavor::MultiThread)
     {
         tokio::task::block_in_place(operation)
     } else {
@@ -10,7 +49,7 @@ pub fn run_in_place<T>(operation: impl FnOnce() -> T) -> T {
 
 #[cfg(test)]
 mod tests {
-    use super::run_in_place;
+    use super::run_blocking_in_place;
     use std::{
         sync::{
             atomic::{AtomicBool, Ordering},
@@ -40,7 +79,7 @@ mod tests {
             });
             ready_rx.await.expect("async task should start");
 
-            run_in_place(|| {
+            run_blocking_in_place(|| {
                 wake.notify_one();
                 done_rx
                     .recv_timeout(Duration::from_secs(5))

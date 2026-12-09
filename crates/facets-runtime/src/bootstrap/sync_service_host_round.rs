@@ -575,7 +575,7 @@ impl SyncServiceHost {
         let mut store_retry_attempts = 0_u64;
 
         loop {
-            let observed_unix_ms = sync_service_host_now_unix_ms(&hooks);
+            let observed_unix_ms = facets_clock_entropy::positive_unix_time_ms();
             let mut request = SyncTickRequest::default();
             {
                 let runtime = hooks.runtime();
@@ -654,7 +654,7 @@ impl SyncServiceHost {
                             request.full_sweep = true;
                         },
                         _ = tokio::time::sleep_until(retry_at) => {
-                            match clock_recovery_request(sync_service_host_now_unix_ms(&hooks)) {
+                            match clock_recovery_request(facets_clock_entropy::positive_unix_time_ms()) {
                                 Some(recovered) => request = recovered,
                                 None => continue,
                             }
@@ -663,7 +663,7 @@ impl SyncServiceHost {
                 }
             }
 
-            let round_started_unix_ms = sync_service_host_now_unix_ms(&hooks);
+            let round_started_unix_ms = facets_clock_entropy::positive_unix_time_ms();
             let full_sweep_requested = request.full_sweep;
             if let Some(started) = round_started_unix_ms.filter(|_| full_sweep_requested) {
                 hooks.runtime().request_every_lane_pull(started);
@@ -733,7 +733,7 @@ impl SyncServiceHost {
                         reconnect_attempts = reconnect_attempts.saturating_add(1);
                         timers.set_host_timer(
                             HostTimer::Reconnect,
-                            sync_service_host_now_unix_ms(&hooks).and_then(|now_unix_ms| {
+                            facets_clock_entropy::positive_unix_time_ms().and_then(|now_unix_ms| {
                                 facets_sync::delivery_next_retry_unix_ms(
                                     now_unix_ms,
                                     reconnect_attempts,
@@ -749,7 +749,7 @@ impl SyncServiceHost {
                     reconnect_attempts = reconnect_attempts.saturating_add(1);
                     timers.set_host_timer(
                         HostTimer::Reconnect,
-                        sync_service_host_now_unix_ms(&hooks).and_then(|now_unix_ms| {
+                        facets_clock_entropy::positive_unix_time_ms().and_then(|now_unix_ms| {
                             facets_sync::delivery_next_retry_unix_ms(
                                 now_unix_ms,
                                 reconnect_attempts,
@@ -779,7 +779,7 @@ impl SyncServiceHost {
             let run_upload_drain = !over_device_limit && (run_upload_drain || resumed_drains);
             let run_join_bundle_send_drain = !over_device_limit
                 && (join_bundle_sends_requested || run_product_sync_work || resumed_drains)
-                && sync_service_host_now_unix_ms(&hooks).is_some_and(|now_unix_ms| {
+                && facets_clock_entropy::positive_unix_time_ms().is_some_and(|now_unix_ms| {
                     hooks.runtime().spaces().join_bundle_sends_due(now_unix_ms)
                 });
             if run_upload_drain || run_join_bundle_send_drain {
@@ -864,7 +864,7 @@ impl SyncServiceHost {
                 store_retry_attempts = store_retry_attempts.saturating_add(1);
                 timers.set_host_timer(
                     HostTimer::StoreRetry,
-                    sync_service_host_now_unix_ms(&hooks).and_then(|now_unix_ms| {
+                    facets_clock_entropy::positive_unix_time_ms().and_then(|now_unix_ms| {
                         facets_sync::delivery_next_retry_unix_ms(now_unix_ms, store_retry_attempts)
                     }),
                 );
@@ -878,7 +878,7 @@ impl SyncServiceHost {
                 reconnect_attempts = reconnect_attempts.saturating_add(1);
                 timers.set_host_timer(
                     HostTimer::Reconnect,
-                    sync_service_host_now_unix_ms(&hooks).and_then(|now_unix_ms| {
+                    facets_clock_entropy::positive_unix_time_ms().and_then(|now_unix_ms| {
                         facets_sync::delivery_next_retry_unix_ms(now_unix_ms, reconnect_attempts)
                     }),
                 );
@@ -983,9 +983,9 @@ where
     if stop.requested() {
         return BoundedTaskResult::Stopped;
     }
-    let mut task = tokio::spawn(crate::LocalBridgeDispatchAuthority::capture_current_future(
-        future,
-    ));
+    let mut task = facets_sync::launch(
+        crate::LocalBridgeDispatchAuthority::capture_current_future(future),
+    );
     tokio::select! {
         biased;
         _ = stop.wait() => {
@@ -997,7 +997,7 @@ where
             Ok(value) => BoundedTaskResult::Completed(value),
             Err(error) => BoundedTaskResult::Panicked { cause: crate::RuntimeDiagnosticErrorClass::security_sync_host_join_diagnostic_class(&error) },
         },
-        _ = tokio::time::sleep(timeout) => {
+        _ = facets_clock_entropy::sleep(timeout) => {
             task.abort();
             let _ = task.await;
             BoundedTaskResult::TimedOut
@@ -1019,7 +1019,7 @@ async fn run_sync_tick<H: SyncServiceHostHooks>(
     mut request: SyncTickRequest,
 ) -> SyncTickOutcome {
     let runtime = hooks.runtime();
-    let Some(pass_started_unix_ms) = sync_service_host_now_unix_ms(hooks) else {
+    let Some(pass_started_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
         return clock_unavailable_tick_outcome(runtime);
     };
     if let Err(error) = runtime.log_stalled_membership_lifecycles(pass_started_unix_ms) {
@@ -1085,7 +1085,9 @@ async fn run_sync_tick<H: SyncServiceHostHooks>(
         }
     }
     if request.full_sweep || request.inbox_activity {
-        runtime.courier_service().owe_account_checks();
+        runtime
+            .courier_service()
+            .owe_account_checks(pass_started_unix_ms);
     }
     let sync_progress_scope_selection = request.configured_sync_progress_scope_selection();
     if matches!(
@@ -1100,7 +1102,7 @@ async fn run_sync_tick<H: SyncServiceHostHooks>(
             pass_started_unix_ms,
         );
     }
-    let configured_pass = tokio::time::timeout(
+    let configured_pass = facets_clock_entropy::timeout(
         SCOPED_SYNC_TIMEOUT,
         FacetsRuntime::reconcile_product_sync_against_configured_relay_async(
             SyncServiceProductSyncRuntime(hooks.clone()),
@@ -1116,7 +1118,7 @@ async fn run_sync_tick<H: SyncServiceHostHooks>(
     }
     let configured_pass = match configured_pass {
         Ok(result) => result,
-        Err(tokio::time::error::Elapsed { .. }) => {
+        Err(facets_clock_entropy::Elapsed { .. }) => {
             runtime.record_product_sync_retrying("sync-pass-timeout");
             return SyncTickOutcome {
                 follow_up_due: false,
@@ -1233,13 +1235,10 @@ async fn drain_file_uploads<H: SyncServiceHostHooks>(hooks: &H) {
     match hooks
         .run_blocking(crate::LocalBridgeDispatchAuthority::capture_current(
             move || {
-                let clock = upload_hooks.runtime().unix_clock.clone();
                 upload_hooks
                     .runtime()
                     .files()
-                    .drain_pending_file_uploads_against_configured_relay(&move || {
-                        clock.now_unix_ms()
-                    })
+                    .drain_pending_file_uploads_against_configured_relay()
             },
         ))
         .await
@@ -1264,11 +1263,10 @@ async fn drain_join_bundle_sends<H: SyncServiceHostHooks>(hooks: &H) {
     if let Err(error) = hooks
         .run_blocking(crate::LocalBridgeDispatchAuthority::capture_current(
             move || {
-                let clock = send_hooks.runtime().unix_clock.clone();
                 send_hooks
                     .runtime()
                     .spaces()
-                    .drain_join_bundle_sends_against_configured_relay(&move || clock.now_unix_ms())
+                    .drain_join_bundle_sends_against_configured_relay()
             },
         ))
         .await
@@ -1292,13 +1290,10 @@ async fn finish_sync_tick_presentation<H: SyncServiceHostHooks>(
         match hooks
             .run_blocking(crate::LocalBridgeDispatchAuthority::capture_current(
                 move || {
-                    let clock = cleanup_hooks.runtime().unix_clock.clone();
                     cleanup_hooks
                         .runtime()
                         .files()
-                        .drain_pending_file_deletes_against_configured_relay_if_available(
-                            &move || clock.now_unix_ms(),
-                        )
+                        .drain_pending_file_deletes_against_configured_relay_if_available()
                 },
             ))
             .await
@@ -1370,10 +1365,6 @@ async fn present_sync_round_logged<H: SyncServiceHostHooks>(hooks: &H, refresh: 
             _ => crate::RuntimeDiagnosticErrorClass::SYNC_ROUND_PRESENTATION_UNEXPECTED_REASON,
         });
     }
-}
-
-fn sync_service_host_now_unix_ms<H: SyncServiceHostHooks>(hooks: &H) -> Option<u64> {
-    hooks.runtime().unix_clock.now_unix_ms()
 }
 
 fn record_file_upload_drain_failure(runtime: &FacetsRuntime, error: &crate::FilesRuntimeError) {

@@ -206,7 +206,9 @@ impl<H: crate::search::SearchRuntimeHost + ?Sized> crate::search::RuntimeSearch<
                     (Some(space_id), Some(project_id)) => !store
                         .load_host_project_structure_record(project_id)
                         .map_err(RuntimeStoreAccessError::from)?
-                        .is_some_and(|project| project.space_id.as_str() == space_id.as_str()),
+                        .is_some_and(|project| {
+                            project.is_accessible && project.space_id.as_str() == space_id.as_str()
+                        }),
                     _ => false,
                 });
             }
@@ -221,6 +223,9 @@ impl<H: crate::search::SearchRuntimeHost + ?Sized> crate::search::RuntimeSearch<
                 .filter_map(|(mut row, missing)| {
                     if !missing {
                         return Some(row);
+                    }
+                    if row.entity_kind == "document" {
+                        return None;
                     }
                     row.source_project_id = None;
                     if row.entity_kind != "file" {

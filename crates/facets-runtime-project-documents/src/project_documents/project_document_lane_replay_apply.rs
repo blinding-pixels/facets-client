@@ -847,7 +847,7 @@ self.diagnostics.record_runtime_local_cause(crate::RuntimeDiagnosticStage::REPLA
             && relay_cutoff.is_none()
             && self.join_publication_searches.document_tail_check_due(
                 &authority.space_id,
-                facets_sync::positive_unix_time_ms().unwrap_or(0),
+                facets_clock_entropy::positive_unix_time_ms().unwrap_or(0),
             )
         {
             let head = transport
@@ -1707,15 +1707,14 @@ self.diagnostics.record_runtime_local_failure(diagnostic_discard_cause.as_str(),
         relay_sequence: u64,
         accepted_history_generation: Option<&str>,
     ) -> Result<bool, RuntimeStoreAccessError> {
-        let now_unix_ms =
-            self.host
-                .now_unix_ms()
-                .ok_or(RuntimeStoreAccessError::SyncGateFailed {
-                    state: self.authority.state(),
-                    reason: crate::SyncGateRefusal::Security(
-                        crate::SecurityFailureCode::SystemTimeUnavailable,
-                    ),
-                })?;
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(
+            RuntimeStoreAccessError::SyncGateFailed {
+                state: self.authority.state(),
+                reason: crate::SyncGateRefusal::Security(
+                    crate::SecurityFailureCode::SystemTimeUnavailable,
+                ),
+            },
+        )?;
         let mut store = self
             .store
             .main_store_handle_lock_or_record_unavailable(self.diagnostics)?;

@@ -206,9 +206,11 @@ pub(crate) fn create_host_space_structure_with_authority_and_space_grant_to_conn
         &founder_vault_id,
         &founder_space_id,
         facets_crypto::INITIAL_SPACE_MEMBER_KEY_GENERATION,
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::InvalidSpaceAuthorityState {
-            cause: crate::StoreSpaceAuthorityCause::Direct,
-        })?,
+        facets_clock_entropy::positive_unix_time_ms().ok_or(
+            StoreError::InvalidSpaceAuthorityState {
+                cause: crate::StoreSpaceAuthorityCause::Direct,
+            },
+        )?,
     )?;
     save_sync_keying_epoch_and_authority_in_transaction(
         &transaction,
@@ -320,7 +322,7 @@ fn create_host_space_structure_with_authority_records_in_transaction(
     save_space_member_authority_record_in_connection(transaction, member)?;
     save_space_device_authority_record_in_connection(transaction, device)?;
     let stored = upsert_host_space_structure_record_in_connection(transaction, structure)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesProjectStructureSqlCreateHostSpaceStructureWithAuthorityRecordsInTransactionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesProjectStructureSqlCreateHostSpaceStructureWithAuthorityRecordsInTransactionCheckClock, prior_cause: None })?;
     transaction.execute(
         "INSERT INTO file_folder_nodes
             (folder_id, space_id, parent_folder_id, created_at_unix_ms, updated_at_unix_ms)
@@ -350,7 +352,7 @@ pub(crate) fn upsert_host_space_structure_record_in_connection(
     record: NewHostSpaceStructureRecord,
 ) -> Result<StoredHostSpaceStructureRecord, StoreError> {
     validate_new_host_space_structure_record(&record)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesProjectStructureSqlUpsertHostSpaceStructureRecordInConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         "INSERT INTO host_space_structure
@@ -404,7 +406,7 @@ pub(crate) fn ensure_root_folder_for_host_space_in_connection(
     if existing_root_count > 0 {
         return Ok(());
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesProjectStructureSqlEnsureRootFolderForHostSpaceInConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         "INSERT INTO file_folder_nodes
@@ -624,7 +626,7 @@ pub(crate) fn upsert_host_project_structure_record_in_connection(
     record: NewHostProjectStructureRecord,
 ) -> Result<StoredHostProjectStructureRecord, StoreError> {
     validate_new_host_project_structure_record(&record)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesProjectStructureSqlUpsertHostProjectStructureRecordInConnectionCheckClock, prior_cause: None })?;
     connection.execute(
         "INSERT INTO host_project_structure
@@ -707,7 +709,7 @@ pub(crate) fn reapply_own_pending_project_structure_overlay_in_connection(
 ) -> Result<u64, StoreError> {
     crate::validate_scope_id(scope_id)?;
     validate_space_id(space_id)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesProjectStructureSqlReapplyOwnPendingProjectStructureOverlayInConnectionCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesProjectStructureSqlReapplyOwnPendingProjectStructureOverlayInConnectionCheckClock, prior_cause: None })?;
     let pending = connection
         .prepare(
             "SELECT
@@ -820,7 +822,9 @@ pub(crate) fn list_host_project_structure_records_from_connection(
     space_id: &facets_sync::SpaceId,
 ) -> Result<Vec<StoredHostProjectStructureRecord>, StoreError> {
     validate_space_id(space_id)?;
-    list_host_project_structure_records_query(connection, space_id)
+    let mut projects = list_host_project_structure_records_query(connection, space_id)?;
+    projects.retain(|project| project.is_accessible);
+    Ok(projects)
 }
 
 pub(crate) fn reorder_host_project_structure_records_to_connection(
@@ -830,12 +834,12 @@ pub(crate) fn reorder_host_project_structure_records_to_connection(
 ) -> Result<Vec<StoredHostProjectStructureRecord>, StoreError> {
     validate_space_id(space_id)?;
     validate_project_id_list(ordered_project_ids)?;
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::SpacesProjectStructureSqlReorderHostProjectStructureRecordsToConnectionCheckClock, prior_cause: None })?;
     let transaction = connection.transaction()?;
     crate::reject_space_mutation_for_closure(&transaction, space_id)?;
-    let existing = list_host_project_structure_records_query(&transaction, space_id)?;
+    let existing = list_host_project_structure_records_from_connection(&transaction, space_id)?;
     validate_complete_reorder(space_id, &existing, ordered_project_ids)?;
     for (visible_order, project_id) in ordered_project_ids.iter().enumerate() {
         transaction.execute(
@@ -853,7 +857,7 @@ pub(crate) fn reorder_host_project_structure_records_to_connection(
             ],
         )?;
     }
-    let reordered = list_host_project_structure_records_query(&transaction, space_id)?;
+    let reordered = list_host_project_structure_records_from_connection(&transaction, space_id)?;
     transaction.commit()?;
     Ok(reordered)
 }

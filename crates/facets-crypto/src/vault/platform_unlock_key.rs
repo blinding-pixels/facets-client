@@ -1,7 +1,6 @@
 use crate::digest::sha256;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use p256::elliptic_curve::sec1::ToEncodedPoint;
-use rand_core::{OsRng, RngCore};
 use serde::Deserialize;
 use std::sync::{Arc, Mutex};
 use subtle::ConstantTimeEq;
@@ -391,7 +390,7 @@ pub struct PlatformUnlockChallenge {
 
 impl PlatformUnlockChallenge {
     pub fn issue(key_id: impl Into<String>) -> Result<Self, VaultProviderFailure> {
-        let ephemeral = p256::SecretKey::random(&mut OsRng);
+        let ephemeral = p256::SecretKey::random(&mut facets_clock_entropy::OsEntropy);
         let peer = PlatformUnlockPeer::new(
             key_id,
             PlatformUnlockPublicKey::from_point(&ephemeral.public_key()),
@@ -569,7 +568,7 @@ impl<S: PlatformUnlockMaterialSource> VaultWrapProvider for PlatformUnlockVaultP
         }
         let created = self.source.created_platform_unlock_key()?;
         let mut local_root_bytes = vec![0_u8; LOCAL_ROOT_LEN];
-        OsRng.fill_bytes(&mut local_root_bytes);
+        facets_clock_entropy::fill_bytes(&mut local_root_bytes);
         let local_root = LocalRootSecret::from_bytes(local_root_bytes)?;
         let (wrapped_root, metadata) = wrap_local_root_for_platform_unlock_key(
             &created,
@@ -632,7 +631,7 @@ pub fn wrap_local_root_for_platform_unlock_key(
         provider_kind: VaultProviderKind::LocalDevice,
         portability_class: VaultPortabilityClass::DeviceBound,
     };
-    let ephemeral = p256::SecretKey::random(&mut OsRng);
+    let ephemeral = p256::SecretKey::random(&mut facets_clock_entropy::OsEntropy);
     let ephemeral_public = PlatformUnlockPublicKey::from_point(&ephemeral.public_key());
     let secret = PlatformUnlockSecret::agreed(&ephemeral, created.public_key())?;
     drop(ephemeral);

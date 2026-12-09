@@ -41,6 +41,7 @@ import type {
   DeleteAccountRequestDto,
   DeleteAccountResponseDto,
   DeleteProjectDocumentRequestDto,
+  DeleteProjectRequestDto,
   DeleteSpaceRequestDto,
   DismissShellQuickThoughtRequestDto,
   DocumentMarkdownUnavailableReasonDto,
@@ -57,7 +58,6 @@ import type {
   FilesPreviewDecisionResponseDto,
   FinishFirstRunStepRequestDto,
   ForgetSpaceRequestDto,
-  ForgetSpaceResponseDto,
   InviteSpaceMemberRequestDto,
   LegalPageKindDto,
   MarkShellNotificationReadRequestDto,
@@ -113,7 +113,6 @@ import type {
   RemoveSpaceMemberRequestDto,
   RenameFileNodeRequestDto,
   ReorderSpaceProjectsRequestDto,
-  ReorderSpaceProjectsResponseDto,
   RequestProjectFileUploadRequestDto,
   RequestProjectFileUploadResponseDto,
   RequestSpaceFileUploadRequestDto,
@@ -128,6 +127,7 @@ import type {
   SpaceMembershipMutationResultDto,
   SpaceOperationalAssigneeDto,
   SpaceOperationalSurfaceMutationResultDto,
+  SpaceProjectMutationResponseDto,
   SpaceRefusalReasonDto,
   SyncActivityDto,
   SyncLinkChallengeResultDto,
@@ -779,7 +779,11 @@ export interface FacetsIpcCommandMap {
   };
   facets_spaces_reorder_projects: {
     request: { request: ReorderSpaceProjectsRequestDto };
-    response: ReorderSpaceProjectsResponseDto;
+    response: SpaceProjectMutationResponseDto;
+  };
+  facets_spaces_delete_project: {
+    request: { request: DeleteProjectRequestDto };
+    response: SpaceProjectMutationResponseDto;
   };
   facets_spaces_delete_space: {
     request: { request: DeleteSpaceRequestDto };
@@ -791,7 +795,7 @@ export interface FacetsIpcCommandMap {
   };
   facets_spaces_forget_space: {
     request: { request: ForgetSpaceRequestDto };
-    response: ForgetSpaceResponseDto;
+    response: SpaceProjectMutationResponseDto;
   };
   facets_spaces_open_paid_billing: {
     request: { request: OpenSpaceBillingRequestDto };

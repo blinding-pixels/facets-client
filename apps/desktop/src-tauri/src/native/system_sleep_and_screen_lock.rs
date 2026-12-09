@@ -20,7 +20,7 @@ pub(crate) fn observe_system_sleep_and_screen_lock(app: &tauri::AppHandle<tauri:
         let app = app.clone();
         RcBlock::new(move |_notification: NonNull<NSNotification>| {
             let app = app.clone();
-            tauri::async_runtime::spawn(async move {
+            facets_sync::launch(async move {
                 crate::desktop_commands::lock_facets_and_refresh(&app).await;
             });
         })

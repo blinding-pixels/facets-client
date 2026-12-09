@@ -16,7 +16,7 @@ pub(super) fn facets_preview_capture(
 #[specta::specta]
 pub(super) fn facets_warm_capture_parser(app: tauri::AppHandle<Wry>) {
     let host = DesktopCommandHost::new(&app);
-    tauri::async_runtime::spawn_blocking(move || facets_host::facets_warm_capture_parser(&host));
+    facets_sync::run_blocking(move || facets_host::facets_warm_capture_parser(&host));
 }
 
 #[tauri::command]
@@ -35,7 +35,7 @@ pub(super) fn facets_submit_capture(
     window: tauri::WebviewWindow,
     request: facets_ipc::CaptureSubmitRequestDto,
 ) -> facets_ipc::CaptureSubmitResponseDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let scope_kind = capture_scope_kind(&request.scope);
     let response =
         facets_host::facets_submit_capture(&DesktopCommandHost::for_window(&app, &window), request);
@@ -66,7 +66,7 @@ pub(super) fn facets_resolve_capture(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::CaptureResolveRequestDto,
 ) -> facets_ipc::CaptureResolveResponseDto {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let scope_kind = capture_scope_kind(&request.scope);
     let response = facets_host::facets_resolve_capture(&DesktopCommandHost::new(&app), request);
     record_capture_command(

@@ -1,6 +1,5 @@
 pub trait SyncAuthorityProgressionHost:
     crate::runtime_capabilities::SpaceAuthorityChangeDelivery
-    + facets_runtime_foundation::RuntimeUnixClockAccess
     + facets_runtime_foundation::RuntimeSpaceAccessTransition
     + facets_runtime_foundation::RuntimeRemoteAccountAuthority
     + crate::runtime_capabilities::RuntimeProviderAvailability

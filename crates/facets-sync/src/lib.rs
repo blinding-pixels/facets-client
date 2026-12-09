@@ -10,7 +10,6 @@ mod outbox_retention;
 mod payload_limits;
 pub mod relay;
 mod removal_row_vocabulary;
-mod replay;
 mod response_validation;
 mod retry;
 mod row_settlement_policy;
@@ -19,7 +18,7 @@ mod space_document_epoch_envelope_opening;
 mod space_scope_ids;
 mod sync_ordering_contract;
 mod sync_stream;
-mod wall_clock;
+mod tasks;
 mod wire_byte_encoding;
 
 pub use core_traits::{
@@ -66,12 +65,13 @@ pub use relay::error::{
     is_valid_relay_error_correlation_id, RelayErrorCode, RelayErrorResponse, RelayFreezeReason,
     RelayLimitCode, RelayLimitRejection, RelayLimitResource,
 };
+pub use relay::gateway::{BlockingRelayHttp, RelayDestination, RelayHttp};
 pub(crate) use relay::http::normalize_base_url;
 pub use relay::http::{
     decode_bounded_relay_json, relay_error_from_async_response, relay_error_from_status_body,
     relay_error_from_status_body_with_coordinates, relay_error_response_body_limit,
-    safe_relay_response_coordinates, DeviceLinkRecoveryLink, HttpRelayClient,
-    HttpRelayClientFactory, HttpRelayConnectionPool, HISTORY_GENERATION_HEADER,
+    safe_relay_response_coordinates, HttpRelayClient, HttpRelayClientFactory,
+    HttpRelayConnectionPool, HISTORY_GENERATION_HEADER,
 };
 pub use relay::space_request_signing::{
     space_request_headers, SharedSpaceRequestSigner, SignedSpaceRequest, SpaceRequestSigner,
@@ -116,7 +116,6 @@ pub use relay::transport::{
 pub(crate) use relay::websocket::normalize_ws_url_for_config;
 pub(crate) use relay::websocket::RelayWebSocketClient;
 pub use removal_row_vocabulary::RemovedDeviceRowLine;
-pub use replay::run_blocking_in_place;
 pub(crate) use response_validation::*;
 pub use retry::{
     classify_relay_client_error, relay_error_response_error_class,
@@ -143,10 +142,7 @@ pub use sync_stream::{
     LOCAL_SURFACE_STREAM_PREFIX, SPACE_AUTHORITY_STREAM_ID, SPACE_DOCUMENT_LANE_STREAM_PREFIX,
     SPACE_OPERATIONAL_STREAM_PREFIX,
 };
-pub use wall_clock::{
-    positive_unix_time_ms, positive_unix_time_ms_result, system_time_now, unix_time_since_epoch,
-    PositiveUnixTimeError,
-};
+pub use tasks::{launch, run_blocking, run_blocking_in_place, set_process_runtime};
 pub use wire_byte_encoding::{
     LengthPrefixedFieldError, LengthPrefixedFieldReader, LengthPrefixedFieldWriter,
 };

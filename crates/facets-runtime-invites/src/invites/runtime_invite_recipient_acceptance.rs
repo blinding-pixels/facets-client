@@ -37,7 +37,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
         state: LocalRuntimeState,
         invite_id: &str,
     ) -> AcceptDeliveredSpaceInvitePackageReport {
-        let Some(now_unix_ms) = facets_sync::positive_unix_time_ms() else {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return AcceptDeliveredSpaceInvitePackageReport::unavailable(
                 state,
                 crate::RuntimeDiagnosticErrorClass::INVITE_ADMISSION_PENDING,
@@ -282,7 +282,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 ),
             );
         }
-        let now_unix_ms = match self.host.now_unix_ms() {
+        let now_unix_ms = match facets_clock_entropy::positive_unix_time_ms() {
             Some(now) => now,
             None => {
                 return self.reject_recipient_invite_acceptance(

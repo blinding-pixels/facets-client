@@ -4,7 +4,6 @@ use std::sync::{
 };
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
-use rand_core::{OsRng, RngCore};
 
 const PROOF_UNAVAILABLE: crate::RuntimeDiagnosticErrorClass =
     crate::RuntimeDiagnosticErrorClass::RECOVERY_PROOF_UNAVAILABLE;
@@ -475,13 +474,13 @@ fn reservation_matches(
 
 fn random_recovery_proof_nonce() -> String {
     let mut bytes = [0_u8; 32];
-    OsRng.fill_bytes(&mut bytes);
+    facets_clock_entropy::fill_bytes(&mut bytes);
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
 fn random_reveal_proof_runtime_nonce() -> [u8; 16] {
     let mut bytes = [0_u8; 16];
-    OsRng.fill_bytes(&mut bytes);
+    facets_clock_entropy::fill_bytes(&mut bytes);
     bytes
 }
 

@@ -1,5 +1,3 @@
-use rand_core::{OsRng, RngCore};
-
 use super::{LocalRootDerivation, LocalRootSecret};
 
 pub fn compute_vault_lineage_id(local_root: &LocalRootSecret) -> String {
@@ -17,7 +15,7 @@ pub fn generate_vault_id() -> String {
 
 pub fn generate_prefixed_id(prefix: &str) -> String {
     let mut bytes = [0_u8; 16];
-    OsRng.fill_bytes(&mut bytes);
+    facets_clock_entropy::fill_bytes(&mut bytes);
     let mut id = format!("{prefix}-");
     for byte in bytes {
         id.push_str(&format!("{byte:02x}"));

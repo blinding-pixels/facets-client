@@ -101,7 +101,7 @@ pub(super) fn facets_account_begin_bootstrap(
 pub(super) async fn facets_account_create_unlock_key(
     app: tauri::AppHandle<Wry>,
 ) -> Result<facets_ipc::BackendCommandDto, DesktopCommandError> {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let response =
         facets_host::facets_account_create_unlock_key(&DesktopCommandHost::new(&app)).await;
     record_backend_command(&app, "facets-account-create-unlock-key", &response, started);
@@ -160,7 +160,7 @@ pub(super) async fn facets_account_confirm_manual_verification(
     orchestrator: tauri::State<'_, crate::platform_unlock::DesktopUnlockOrchestrator>,
     request: facets_ipc::ConfirmManualVerificationRequestDto,
 ) -> Result<facets_ipc::ConfirmManualVerificationResponseDto, DesktopCommandError> {
-    let started = std::time::Instant::now();
+    let started = facets_clock_entropy::monotonic_now();
     let response = orchestrator
         .core
         .confirm_manual_verification(&DesktopCommandHost::new(&app), &runtime, request)

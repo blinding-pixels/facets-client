@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::transport::local_socket::UnixStream;
-use tokio::time::timeout;
+use facets_clock_entropy::timeout;
 
 use crate::{
     read_frame_contents, read_frame_header, write_frame, DeclaredClientInfo, RequestEnvelope,
@@ -30,7 +30,7 @@ impl BridgeClient {
     pub async fn connect(socket_path: PathBuf) -> Result<Self, BridgeTransportClientError> {
         let stream = timeout(Duration::from_secs(5), UnixStream::connect(socket_path))
             .await
-            .map_err(|tokio::time::error::Elapsed { .. }| {
+            .map_err(|facets_clock_entropy::Elapsed { .. }| {
                 BridgeTransportClientError::ConnectTimeout
             })?
             .map_err(BridgeTransportClientError::Connect)?;

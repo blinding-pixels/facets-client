@@ -13,6 +13,7 @@ mod platform_unlock;
 mod shell;
 
 fn main() {
+    facets_sync::set_process_runtime(hosts::tauri_runtime);
     #[cfg(feature = "perf-observers")]
     facets_host::diagnostics::start_native_bootstrap();
     if std::env::args_os().any(|argument| argument == "--generate-ipc-command-registry") {

@@ -137,6 +137,7 @@ pub fn account_sealed_record_publication_stage(
         }
         AccountSealedRecordKind::Invites => RuntimeDiagnosticStage::ACCOUNT_INVITES_PUBLICATION,
         AccountSealedRecordKind::Profile => RuntimeDiagnosticStage::PROFILE_PUBLICATION,
+        AccountSealedRecordKind::Notices => RuntimeDiagnosticStage::NOTICES_PUBLICATION,
     }
 }
 

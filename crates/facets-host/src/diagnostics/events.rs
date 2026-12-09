@@ -777,7 +777,7 @@ mod imp {
             return;
         }
         #[cfg(feature = "perf-observers")]
-        let started = std::time::Instant::now();
+        let started = facets_clock_entropy::monotonic_now();
         prepare(folder);
         let Some(path) = SINK_PATH.get() else {
             MEASUREMENT_LOSS.fetch_add(events.len() as u64, Ordering::Relaxed);
@@ -1267,7 +1267,7 @@ fn now_timestamp() -> String {
     use time::format_description::well_known::Rfc3339;
     use time::OffsetDateTime;
 
-    OffsetDateTime::from(facets_sync::system_time_now())
+    OffsetDateTime::from(facets_clock_entropy::wall_now())
         .format(&Rfc3339)
         .unwrap_or_else(|_| "time-unavailable".to_string())
 }
@@ -1339,7 +1339,7 @@ static READY_RECORDED: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 
 #[cfg(feature = "perf-observers")]
 pub fn start_native_bootstrap() {
-    let _ = PROCESS_STARTED.set(std::time::Instant::now());
+    let _ = PROCESS_STARTED.set(facets_clock_entropy::monotonic_now());
 }
 
 #[cfg(feature = "perf-observers")]

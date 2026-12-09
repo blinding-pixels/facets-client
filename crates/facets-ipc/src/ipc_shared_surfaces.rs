@@ -346,7 +346,7 @@ pub enum ReminderSnoozeDto {
 impl ReminderSnoozeDto {
     fn until(self, runtime: &FacetsRuntime) -> Result<String, SpaceOperationalMutationRefusalDto> {
         use chrono::TimeZone as _;
-        let now: chrono::DateTime<chrono::Utc> = facets_sync::system_time_now().into();
+        let now: chrono::DateTime<chrono::Utc> = facets_clock_entropy::wall_now().into();
         let until = match self {
             Self::At { at } => {
                 let passed = runtime

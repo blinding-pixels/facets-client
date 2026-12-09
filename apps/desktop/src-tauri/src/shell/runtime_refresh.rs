@@ -12,10 +12,10 @@ where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
 {
-    tauri::async_runtime::spawn_blocking(crate::diagnostics::store_worker(refresh))
+    facets_sync::run_blocking(crate::diagnostics::store_worker(refresh))
         .await
         .map_err(|error| {
-            let error = crate::desktop_commands::DesktopCommandError::from_tauri_error(&error);
+            let error = crate::desktop_commands::DesktopCommandError::from_join_error(&error);
             diagnostics.record_runtime_local_failure(
                 "desktop-host-refresh",
                 facets_runtime::RuntimeDiagnosticStage::DESKTOP_TASK,

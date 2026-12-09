@@ -92,6 +92,12 @@ pub struct RuntimeProfileRegistrationIntent {
     pub profile_picture_ref: Option<String>,
 }
 
+impl RuntimeProfileRegistrationIntent {
+    pub(crate) fn has_valid_name(&self) -> bool {
+        super::profile::valid_profile_name(&self.first_name, &self.last_name).is_some()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeLinkCountersignatureRequest {
     pub schema_version: u16,

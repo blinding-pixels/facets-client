@@ -4,7 +4,7 @@ use crate::native_screens::{
 };
 use crate::{workers, NativePlatform};
 use facets_host::{CaptureApplySave, PickedFileKind, RuntimeRefresh};
-use facets_runtime::{FacetsRuntime, RuntimeUnixClockAccess};
+use facets_runtime::FacetsRuntime;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -431,8 +431,8 @@ impl facets_runtime::SyncServiceHostHooks for NativeSyncHooks {
     }
 
     async fn wait_until_unix_ms(&self, deadline_unix_ms: u64) {
-        let now_unix_ms = self.runtime().now_unix_ms().unwrap_or(deadline_unix_ms);
-        tokio::time::sleep(std::time::Duration::from_millis(
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().unwrap_or(deadline_unix_ms);
+        facets_clock_entropy::sleep(std::time::Duration::from_millis(
             deadline_unix_ms.saturating_sub(now_unix_ms),
         ))
         .await;

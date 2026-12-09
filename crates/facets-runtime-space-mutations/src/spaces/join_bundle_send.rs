@@ -620,10 +620,11 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
     pub fn join_bundle_send_activity(
         &self,
     ) -> Result<Vec<RuntimeJoinBundleSendActivity>, StoreError> {
-        let now_unix_ms = self.host.now_unix_ms().ok_or(StoreError::NumericRange {
-            field: facets_store::StoreNumericField::SpacesJoinBundleSendActivityCheckClock,
-            prior_cause: None,
-        })?;
+        let now_unix_ms =
+            facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+                field: facets_store::StoreNumericField::SpacesJoinBundleSendActivityCheckClock,
+                prior_cause: None,
+            })?;
         let sends =
             self.join_bundle_send_rows(|store| store.list_shown_join_bundle_sends(now_unix_ms))?;
         Ok(sends
@@ -775,24 +776,18 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
         self.join_bundle_sends.finish_run(&work.key);
     }
 
-    pub fn drain_join_bundle_sends_against_configured_relay(
-        &self,
-        clock: &dyn Fn() -> Option<u64>,
-    ) {
-        let Some(now_unix_ms) = clock() else {
+    pub fn drain_join_bundle_sends_against_configured_relay(&self) {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return;
         };
         if !self.join_bundle_sends_due(now_unix_ms) {
             return;
         }
         match self.host.configured_cloud_relay_config_for_sync_context() {
-            Ok(configured) => self.drain_join_bundle_sends(
-                &ConfiguredJoinBundlePartUpload {
-                    configured,
-                    host: self.host,
-                },
-                clock,
-            ),
+            Ok(configured) => self.drain_join_bundle_sends(&ConfiguredJoinBundlePartUpload {
+                configured,
+                host: self.host,
+            }),
             Err(diagnostic_discard_error) => {
                 let diagnostic_discard_step =
                     crate::RuntimeDiagnosticErrorClass::SPACES_JOIN_RELAY_CONFIG;
@@ -821,12 +816,8 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
         }
     }
 
-    pub fn drain_join_bundle_sends(
-        &self,
-        uploader: &impl JoinBundlePartUpload,
-        clock: &dyn Fn() -> Option<u64>,
-    ) {
-        let Some(now_unix_ms) = clock() else {
+    pub fn drain_join_bundle_sends(&self, uploader: &impl JoinBundlePartUpload) {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return;
         };
         self.request_due_epoch_publications(now_unix_ms);
@@ -835,7 +826,9 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
             if let Err(failure) = &outcome {
                 self.record_join_bundle_send_failure(failure);
             }
-            let finished_unix_ms = clock().unwrap_or(now_unix_ms).max(now_unix_ms);
+            let finished_unix_ms = facets_clock_entropy::positive_unix_time_ms()
+                .unwrap_or(now_unix_ms)
+                .max(now_unix_ms);
             self.settle_join_bundle_send(&work, &outcome, finished_unix_ms);
         }
     }

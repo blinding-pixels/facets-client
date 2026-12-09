@@ -23,7 +23,7 @@ impl HttpRelayClient {
         validate_request_limit(body.len(), self.config.payload_limits)?;
         let url = format!("{}/v1/account-recovery/wrap", self.base_url);
         let http_request = self
-            .async_client
+            .http
             .put(url)
             .header(CONTENT_TYPE, "application/json")
             .body(body);
@@ -53,7 +53,7 @@ impl HttpRelayClient {
         challenge_nonce: &str,
     ) -> Result<VaultBackupRecoveryLinkStatusResponse, RelayClientError> {
         let request = self.account_recovery_link_request(
-            self.async_client
+            self.http
                 .get(format!("{}/v1/account-recovery/link/status", self.base_url)),
             challenge_id,
             short_code,
@@ -69,7 +69,7 @@ impl HttpRelayClient {
         challenge_nonce: &str,
     ) -> Result<AccountRecoveryWrapResponse, RelayClientError> {
         let request = self.account_recovery_link_request(
-            self.async_client
+            self.http
                 .get(format!("{}/v1/account-recovery/wrap", self.base_url)),
             challenge_id,
             short_code,
@@ -86,7 +86,7 @@ impl HttpRelayClient {
             serde_json::to_vec(request).map_err(|error| RelayClientError::Decode(error.into()))?;
         validate_request_limit(body.len(), self.config.payload_limits)?;
         let http_request = self
-            .async_client
+            .http
             .post(format!("{}/v1/account-recovery/confirm", self.base_url))
             .header(CONTENT_TYPE, "application/json")
             .body(body);
@@ -111,11 +111,11 @@ impl HttpRelayClient {
             url.query_pairs_mut()
                 .append_pair("beforeNoticeId", before_notice_id);
         }
-        let request = self.with_configured_control_plane_headers_async(self.async_client.get(url));
+        let request = self.with_configured_control_plane_headers_async(self.http.get(url));
         self.send_json_async(self.authorized_async(request)).await
     }
 
-    pub(super) fn account_recovery_link_request(
+    fn account_recovery_link_request(
         &self,
         request: RequestBuilder,
         challenge_id: &str,

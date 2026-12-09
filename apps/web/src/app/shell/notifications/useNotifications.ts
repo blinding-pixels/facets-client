@@ -91,6 +91,9 @@ export const useNotifications = (options: UseNotificationsOptions = {}): Notific
       return;
     }
 
+    if (!notification.read) {
+      void markRead(notification.id);
+    }
     options.onActivateNotification(notification.routePath);
   };
 

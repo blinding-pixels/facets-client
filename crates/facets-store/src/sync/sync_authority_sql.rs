@@ -211,7 +211,7 @@ pub(crate) fn record_document_baseline_epoch_author_binding_in_transaction(
             &binding.participant_id,
             &binding.device_id,
             binding.source.as_str(),
-            to_i64(facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSyncAuthoritySqlRecordDocumentBaselineEpochAuthorBindingInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncSyncAuthoritySqlRecordDocumentBaselineEpochAuthorBindingInTransactionWriteValue)?,
+            to_i64(facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SyncSyncAuthoritySqlRecordDocumentBaselineEpochAuthorBindingInTransactionCheckClock, prior_cause: None })?, crate::StoreNumericField::SyncSyncAuthoritySqlRecordDocumentBaselineEpochAuthorBindingInTransactionWriteValue)?,
         ],
     )?;
     if changed != 1 {
@@ -355,7 +355,7 @@ pub(crate) fn replace_sync_authority_state_in_transaction(
         Some(&authority.authority.scope_id),
     )?;
     let updated_at_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SyncSyncAuthoritySqlReplaceSyncAuthorityStateInTransactionCheckClock, prior_cause: None })?;
     transaction.execute(
         r#"

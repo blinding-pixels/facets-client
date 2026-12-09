@@ -114,7 +114,7 @@ impl<H: AccountRuntimeHost + ?Sized> RuntimeAccount<'_, H> {
                 return Ok(false);
             }
         }
-        let Some(now_unix_ms) = facets_sync::positive_unix_time_ms() else {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return Ok(false);
         };
         if !store.complete_device_handover(&binding.account_id, now_unix_ms)? {
@@ -191,10 +191,8 @@ impl<H: AccountRuntimeHost + ?Sized> RuntimeAccount<'_, H> {
         P: AccountRecordPublication,
         T: AsyncMembershipReconciliationTransport + ?Sized,
     {
-        if self.authority.required_account_binding().is_err() {
-            return Ok(AccountRecordPublished::Settled);
-        }
-        facets_runtime_foundation::publish_account_record(
+        facets_runtime_foundation::publish_own_account_record(
+            &self.authority,
             publication,
             self.host,
             self.diagnostics,

@@ -990,7 +990,7 @@ pub(crate) fn compact_opaque_update_history_to_connection(
         });
     };
     let baseline_stored_at_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SyncOpaqueUpdatesCompactOpaqueUpdateHistoryToConnectionCheckClock, prior_cause: None })?;
     let baseline_checkpoint_id = checkpoint_id(baseline_stored_at_unix_ms, baseline_sequence);
     let baseline_update_sha256 = facets_crypto::opaque_update_sha256_hex(baseline_update_bytes);
@@ -1387,7 +1387,7 @@ pub(crate) fn insert_bootstrap_snapshot_in_transaction(
     }
 
     let stored_at_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SyncOpaqueUpdatesInsertBootstrapSnapshotInTransactionCheckClock, prior_cause: None })?;
     let checkpoint_id = checkpoint_id(stored_at_unix_ms, snapshot.remote_sequence);
     transaction.execute(
@@ -2249,7 +2249,7 @@ pub(crate) fn insert_update_in_transaction(
         validate_ydoc_update(&update.update_bytes)?;
     }
     let stored_at_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SyncOpaqueUpdatesInsertUpdateInTransactionCheckClock,
             prior_cause: None,
         })?;

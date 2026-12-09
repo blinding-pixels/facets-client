@@ -6,6 +6,7 @@ crate::store_failure_details::store_codes!(StoreNumericField, {
     MemberProfilesReadGeneration => "store-range-member-profiles-read-generation",
     MemberProfilesReadCutoff => "store-range-member-profiles-read-cutoff",
     PushWakesOwedWriteOutboxId => "store-range-push-wakes-owed-write-outbox-id",
+    InviteUploadsAwaitingRecipientWriteNow => "store-range-invite-uploads-awaiting-recipient-write-now",
     PushWakesOwedReadThrough => "store-range-push-wakes-owed-read-through",
     PushWakesOwedWriteThrough => "store-range-push-wakes-owed-write-through",
     ProfileEditCheckClock => "store-range-profile-edit-check-clock",

@@ -17,10 +17,11 @@ use super::{
 const DEVICE_LINK_CODE_BYTES: usize = 64;
 const DEVICE_LINK_KEY_BYTES: usize = 32;
 const DEVICE_LINK_ENC_BYTES: usize = 32;
-const DEVICE_LINK_PAYLOAD_VERSION: u8 = 2;
+const DEVICE_LINK_PAYLOAD_VERSION: u8 = 3;
 const DEVICE_LINK_IDENTIFIER_MAX_BYTES: usize = 256;
 const DEVICE_LINK_CLERK_KEY_MAX_BYTES: usize = 4 * 1024;
 pub const DEVICE_LINK_CLERK_KEYS_MAX: usize = 64;
+const DEVICE_LINK_COUNTERSIGNATURE_MAX_BYTES: usize = 16 * 1024;
 const DEVICE_LINK_PSK_ID: &[u8] = b"facets-device-link-v1";
 const DEVICE_LINK_MAILBOX_DOMAIN: &[u8] = b"facets-device-link-mailbox-v1";
 const DEVICE_LINK_PAYLOAD_INFO: &[u8] = b"facets-device-link-payload-v1";
@@ -56,6 +57,7 @@ macro_rules! malformed_from {
 }
 
 malformed_from!(
+    base64::DecodeError,
     data_encoding::DecodeError,
     std::array::TryFromSliceError,
     std::str::Utf8Error,
@@ -89,6 +91,50 @@ pub struct DeviceLinkAccount {
     pub clerk_key_history: Vec<DeviceLinkClerkKey>,
     pub phrase_public_key: [u8; RECOVERY_PHRASE_PUBLIC_KEY_BYTES],
     pub recovery_wrap: DeviceLinkRecoveryWrap,
+    pub countersignature: Option<DeviceLinkCountersignature>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct DeviceLinkCountersignature {
+    pub link_challenge_id: String,
+    pub clerk_subject_id: String,
+    pub authority_generation: u64,
+    pub issued_at_unix_ms: u64,
+    pub compact_jws_token: String,
+}
+
+impl std::fmt::Debug for DeviceLinkCountersignature {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DeviceLinkCountersignature")
+            .field("authority_generation", &self.authority_generation)
+            .finish_non_exhaustive()
+    }
+}
+
+pub struct DeviceLinkGrant(Zeroizing<[u8; DEVICE_LINK_KEY_BYTES]>);
+
+impl DeviceLinkGrant {
+    pub fn generate() -> Result<Self, DeviceLinkError> {
+        let mut grant = Zeroizing::new([0_u8; DEVICE_LINK_KEY_BYTES]);
+        if facets_clock_entropy::try_fill_bytes(grant.as_mut()).is_err() {
+            return Err(DeviceLinkError::EntropyUnavailable);
+        }
+        Ok(Self(grant))
+    }
+
+    pub fn from_text(text: &str) -> Result<Self, DeviceLinkError> {
+        let decoded = Zeroizing::new(URL_SAFE_NO_PAD.decode(text)?);
+        Ok(Self(Zeroizing::new(decoded.as_slice().try_into()?)))
+    }
+
+    pub fn to_text(&self) -> Zeroizing<String> {
+        Zeroizing::new(URL_SAFE_NO_PAD.encode(self.0.as_ref()))
+    }
+
+    pub fn sha256(&self) -> String {
+        URL_SAFE_NO_PAD.encode(crate::digest::sha256(self.0.as_ref()))
+    }
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -115,6 +161,7 @@ impl std::fmt::Debug for DeviceLinkRecoveryWrap {
 pub struct DeviceLinkPayload {
     pub account: DeviceLinkAccount,
     pub local_root: LocalRootSecret,
+    pub grant: DeviceLinkGrant,
 }
 
 fn device_link_hpke() -> Hpke<HpkeLibcrux> {
@@ -206,10 +253,11 @@ impl DeviceLinkCode {
         &self,
         local_root: &LocalRootSecret,
         account: &DeviceLinkAccount,
+        grant: &DeviceLinkGrant,
     ) -> Result<Vec<u8>, DeviceLinkError> {
         self.seal(
             DEVICE_LINK_PAYLOAD_INFO,
-            &encode_payload(local_root, account)?,
+            &encode_payload(local_root, account, grant)?,
         )
     }
 
@@ -228,7 +276,7 @@ impl DeviceLinkCode {
 impl DeviceLinkKeys {
     pub fn generate() -> Result<Self, DeviceLinkError> {
         let mut secret = Zeroizing::new([0_u8; DEVICE_LINK_KEY_BYTES]);
-        if rand_core::RngCore::try_fill_bytes(&mut rand_core::OsRng, secret.as_mut()).is_err() {
+        if facets_clock_entropy::try_fill_bytes(secret.as_mut()).is_err() {
             return Err(DeviceLinkError::EntropyUnavailable);
         }
         Self::with_secret(secret)
@@ -342,6 +390,26 @@ impl DeviceLinkPayload {
             recovery_root_binding_mac,
             public_metadata_json: std::str::from_utf8(&public_metadata_json)?.to_owned(),
         };
+        let (grant, rest) = take_array::<DEVICE_LINK_KEY_BYTES>(rest)?;
+        let (countersignature, rest) = match rest.split_first() {
+            Some((0, rest)) => (None, rest),
+            Some((1, rest)) => {
+                let (link_challenge_id, rest) = take_identifier(rest)?;
+                let (clerk_subject_id, rest) = take_identifier(rest)?;
+                let (authority_generation, rest) = take_array::<8>(rest)?;
+                let (issued_at, rest) = take_array::<8>(rest)?;
+                let (token, rest) = take_bounded(rest, DEVICE_LINK_COUNTERSIGNATURE_MAX_BYTES)?;
+                let countersignature = DeviceLinkCountersignature {
+                    link_challenge_id,
+                    clerk_subject_id,
+                    authority_generation: u64::from_be_bytes(authority_generation),
+                    issued_at_unix_ms: u64::from_be_bytes(issued_at),
+                    compact_jws_token: std::str::from_utf8(token)?.to_owned(),
+                };
+                (Some(countersignature), rest)
+            }
+            _ => return Err(DeviceLinkError::Malformed),
+        };
         if !rest.is_empty() {
             return Err(DeviceLinkError::Malformed);
         }
@@ -353,8 +421,10 @@ impl DeviceLinkPayload {
                 clerk_key_history,
                 phrase_public_key,
                 recovery_wrap,
+                countersignature,
             },
             local_root,
+            grant: DeviceLinkGrant(Zeroizing::new(grant)),
         })
     }
 }
@@ -362,6 +432,7 @@ impl DeviceLinkPayload {
 fn encode_payload(
     local_root: &LocalRootSecret,
     account: &DeviceLinkAccount,
+    grant: &DeviceLinkGrant,
 ) -> Result<Zeroizing<Vec<u8>>, DeviceLinkError> {
     let root = local_root.expose_bytes();
     let identifier_fits =
@@ -383,6 +454,16 @@ fn encode_payload(
                 || !blob_fits(&key.jwks_snapshot_bytes)
                 || !blob_fits(&key.trusted_jwks_bytes)
         })
+        || account
+            .countersignature
+            .as_ref()
+            .is_some_and(|countersignature| {
+                !identifier_fits(&countersignature.link_challenge_id)
+                    || !identifier_fits(&countersignature.clerk_subject_id)
+                    || countersignature.compact_jws_token.is_empty()
+                    || countersignature.compact_jws_token.len()
+                        > DEVICE_LINK_COUNTERSIGNATURE_MAX_BYTES
+            })
     {
         return Err(DeviceLinkError::Malformed);
     }
@@ -412,6 +493,27 @@ fn encode_payload(
         &mut encoded,
         wrap.public_metadata_json.as_bytes(),
     );
+    encoded.extend_from_slice(grant.0.as_ref());
+    match &account.countersignature {
+        None => encoded.push(0),
+        Some(countersignature) => {
+            encoded.push(1);
+            crate::length_prefixed::append_length_prefixed(
+                &mut encoded,
+                countersignature.link_challenge_id.as_bytes(),
+            );
+            crate::length_prefixed::append_length_prefixed(
+                &mut encoded,
+                countersignature.clerk_subject_id.as_bytes(),
+            );
+            encoded.extend_from_slice(&countersignature.authority_generation.to_be_bytes());
+            encoded.extend_from_slice(&countersignature.issued_at_unix_ms.to_be_bytes());
+            crate::length_prefixed::append_length_prefixed(
+                &mut encoded,
+                countersignature.compact_jws_token.as_bytes(),
+            );
+        }
+    }
     Ok(encoded)
 }
 
@@ -527,7 +629,18 @@ mod tests {
                 recovery_root_binding_mac: vec![6; 2],
                 public_metadata_json: "{}".to_owned(),
             },
+            countersignature: Some(DeviceLinkCountersignature {
+                link_challenge_id: "link_1".to_owned(),
+                clerk_subject_id: "user_1".to_owned(),
+                authority_generation: 7,
+                issued_at_unix_ms: 8,
+                compact_jws_token: "a.b.c".to_owned(),
+            }),
         }
+    }
+
+    fn grant() -> DeviceLinkGrant {
+        DeviceLinkGrant(Zeroizing::new([7; DEVICE_LINK_KEY_BYTES]))
     }
 
     fn root() -> LocalRootSecret {
@@ -544,24 +657,30 @@ mod tests {
             [4; RECOVERY_PHRASE_PUBLIC_KEY_BYTES]
         );
         assert_eq!(opened.account.recovery_wrap, account().recovery_wrap);
+        assert_eq!(opened.account.countersignature, account().countersignature);
         assert_eq!(opened.local_root.expose_bytes(), &[9_u8; 32]);
+        assert_eq!(opened.grant.sha256(), grant().sha256());
     }
 
-    const PAYLOAD_HEX_BEFORE_PHRASE_KEY: &str = "02000000000000000d6661636574735f616363745f3100000000000000077661756c745f310000000000000007090909090909090909090909090909090909090909090909090909090909090900010000000000000007656e7472792d31000000000000001568747470733a2f2f636c65726b2e6578616d706c6500000000000000127b226b657973223a5b2261222c2262225d7d000000000000000e7b226b657973223a5b2261225d7d0000000000000005";
+    const PAYLOAD_HEX_BEFORE_PHRASE_KEY: &str = "03000000000000000d6661636574735f616363745f3100000000000000077661756c745f310000000000000007090909090909090909090909090909090909090909090909090909090909090900010000000000000007656e7472792d31000000000000001568747470733a2f2f636c65726b2e6578616d706c6500000000000000127b226b657973223a5b2261222c2262225d7d000000000000000e7b226b657973223a5b2261225d7d0000000000000005";
     const PAYLOAD_HEX_AFTER_PHRASE_KEY: &str = "0000000000000006777261705f3100000000000000030000000000000004050505050000000000000002060600000000000000027b7d";
+
+    const PAYLOAD_HEX_COUNTERSIGNATURE: &str = "0100000000000000066c696e6b5f310000000000000006757365725f31000000000000000700000000000000080000000000000005612e622e63";
 
     fn payload_hex() -> String {
         [
             PAYLOAD_HEX_BEFORE_PHRASE_KEY,
             &"04".repeat(RECOVERY_PHRASE_PUBLIC_KEY_BYTES),
             PAYLOAD_HEX_AFTER_PHRASE_KEY,
+            &"07".repeat(DEVICE_LINK_KEY_BYTES),
+            PAYLOAD_HEX_COUNTERSIGNATURE,
         ]
         .concat()
     }
 
     #[test]
     fn the_payload_encodes_to_its_known_bytes_and_decodes_back() {
-        let encoded = encode_payload(&root(), &account()).expect("encode");
+        let encoded = encode_payload(&root(), &account(), &grant()).expect("encode");
         assert_eq!(data_encoding::HEXLOWER.encode(&encoded), payload_hex());
         assert_payload(&DeviceLinkPayload::decode(&encoded).expect("decode"));
     }
@@ -602,7 +721,7 @@ mod tests {
         let reply = scanned.seal_reply(&answering).expect("reply");
         let to_new_device = shown.open_reply(&reply).expect("open reply");
         let sealed = to_new_device
-            .seal_payload(&root(), &account())
+            .seal_payload(&root(), &account(), &grant())
             .expect("seal");
         assert_payload(&answering.open_payload(&sealed).expect("open"));
 
@@ -648,7 +767,7 @@ mod tests {
         let forged_payload = stranger
             .code()
             .answered_by(answering.code().public_key)
-            .seal_payload(&root(), &account())
+            .seal_payload(&root(), &account(), &grant())
             .expect("forged payload");
         assert_eq!(
             answering.open_payload(&forged_payload).err(),
@@ -658,7 +777,7 @@ mod tests {
 
     #[test]
     fn a_malformed_payload_is_refused() {
-        let encoded = encode_payload(&root(), &account()).expect("encode");
+        let encoded = encode_payload(&root(), &account(), &grant()).expect("encode");
         let other_version = [&[DEVICE_LINK_PAYLOAD_VERSION - 1][..], &encoded[1..]].concat();
         let trailing = [&encoded[..], &[0_u8][..]].concat();
         let short = &encoded[..encoded.len() - 1];
@@ -679,13 +798,13 @@ mod tests {
         let mut too_many = account();
         too_many.clerk_key_history = vec![clerk_key(); DEVICE_LINK_CLERK_KEYS_MAX + 1];
         assert_eq!(
-            encode_payload(&root(), &too_many).err(),
+            encode_payload(&root(), &too_many, &grant()).err(),
             Some(DeviceLinkError::Malformed)
         );
         let mut no_generation = account();
         no_generation.account_authority_generation = 0;
         assert_eq!(
-            encode_payload(&root(), &no_generation).err(),
+            encode_payload(&root(), &no_generation, &grant()).err(),
             Some(DeviceLinkError::Malformed)
         );
     }

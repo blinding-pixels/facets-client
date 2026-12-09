@@ -102,7 +102,7 @@ impl<H: crate::sync::OrderedLaneRuntimeHost> crate::sync::RuntimeOrderedLaneEngi
     where
         T: AsyncRelayTransport + ?Sized,
     {
-        let native_replay_started_at = std::time::Instant::now();
+        let native_replay_started_at = facets_clock_entropy::monotonic_now();
         self.ensure_sync_generations_current(None, live_generation)
             .map_err(|error| ReplayApplyError::Sink(error.into()))?;
         let plan = self
@@ -157,7 +157,7 @@ impl<H: crate::sync::OrderedLaneRuntimeHost> crate::sync::RuntimeOrderedLaneEngi
     where
         T: AsyncRelayTransport + ?Sized,
     {
-        let native_replay_started_at = std::time::Instant::now();
+        let native_replay_started_at = facets_clock_entropy::monotonic_now();
         self.ensure_sync_generations_current(generation, live_generation)
             .map_err(|error| ReplayApplyError::Sink(error.into()))?;
         let replay_budget = SyncProgressBudget::default();
@@ -771,7 +771,7 @@ crate::RuntimeStoreAccessError::SyncGateFailed {
 })
         .map_err(ReplayApplyError::Sink)?;
 
-        let started_at = std::time::Instant::now();
+        let started_at = facets_clock_entropy::monotonic_now();
         let mut request =
             run_blocking_sync_phase(|| self.prepare_replay_request(&config, authority))
                 .map_err(|error| ReplayApplyError::Sink(error.into()))?;
@@ -792,7 +792,7 @@ crate::RuntimeStoreAccessError::SyncGateFailed {
         let head_sequence = if relay_withholds_head {
             relay_ceiling
         } else {
-            let head = match tokio::time::timeout(
+            let head = match facets_clock_entropy::timeout(
                 remaining,
                 transport.head_async(StreamHeadRequest::new(
                     config.scope_id.clone(),
@@ -802,7 +802,7 @@ crate::RuntimeStoreAccessError::SyncGateFailed {
             .await
             {
                 Ok(result) => result.map_err(ReplayApplyError::Transport)?,
-                Err(tokio::time::error::Elapsed { .. }) => {
+                Err(facets_clock_entropy::Elapsed { .. }) => {
                     return Ok(native_replay_attention_plan(
                         starting_cursor,
                         NativeReplayAttentionReason::RelayHistoryStalled,
@@ -941,14 +941,14 @@ crate::RuntimeDiagnosticErrorClass::SYNC_SOURCE_FETCH_RESULT_NATIVE_HEAD_CONTINU
                 )?;
                 return Ok(plan);
             };
-            let response = match tokio::time::timeout(
+            let response = match facets_clock_entropy::timeout(
                 remaining,
                 transport.replay_async(request.clone()),
             )
             .await
             {
                 Ok(result) => result.map_err(ReplayApplyError::Transport)?,
-                Err(tokio::time::error::Elapsed { .. }) => {
+                Err(facets_clock_entropy::Elapsed { .. }) => {
                     self.settle_exhausted_native_search(
                         &context,
                         &mut plan,
@@ -1743,7 +1743,7 @@ crate::RuntimeStoreAccessError::SyncGateFailed {
                     },
                 ));
             }
-            let now_unix_ms = facets_sync::positive_unix_time_ms()
+            let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
                 .ok_or(ReplayApplyError::Sink(StoreError::NumericRange { field: facets_store::StoreNumericField::SyncProtocolCycleApplyRelayReplayRuntimeOrderedLaneEngineReplayRemoteUpdatesAfterMlsKeyingCatchupAsyncCheckClock, prior_cause: None }.into()))?;
             return self
                 .replay_native_lane_for_terminal_removal_boundary_async(
@@ -1780,7 +1780,7 @@ crate::RuntimeStoreAccessError::SyncGateFailed {
                 .into(),
             ));
         }
-        let now_unix_ms = facets_sync::positive_unix_time_ms()
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(ReplayApplyError::Sink(StoreError::NumericRange { field: facets_store::StoreNumericField::SyncProtocolCycleApplyRelayReplayRuntimeOrderedLaneEngineReplayRemoteUpdatesAfterMlsKeyingCatchupAsyncCheckClockStep2, prior_cause: None }.into()))?;
         self.replay_native_lane_for_generation_async(
             transport,

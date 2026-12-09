@@ -550,14 +550,14 @@ pub(crate) async fn enter_native_recovery_phrase(
         .state::<NativeRecoveryCeremonyHost>()
         .begin_lease(NativeRecoveryCeremonyKind::for_phrase_entry(purpose))?;
     let worker_app = app.clone();
-    let (ceremony, outcome) = match tauri::async_runtime::spawn_blocking(move || {
+    let (ceremony, outcome) = match facets_sync::run_blocking(move || {
         run_native_recovery_phrase_restore_flow(&worker_app, ceremony)
     })
     .await
     {
         Ok(entered) => entered?,
         Err(error) if purpose == NativeRecoveryPhraseEntryPurpose::AccountRecovery => {
-            crate::desktop_commands::DesktopCommandError::record_tauri_failure(
+            crate::desktop_commands::DesktopCommandError::record_join_failure(
                 &app.state::<facets_runtime::FacetsRuntime>(),
                 facets_runtime::RuntimeDiagnosticErrorClass::NATIVE_RECOVERY_RESTORE_WORKER,
                 &error,
@@ -566,7 +566,7 @@ pub(crate) async fn enter_native_recovery_phrase(
         }
         Err(error) => {
             return Err(
-                crate::desktop_commands::DesktopCommandError::from_tauri_error(&error)
+                crate::desktop_commands::DesktopCommandError::from_join_error(&error)
                     .native_recovery_phrase_diagnostic_reason(),
             )
         }

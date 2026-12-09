@@ -20,23 +20,23 @@ use facets_ipc::{
     AccountSettingsStatusDto, AccountStorageDto, AccountWeekdayDto, CancelSpaceInviteRequestDto,
     CreateProjectPresentationDefaultsDto, CreateProjectRequestDto, CreateProjectResponseDto,
     CreateSpacePresentationDefaultsDto, CreateSpaceRequestDto, CreateSpaceResponseDto,
-    DeleteAccountRequestDto, DeleteAccountResponseDto, DeleteSpaceRequestDto,
-    DeliveredInviteDiscoveryDto, DeliveredInviteDiscoveryPackageDto,
+    DeleteAccountRequestDto, DeleteAccountResponseDto, DeleteProjectRequestDto,
+    DeleteSpaceRequestDto, DeliveredInviteDiscoveryDto, DeliveredInviteDiscoveryPackageDto,
     DeliveredInviteDiscoveryPackageStateDto, DeliveredInviteDiscoveryStatusDto,
-    ForgetSpaceRequestDto, ForgetSpaceResponseDto, InviteSpaceMemberRequestDto,
-    OpenAccountBillingRequestDto, OpenSpaceBillingRequestDto, OpenSpaceBillingResponseDto,
-    OpenSpaceBillingStatusDto, OpenSpaceBillingUnavailableReasonDto, OpenSpaceRequestDto,
-    QueryAccountDevicesRequestDto, QueryAccountSettingsRequestDto, QueryAccountStorageRequestDto,
+    ForgetSpaceRequestDto, InviteSpaceMemberRequestDto, OpenAccountBillingRequestDto,
+    OpenSpaceBillingRequestDto, OpenSpaceBillingResponseDto, OpenSpaceBillingStatusDto,
+    OpenSpaceBillingUnavailableReasonDto, OpenSpaceRequestDto, QueryAccountDevicesRequestDto,
+    QueryAccountSettingsRequestDto, QueryAccountStorageRequestDto,
     QueryPendingSpaceInvitesRequestDto, QueryPendingSpaceInvitesResponseDto,
     QuerySpaceDetailRequestDto, QuerySpaceStorageRequestDto, QuerySpaceStorageResponseDto,
     QuerySpacesReadModelResponseDto, RecipientClaimedInviteProcessingDto,
     RecipientClaimedInviteProcessingStateDto, RecipientPendingSpaceInviteDto,
     RemoveAccountDeviceRequestDto, RemoveSpaceMemberRequestDto, ReorderSpaceProjectsRequestDto,
-    ReorderSpaceProjectsResponseDto, RetryMembershipActionRequestDto, SetAccountSettingRequestDto,
-    SetAccountSettingResponseDto, SpaceAdmissionBlockedReasonDto, SpaceAdmissionStateDto,
-    SpaceBillingFreezeReasonDto, SpaceBillingManagementUnavailableReasonDto, SpaceBillingStateDto,
-    SpaceDetailReadModelDto, SpaceInviteRoleDto, SpaceMembershipMutationResultDto,
-    SpaceMembershipMutationStatusDto, SpaceMembershipRoleDto, SpaceProjectMutationStatusDto,
+    RetryMembershipActionRequestDto, SetAccountSettingRequestDto, SetAccountSettingResponseDto,
+    SpaceAdmissionBlockedReasonDto, SpaceAdmissionStateDto, SpaceBillingFreezeReasonDto,
+    SpaceBillingManagementUnavailableReasonDto, SpaceBillingStateDto, SpaceDetailReadModelDto,
+    SpaceInviteRoleDto, SpaceMembershipMutationResultDto, SpaceMembershipMutationStatusDto,
+    SpaceMembershipRoleDto, SpaceProjectMutationResponseDto, SpaceProjectMutationStatusDto,
     SpaceStoragePoolDto, SpaceStorageSummaryDto, SpaceStorageUnavailableReasonDto, SpaceToneDto,
     SpacesReadModelAdmissionStatusDto, SpacesReadModelBillingStatusDto,
     SpacesReadModelInvitePolicyDto, SpacesReadModelLifecycleStatusDto, SpacesReadModelMemberDto,
@@ -424,6 +424,7 @@ fn register_spaces_read_model(types: &mut Types) {
         .register_mut::<CreateSpaceRequestDto>()
         .register_mut::<CreateProjectRequestDto>()
         .register_mut::<ReorderSpaceProjectsRequestDto>()
+        .register_mut::<DeleteProjectRequestDto>()
         .register_mut::<ForgetSpaceRequestDto>()
         .register_mut::<OpenSpaceRequestDto>()
         .register_mut::<OpenSpaceBillingRequestDto>()
@@ -431,8 +432,7 @@ fn register_spaces_read_model(types: &mut Types) {
         .register_mut::<AccountBillingPageDto>()
         .register_mut::<CreateSpaceResponseDto>()
         .register_mut::<CreateProjectResponseDto>()
-        .register_mut::<ReorderSpaceProjectsResponseDto>()
-        .register_mut::<ForgetSpaceResponseDto>()
+        .register_mut::<SpaceProjectMutationResponseDto>()
         .register_mut::<OpenSpaceBillingResponseDto>()
         .register_mut::<SpaceProjectMutationStatusDto>()
         .register_mut::<OpenSpaceBillingStatusDto>()

@@ -127,7 +127,7 @@ pub async fn serve_bridge_server(
         let session_store = Arc::clone(&session_store);
         let interaction_store = Arc::clone(&interaction_store);
         let diagnostics = Arc::clone(&diagnostics);
-        tokio::spawn(async move {
+        facets_sync::launch(async move {
             handle_connection(stream, host, session_store, interaction_store, diagnostics).await;
         });
     }

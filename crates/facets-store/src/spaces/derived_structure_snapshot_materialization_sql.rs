@@ -320,7 +320,7 @@ fn apply_retained_projection_updates(
                         transaction,
                         binding,
                         provenance,
-                        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesDerivedStructureSnapshotMaterializationSqlApplyRetainedProjectionUpdatesCheckClock, prior_cause: None })?,
+                        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesDerivedStructureSnapshotMaterializationSqlApplyRetainedProjectionUpdatesCheckClock, prior_cause: None })?,
                     )?;
                 }
             }
@@ -336,7 +336,7 @@ fn apply_retained_projection_updates(
                     crate::apply_surface_binding_deletion_in_transaction(
                         transaction,
                         binding,
-                        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesDerivedStructureSnapshotMaterializationSqlApplyRetainedProjectionUpdatesCheckClockStep2, prior_cause: None })?,
+                        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesDerivedStructureSnapshotMaterializationSqlApplyRetainedProjectionUpdatesCheckClockStep2, prior_cause: None })?,
                     )?;
                 }
             }
@@ -509,7 +509,7 @@ fn replace_structure_and_bindings(
             kept_binding_keys.insert(existing.binding_key);
         }
     }
-    let now = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesDerivedStructureSnapshotMaterializationSqlReplaceStructureAndBindingsCheckClock, prior_cause: None })?;
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange { field: crate::StoreNumericField::SpacesDerivedStructureSnapshotMaterializationSqlReplaceStructureAndBindingsCheckClock, prior_cause: None })?;
     for binding in bindings {
         upsert_surface_binding_in_transaction(
             transaction,

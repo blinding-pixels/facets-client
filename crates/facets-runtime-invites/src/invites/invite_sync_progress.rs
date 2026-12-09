@@ -48,7 +48,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             Err(handoff) => return Some(SpaceSyncStep::Handoff(handoff)),
         };
         let cloud_session_fence = provided.cloud_session_fence;
-        let upload = tokio::task::spawn_blocking(
+        let upload = facets_sync::run_blocking(
             crate::runtime_authority::LocalBridgeDispatchAuthority::capture_current(move || {
                 let mut transport = provided.transport;
                 worker

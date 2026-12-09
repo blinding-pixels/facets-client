@@ -95,7 +95,7 @@ impl InteractionStore {
             interaction.underlying_action == underlying_action
                 && interaction.state == InteractionState::Pending
         });
-        let created_at = Instant::now();
+        let created_at = facets_clock_entropy::monotonic_now();
         let interaction = BridgeInteractionRecord {
             id: id.clone(),
             kind,
@@ -146,7 +146,7 @@ impl InteractionStore {
     }
 
     pub fn expire_due(&self) -> usize {
-        let now = Instant::now();
+        let now = facets_clock_entropy::monotonic_now();
         let mut count = 0;
         for interaction in self
             .interactions

@@ -208,7 +208,7 @@ impl<H: crate::identity::IdentityRuntimeHost + ?Sized> crate::identity::RuntimeI
                             authority_generation: verified.authority_generation,
                             trust_source: facets_store::TrustPinSource::ProviderAsserted,
                             provenance: facets_store::TrustPinProvenance {
-                                timestamp_unix_ms: facets_sync::positive_unix_time_ms()
+                                timestamp_unix_ms: facets_clock_entropy::positive_unix_time_ms()
                                     .unwrap_or(1),
                                 originating_flow: "joined-space-member".to_string(),
                                 evidence_artifact: assertion_bytes.clone(),

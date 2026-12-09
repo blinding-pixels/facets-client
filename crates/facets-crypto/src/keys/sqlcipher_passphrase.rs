@@ -1,5 +1,4 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
-use rand_core::{OsRng, RngCore};
 use zeroize::Zeroizing;
 
 use crate::vault::LocalRootDerivation;
@@ -43,7 +42,7 @@ const SQLCIPHER_BOOTSTRAP_SECRET_BYTES: usize = 32;
 
 pub fn generate_sqlcipher_bootstrap_passphrase() -> Zeroizing<String> {
     let mut secret = Zeroizing::new([0_u8; SQLCIPHER_BOOTSTRAP_SECRET_BYTES]);
-    OsRng.fill_bytes(secret.as_mut());
+    facets_clock_entropy::fill_bytes(secret.as_mut());
     Zeroizing::new(URL_SAFE_NO_PAD.encode(secret.as_ref()))
 }
 

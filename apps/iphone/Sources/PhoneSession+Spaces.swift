@@ -52,9 +52,15 @@ extension PhoneSession {
         }.value
     }
 
-    func reorderProjects(in spaceId: String, to ids: [String]) async -> ReorderSpaceProjectsResponseDto? {
+    func reorderProjects(in spaceId: String, to ids: [String]) async -> SpaceProjectMutationResponseDto? {
         await read(or: "Project reorder is unavailable.", reloads: true) {
             try await host.facetsSpacesReorderProjects(request: .init(spaceId: spaceId, orderedProjectIds: ids))
+        }.value
+    }
+
+    func deleteProject(_ projectId: String, in spaceId: String) async -> SpaceProjectMutationResponseDto? {
+        await read(or: "Project deletion is unavailable.", reloads: true) {
+            try await host.facetsSpacesDeleteProject(request: .init(spaceId: spaceId, projectId: projectId))
         }.value
     }
 
@@ -70,7 +76,7 @@ extension PhoneSession {
         }.value
     }
 
-    func forgetSpace(_ spaceId: String, mutationId: String) async -> ForgetSpaceResponseDto? {
+    func forgetSpace(_ spaceId: String, mutationId: String) async -> SpaceProjectMutationResponseDto? {
         await read(or: "Facets couldn't remove this Space.", reloads: true) {
             try await host.facetsSpacesForgetSpace(request: .init(spaceId: spaceId, clientMutationId: mutationId))
         }.value

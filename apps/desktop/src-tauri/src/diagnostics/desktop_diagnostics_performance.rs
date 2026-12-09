@@ -17,7 +17,7 @@ impl<T: specta::Type> specta::Type for MeasuredResponse<T> {
 #[cfg(feature = "perf-observers")]
 impl<T: tauri::ipc::IpcResponse> tauri::ipc::IpcResponse for MeasuredResponse<T> {
     fn body(self) -> tauri::Result<tauri::ipc::InvokeResponseBody> {
-        let started = std::time::Instant::now();
+        let started = facets_clock_entropy::monotonic_now();
         let payload = self.value.body();
         let elapsed = started.elapsed();
         self.measurement.record_serialization(

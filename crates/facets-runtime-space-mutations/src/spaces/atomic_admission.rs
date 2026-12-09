@@ -86,9 +86,7 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
             .map(|head| head.relay_sequence)
             .filter(|relay_sequence| *relay_sequence != u64::MAX)
             .ok_or(InviteAdmissionRefusal::RelaySettlementInvalid)?;
-        let now_unix_ms = self
-            .host
-            .now_unix_ms()
+        let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)?;
         let mut prepared = self
             .host
@@ -321,7 +319,8 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
     pub fn admission_lease_send_check(&self, client_mutation_id: &str) -> AdmissionLeaseSendCheck {
         let Some(received_at) = self
             .host
-            .spaces_admission_lease_received_at(client_mutation_id)
+            .spaces_epoch_owner()
+            .epoch_granted_at(client_mutation_id)
         else {
             return AdmissionLeaseSendCheck::Lapsed;
         };
@@ -423,8 +422,12 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                 );
             })?;
         drop(store);
-        self.host
-            .spaces_clear_admission_lease(&admission.client_mutation_id);
+        self.host.spaces_epoch_owner().release_epoch_of_change(
+            self.store,
+            self.diagnostics,
+            &admission.client_mutation_id,
+            facets_runtime_foundation::SpaceEpochRelease::LetGo,
+        );
         Ok(discarded)
     }
 
@@ -434,9 +437,26 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
         reason: &InviteAdmissionRefusal,
     ) -> Result<(), InviteAdmissionRefusal> {
         if *reason == InviteAdmissionRefusal::Relay(facets_sync::RelayErrorClass::AdmissionFrozen) {
-            let now_unix_ms = facets_sync::positive_unix_time_ms()
+            let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()
                 .ok_or(InviteAdmissionRefusal::SystemTimeUnavailable)?;
-            self.store
+            let change = self
+                .store
+                .main_store_handle_lock_or_record_unavailable(self.diagnostics)
+                .and_then(|mut store| {
+                    store.load_space_membership_epoch_transition_candidate(reconciliation_job_id)
+                })
+                .inspect_err(|error| {
+                    self.diagnostics.record_store_error_causes(
+                        facets_runtime_foundation::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                        error,
+                    );
+                })
+                .map_err(|error| {
+                    InviteAdmissionRefusal::from(RuntimeStoreAccessError::Store(error))
+                })?
+                .and_then(|candidate| candidate.admission_candidate)
+                .map(|admission| admission.client_mutation_id);
+            let discarded = self.store
                 .main_store_handle_lock()
                 .map_err(|error| {
                     self.diagnostics
@@ -464,6 +484,14 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
                         );
                     InviteAdmissionRefusal::StoreUnavailable
                 })?;
+            if let (true, Some(change)) = (discarded, change) {
+                self.host.spaces_epoch_owner().release_epoch_of_change(
+                    self.store,
+                    self.diagnostics,
+                    &change,
+                    facets_runtime_foundation::SpaceEpochRelease::LetGo,
+                );
+            }
             return Ok(());
         }
         if reason.refused_after_duplicate_lookup() {

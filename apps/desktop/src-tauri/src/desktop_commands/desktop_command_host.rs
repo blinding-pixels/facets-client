@@ -50,7 +50,7 @@ impl facets_ipc::MembershipMutationHost for DesktopCommandHost {
 
     fn publish_local_change(&self) {
         let app = self.app.clone();
-        tauri::async_runtime::spawn(async move {
+        facets_sync::launch(async move {
             if let Err(reason) = crate::hosts::sync_runtime_to_host_with_refresh_async(
                 &app,
                 facets_host::RuntimeRefresh::from_surfaces([
@@ -167,7 +167,7 @@ impl facets_host::CommandHost for DesktopCommandHost {
     ) -> Result<facets_host::NativeManualVerificationOutcome, ()> {
         let runtime = self.app.state::<facets_runtime::FacetsRuntime>();
         let diagnostics = runtime.runtime_diagnostics_recorder();
-        tauri::async_runtime::spawn_blocking(crate::diagnostics::store_worker(move || {
+        facets_sync::run_blocking(crate::diagnostics::store_worker(move || {
             crate::native::run_native_manual_verification_flow(
                 native_display,
                 cancel_epoch,
@@ -176,7 +176,7 @@ impl facets_host::CommandHost for DesktopCommandHost {
         }))
         .await
         .map_err(|error| {
-            DesktopCommandError::record_tauri_failure(
+            DesktopCommandError::record_join_failure(
                 &runtime,
                 facets_runtime::RuntimeDiagnosticErrorClass::DESKTOP_MANUAL_VERIFICATION_WORKER,
                 &error,
@@ -243,11 +243,11 @@ impl facets_host::CommandHost for DesktopCommandHost {
     }
 
     fn spawn_background(&self, work: impl FnOnce() + Send + 'static) {
-        tauri::async_runtime::spawn_blocking(work);
+        facets_sync::run_blocking(work);
     }
 
     fn spawn_async(&self, work: impl std::future::Future<Output = ()> + Send + 'static) {
-        tauri::async_runtime::spawn(work);
+        facets_sync::launch(work);
     }
 
     async fn run_blocking<T: Send + 'static>(
@@ -257,10 +257,10 @@ impl facets_host::CommandHost for DesktopCommandHost {
         work: impl FnOnce(Self) -> T + Send + 'static,
     ) -> Result<T, facets_runtime::TaskFailure> {
         let host = self.clone();
-        tauri::async_runtime::spawn_blocking(crate::diagnostics::store_worker(move || work(host)))
+        facets_sync::run_blocking(crate::diagnostics::store_worker(move || work(host)))
             .await
             .map_err(|error| {
-                let failure = DesktopCommandError::from_tauri_error(&error);
+                let failure = DesktopCommandError::from_join_error(&error);
                 self.app
                     .state::<facets_runtime::FacetsRuntime>()
                     .runtime_diagnostics_recorder()

@@ -8,9 +8,9 @@ import {
   type CreateProjectResponseDto,
   type CreateSpaceRequestDto,
   type CreateSpaceResponseDto,
+  type DeleteProjectRequestDto,
   type DeleteSpaceRequestDto,
   type ForgetSpaceRequestDto,
-  type ForgetSpaceResponseDto,
   type InviteSpaceMemberRequestDto,
   type OpenSpaceBillingRequestDto,
   type OpenSpaceBillingResponseDto,
@@ -25,7 +25,7 @@ import {
   type RetryMembershipActionRequestDto,
   type UpdateSpaceMemberRoleRequestDto,
   type ReorderSpaceProjectsRequestDto,
-  type ReorderSpaceProjectsResponseDto,
+  type SpaceProjectMutationResponseDto,
   type SpaceMembershipMutationResultDto
 } from "@facets/contracts";
 import type { FacetsIpcTransport } from "../ipc";
@@ -37,9 +37,10 @@ export interface SpacesAdapter {
   queryOwnMemberReturns: (request: QueryOwnMemberReturnRequestsRequestDto) => Promise<QueryOwnMemberReturnRequestsResponseDto>;
   createSpace: (request: CreateSpaceRequestDto) => Promise<CreateSpaceResponseDto>;
   createProject: (request: CreateProjectRequestDto) => Promise<CreateProjectResponseDto>;
-  reorderProjects: (request: ReorderSpaceProjectsRequestDto) => Promise<ReorderSpaceProjectsResponseDto>;
+  reorderProjects: (request: ReorderSpaceProjectsRequestDto) => Promise<SpaceProjectMutationResponseDto>;
+  deleteProject: (request: DeleteProjectRequestDto) => Promise<SpaceProjectMutationResponseDto>;
   deleteSpace: (request: DeleteSpaceRequestDto) => Promise<SpaceMembershipMutationResultDto>;
-  forgetSpace: (request: ForgetSpaceRequestDto) => Promise<ForgetSpaceResponseDto>;
+  forgetSpace: (request: ForgetSpaceRequestDto) => Promise<SpaceProjectMutationResponseDto>;
   openSpace: (request: OpenSpaceRequestDto) => Promise<BackendCommandDto>;
   openPaidBilling: (request: OpenSpaceBillingRequestDto) => Promise<OpenSpaceBillingResponseDto>;
   queryStorage: (request: QuerySpaceStorageRequestDto) => Promise<QuerySpaceStorageResponseDto>;
@@ -57,6 +58,7 @@ export const createSpacesAdapter = (ipc: FacetsIpcTransport): SpacesAdapter => (
   createSpace: (request) => ipc.send(FACETS_SPACES_COMMANDS.createSpace, { request }),
   createProject: (request) => ipc.send(FACETS_SPACES_COMMANDS.createProject, { request }),
   reorderProjects: (request) => ipc.send(FACETS_SPACES_COMMANDS.reorderProjects, { request }),
+  deleteProject: (request) => ipc.send(FACETS_SPACES_COMMANDS.deleteProject, { request }),
   deleteSpace: (request) => ipc.send(FACETS_SPACES_COMMANDS.deleteSpace, { request }),
   forgetSpace: (request) => ipc.send(FACETS_SPACES_COMMANDS.forgetSpace, { request }),
   openSpace: (request) => ipc.send(FACETS_SPACES_COMMANDS.openSpace, { request }),

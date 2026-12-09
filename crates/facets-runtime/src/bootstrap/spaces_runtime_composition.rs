@@ -142,12 +142,8 @@ impl SpacesRuntimeHost for FacetsRuntime {
     ) -> Result<(), facets_runtime_foundation::FreshProofRequired> {
         self.recovery_phrase_sessions.consume_fresh_proof(proof)
     }
-    fn spaces_admission_lease_received_at(&self, mutation: &str) -> Option<std::time::Instant> {
-        self.invite_orchestration.admission_lease_grant(mutation)
-    }
-    fn spaces_clear_admission_lease(&self, mutation: &str) {
-        self.invite_orchestration
-            .clear_admission_lease_grant(mutation)
+    fn spaces_epoch_owner(&self) -> &facets_runtime_foundation::SpaceEpochOwner {
+        &self.space_epoch_owner
     }
     fn spaces_upload_join_bundle_parts(
         &self,
@@ -714,7 +710,7 @@ impl crate::spaces::SpacesMembershipRecoveryHost for crate::FacetsRuntime {
             .invites()
             .invite_relay_package_upload_worker_for_sync_progress()?;
         Ok(
-            tokio::task::spawn_blocking(crate::LocalBridgeDispatchAuthority::capture_current(
+            facets_sync::run_blocking(crate::LocalBridgeDispatchAuthority::capture_current(
                 move || {
                     worker.drain_one_scoped_invite_relay_package_upload_for_sync_progress(
                         &mut transport,

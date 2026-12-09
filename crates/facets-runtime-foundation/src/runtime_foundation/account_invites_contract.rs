@@ -257,7 +257,10 @@ impl super::account_sealed_record_contract::AccountRecordContents for AccountInv
         facets_crypto::AccountSealedRecordKind::Invites;
 
     fn union(&self, other: &Self) -> Self {
-        self.union_at(other, facets_sync::positive_unix_time_ms().unwrap_or(0))
+        self.union_at(
+            other,
+            facets_clock_entropy::positive_unix_time_ms().unwrap_or(0),
+        )
     }
 
     fn encode(&self) -> Result<Vec<u8>, serde_json::Error> {

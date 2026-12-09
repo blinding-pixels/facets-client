@@ -5,7 +5,6 @@ use aes_gcm::{
     aead::{Aead, KeyInit, Payload},
     Aes256Gcm, Nonce,
 };
-use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
@@ -505,7 +504,7 @@ fn seal_vault_backup_envelope_with_key(
         Aes256Gcm::new_from_slice(key.as_ref()).map_err(map_cipher_initialization_error)?;
     key.zeroize();
     let mut nonce = [0_u8; VAULT_BACKUP_NONCE_LEN];
-    OsRng.fill_bytes(&mut nonce);
+    facets_clock_entropy::fill_bytes(&mut nonce);
     let mut header = VaultBackupEnvelopeHeader {
         facets_backup_envelope_version: VAULT_BACKUP_ENVELOPE_VERSION,
         backup_id: request.backup_id,
@@ -583,7 +582,7 @@ fn wrap_backup_root(
         Aes256Gcm::new_from_slice(key.as_ref()).map_err(map_cipher_initialization_error)?;
     key.zeroize();
     let mut nonce = [0_u8; VAULT_BACKUP_NONCE_LEN];
-    OsRng.fill_bytes(&mut nonce);
+    facets_clock_entropy::fill_bytes(&mut nonce);
     let aad = backup_root_wrap_aad(context, kind);
     let ciphertext = cipher
         .encrypt(

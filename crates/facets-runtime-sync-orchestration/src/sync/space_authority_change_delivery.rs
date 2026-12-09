@@ -754,7 +754,7 @@ impl<H: super::SyncAuthorityProgressionHost> super::RuntimeSyncAuthorityProgress
                     Some(relay_cutoff),
                     removes_this_device,
                     live_generation,
-                    facets_sync::positive_unix_time_ms().ok_or(MlsArtifactReceiveError::Store(
+                    facets_clock_entropy::positive_unix_time_ms().ok_or(MlsArtifactReceiveError::Store(
                         StoreError::NumericRange { field: facets_store::StoreNumericField::SyncSpaceAuthorityChangeDeliveryReplayLanePageTowardRemovalCutoffAsyncCheckClock, prior_cause: None }.into(),
                     ))?,
                     crate::sync::protocol_cycle::RuntimeSyncAuthorityGrantSource::Persisted,

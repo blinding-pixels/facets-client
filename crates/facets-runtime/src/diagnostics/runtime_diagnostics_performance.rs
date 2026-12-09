@@ -26,7 +26,7 @@ impl ReadMeasurement {
         Self {
             sink,
             command,
-            started: Instant::now(),
+            started: facets_clock_entropy::monotonic_now(),
             store: facets_store::StoreCallCapture::default(),
             completed: false,
         }

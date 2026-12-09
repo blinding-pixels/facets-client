@@ -19,7 +19,6 @@ use facets_sync::{
     },
     HttpRelayClient, RelayErrorCode,
 };
-use rand_core::{OsRng, RngCore};
 
 use crate::runtime_foundation::command_status::LocalRuntimeState;
 use crate::{RuntimeAccountRecoveryFailure, RuntimeLockedBootstrapLifecycle};
@@ -40,7 +39,7 @@ pub struct RuntimeAccountRecoveryLinkSession {
 
 impl RuntimeAccountRecoveryLinkSession {
     pub fn create(website_base_url: Option<&str>) -> Result<Self, RuntimeAccountRecoveryFailure> {
-        let now = facets_sync::positive_unix_time_ms()
+        let now = facets_clock_entropy::positive_unix_time_ms()
             .and_then(|unix_ms| match i64::try_from(unix_ms / 1_000) {
                 Ok(seconds) => Some(seconds),
                 Err(std::num::TryFromIntError { .. }) => None,
@@ -49,9 +48,11 @@ impl RuntimeAccountRecoveryLinkSession {
         let challenge_id = format!("vbak_link_{}", uuid::Uuid::new_v4());
         let challenge_nonce = super::link::random_url_token(32);
         let mut random = [0_u8; 4];
-        OsRng
-            .try_fill_bytes(&mut random)
-            .map_err(|rand_core::Error { .. }| RuntimeAccountRecoveryFailure::EntropyUnavailable)?;
+        facets_clock_entropy::try_fill_bytes(&mut random).map_err(
+            |facets_clock_entropy::EntropyUnavailable| {
+                RuntimeAccountRecoveryFailure::EntropyUnavailable
+            },
+        )?;
         let short_code = format!("{:06}", u32::from_le_bytes(random) % 1_000_000);
         let expires_at_epoch_seconds = now + VAULT_BACKUP_RECOVERY_LINK_TTL_SECONDS;
         let expires_at = expires_at_epoch_seconds.to_string();
@@ -137,7 +138,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         &self,
         session: &RuntimeAccountRecoveryLinkSession,
     ) -> Result<Option<HttpRelayClient>, RuntimeAccountRecoveryFailure> {
-        let now = facets_sync::positive_unix_time_ms()
+        let now = facets_clock_entropy::positive_unix_time_ms()
             .and_then(|unix_ms| match i64::try_from(unix_ms / 1_000) {
                 Ok(seconds) => Some(seconds),
                 Err(std::num::TryFromIntError { .. }) => None,

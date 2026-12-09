@@ -558,7 +558,7 @@ fn upload_presentation(
         None => {
             let retry_scheduled = upload_job
                 .and_then(|job| job.next_retry_after_unix_ms)
-                .zip(facets_sync::positive_unix_time_ms())
+                .zip(facets_clock_entropy::positive_unix_time_ms())
                 .is_some_and(|(retry_at, now)| retry_at > now);
             if durable_upload_state == FileUploadDurabilityState::Retryable && retry_scheduled {
                 (FileUploadDurabilityState::Retryable, None)

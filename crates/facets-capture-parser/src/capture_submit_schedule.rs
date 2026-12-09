@@ -593,7 +593,7 @@ fn now_from_request(
         Some(value) => parse_rfc3339(value, observe_schedule_failure)
             .map(|now| now.with_timezone(&Utc))
             .ok_or(CaptureScheduleError::TimestampInvalid),
-        None => Ok(DateTime::<Utc>::from(facets_sync::system_time_now())),
+        None => Ok(DateTime::<Utc>::from(facets_clock_entropy::wall_now())),
     }
 }
 

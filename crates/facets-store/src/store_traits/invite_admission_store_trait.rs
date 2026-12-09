@@ -182,6 +182,11 @@ pub trait InviteAdmissionStore: SpaceCapabilityStore + Send {
         now_unix_ms: u64,
     ) -> Result<(), StoreError>;
 
+    fn owe_invite_relay_package_uploads_awaiting_recipient(
+        &mut self,
+        now_unix_ms: u64,
+    ) -> Result<(), StoreError>;
+
     fn mark_invite_relay_package_upload_terminal_failure(
         &mut self,
         upload_id: &str,

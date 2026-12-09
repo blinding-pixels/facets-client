@@ -49,6 +49,8 @@ pub struct InviteEnvelopePackageUploadRequest {
     pub recipient_authority_generation: Option<u64>,
     pub recipient_assertion_sha256: Option<String>,
     pub package_bytes_base64: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inviter_wake_address: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -287,6 +289,7 @@ mod tests {
                 recipient_authority_generation: Some(7),
                 recipient_assertion_sha256: Some("a".repeat(64)),
                 package_bytes_base64: "cGFja2FnZQ==".to_string(),
+                inviter_wake_address: None,
             },
             json!({
                 "envelopeId": "envelope-a",

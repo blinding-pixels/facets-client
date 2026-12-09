@@ -146,6 +146,7 @@ pub struct InviteRelayPackageUploadWorker {
     verifier: Arc<dyn super::InviteRecipientIdentityVerifier>,
     open_seat_label: fn(&[u8], &RuntimeDiagnosticsRecorder) -> Result<String, String>,
     inviter_push_wake: Arc<dyn Fn(String) + Send + Sync>,
+    inviter_wake_address: Option<String>,
     diagnostics: Arc<RuntimeDiagnosticsRecorder>,
 }
 
@@ -406,7 +407,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 };
             }
         }
-        let Some(now_unix_ms) = self.host.now_unix_ms() else {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return unissued(
                 state_snapshot,
                 SyncGateRefusal::Security(SecurityFailureCode::SystemTimeUnavailable),
@@ -870,7 +871,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             configured.cloud_session_fence,
             relay,
         );
-        let now_unix_ms = match self.host.now_unix_ms() {
+        let now_unix_ms = match facets_clock_entropy::positive_unix_time_ms() {
             Some(now) => now,
             None => {
                 return RuntimeCommandReport::unavailable(
@@ -907,7 +908,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
     ) where
         T: InvitePackageRelayTransport<Error = facets_sync::RelayClientError> + ?Sized,
     {
-        let Some(now_unix_ms) = self.host.now_unix_ms() else {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             self.diagnostics.record_runtime_operation_error(
                 crate::diagnostics::RuntimeOperationErrorDiagnostic::local(
                     crate::RuntimeDiagnosticStage::INVITE_ISSUANCE_ADMISSION,
@@ -991,6 +992,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
             verifier: self.host.invite_recipient_identity_verifier(),
             open_seat_label: self.host.delivered_invite_open_seat_label(),
             inviter_push_wake: self.host.inviter_push_wake(),
+            inviter_wake_address: self.host.own_push_wake_address(),
             diagnostics: Arc::clone(self.diagnostics),
         })
     }
@@ -1506,6 +1508,7 @@ impl InviteRelayPackageUploadWorker {
                 recipient_facets_account_id: Some(verified.facets_account_id.clone()),
                 recipient_authority_generation: Some(verified.authority_generation),
                 recipient_assertion_sha256: Some(recipient_assertion_sha256),
+                inviter_wake_address: None,
             })
             .map(|_| ())
     }
@@ -1578,6 +1581,7 @@ impl InviteRelayPackageUploadWorker {
                             recipient_facets_account_id: None,
                             recipient_authority_generation: None,
                             recipient_assertion_sha256: None,
+                            inviter_wake_address: self.inviter_wake_address.clone(),
                         },
                     )?;
                 }
@@ -1603,6 +1607,7 @@ impl InviteRelayPackageUploadWorker {
                             recipient_facets_account_id: None,
                             recipient_authority_generation: None,
                             recipient_assertion_sha256: None,
+                            inviter_wake_address: None,
                         },
                     )?;
                     return Ok(InviteRelaySubmitOutcome::Accepted(None));

@@ -18,6 +18,9 @@ struct NotificationWords {
             title = "Membership change was not applied"
             summary = "Your membership change was not applied. Review the current members, then try again."
             retryActionId = notification.entityId
+        case .spaceInviteReceived:
+            let inviter = text(fields.memberName) ?? "Someone"
+            (title, summary) = ("New Space invite", "\(inviter) invited you to \(text(fields.displaySpaceName) ?? "a Space").")
         case .spaceInviteAccepted:
             (title, summary) = ("Invite accepted", "\(space) will open once your invite is confirmed.")
         case .spaceInviteProcessed:
@@ -71,11 +74,12 @@ struct NotificationsScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showAll = false
     @State private var alertsOff = false
+    @State private var path: [Destination] = []
 
     var body: some View {
         let shown = session.today.notifications.filter { showAll || $0.readAt == nil }
         let unread = session.today.notifications.count { $0.readAt == nil }
-        NavigationStack {
+        NavigationStack(path: $path) {
             FacetsList {
                 Picker("Notification filter", selection: $showAll) {
                     Text("Unread").tag(false)
@@ -93,6 +97,7 @@ struct NotificationsScreen: View {
             .navigationTitle("Notifications")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Destination.self) { DestinationView(session: session, destination: $0) }
+            .environment(\.openPlace) { path.append($0) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }.accessibilityLabel("Close notifications")
@@ -114,6 +119,7 @@ struct NotificationsScreen: View {
 struct NotificationRow: View {
     @ObservedObject var session: PhoneSession
     let notification: HomeReadModelNotificationDto
+    @Environment(\.openPlace) private var openPlace
     @State private var busy = false
     @State private var status: String?
     @Environment(\.times) private var times
@@ -131,8 +137,16 @@ struct NotificationRow: View {
                     Button("Try again") { Task { await retry(actionId, in: spaceId) } }
                         .accessibilityLabel("Try again: \(words.title)")
                 } else if let destination = words.destination {
-                    NavigationLink("Open", value: destination)
-                        .accessibilityLabel("Open: \(words.title)")
+                    Button("Open") {
+                        openPlace(destination)
+                        if !read { Task { await markRead() } }
+                    }
+                    .accessibilityLabel("Open: \(words.title)")
+                } else if notification.reason == .spaceInviteReceived {
+                    NavigationLink("Open") {
+                        ReceivedInvitesScreen(session: session).task { if !read { await markRead() } }
+                    }
+                    .accessibilityLabel("Open: \(words.title)")
                 }
                 if !read {
                     Button(busy ? "Marking read" : "Mark read") { Task { await markRead() } }

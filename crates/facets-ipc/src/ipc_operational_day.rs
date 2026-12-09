@@ -155,7 +155,7 @@ pub fn load_space_operational_day(
         }
     };
     let zone: chrono_tz::Tz = time_zone.parse().unwrap_or(chrono_tz::UTC);
-    let now: DateTime<Utc> = facets_sync::system_time_now().into();
+    let now: DateTime<Utc> = facets_clock_entropy::wall_now().into();
     let clock = DayReading {
         runtime,
         zone,

@@ -190,7 +190,7 @@ pub(crate) fn save_space_authority_record_in_connection(
     record: NewSpaceAuthorityRecord,
 ) -> Result<StoredSpaceAuthorityRecord, StoreError> {
     validate_new_space_authority_record(&record)?;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesSpaceAuthoritySqlSaveSpaceAuthorityRecordInConnectionCheckClock, prior_cause: None })?;
     let key_space_id = record.space_id.clone();
     let existing = load_space_authority_record_from_connection(connection, &key_space_id)?;
@@ -457,7 +457,7 @@ pub(crate) fn save_space_member_authority_record_in_connection(
     }
     let key_space_id = record.space_id.clone();
     let key_participant_id = record.participant_id.clone();
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesSpaceAuthoritySqlSaveSpaceMemberAuthorityRecordInConnectionCheckClock, prior_cause: None })?;
     let existing = load_space_member_authority_record_from_connection(
         connection,
@@ -599,7 +599,7 @@ pub(crate) fn record_pre_admitted_space_member_deadline_in_connection(
 ) -> Result<bool, StoreError> {
     validate_space_id(space_id)?;
     crate::validate_participant_id(participant_id)?;
-    let settled_at_unix_ms = facets_sync::positive_unix_time_ms()
+    let settled_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
         .ok_or(StoreError::NumericRange {
         field:
             crate::StoreNumericField::SpacesSpaceAuthoritySqlRecordPreAdmittedSpaceMemberDeadlineInConnectionCheckClock, prior_cause: None })?;
@@ -866,7 +866,7 @@ pub(crate) fn save_space_device_authority_record_in_connection(
     let key_participant_id = record.participant_id.clone();
     let key_device_id = record.device_id.clone();
     let key_admitted_at_epoch = record.admitted_at_epoch;
-    let now_unix_ms = facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
         field: crate::StoreNumericField::SpacesSpaceAuthoritySqlSaveSpaceDeviceAuthorityRecordInConnectionCheckClock, prior_cause: None })?;
     let existing = load_space_device_authority_grant_from_connection(
         connection,

@@ -148,8 +148,10 @@ impl<H: SpacesRuntimeHost + ?Sized> RuntimeSpaces<'_, H> {
             OwnEntryDue::RetireDevice(prior_device_id) => {
                 self.retire_removed_device(&space_id, &prior_device_id)
             }
-            OwnEntryDue::WriteProfileKey => self
-                .refresh_space_device_key(&space_id, self.host.now_unix_ms().unwrap_or_default()),
+            OwnEntryDue::WriteProfileKey => self.refresh_space_device_key(
+                &space_id,
+                facets_clock_entropy::positive_unix_time_ms().unwrap_or_default(),
+            ),
         };
         match outcome {
             Ok(_) => true,

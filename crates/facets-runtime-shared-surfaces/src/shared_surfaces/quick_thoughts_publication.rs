@@ -15,10 +15,8 @@ impl<H: SharedSurfacesRuntimeHost + ?Sized> RuntimeSharedSurfaces<'_, H> {
     where
         T: AsyncMembershipReconciliationTransport + ?Sized,
     {
-        if self.authority.required_account_binding().is_err() {
-            return Ok(AccountRecordPublished::Settled);
-        }
-        facets_runtime_foundation::publish_account_record(
+        facets_runtime_foundation::publish_own_account_record(
+            &self.authority,
             &QuickThoughtsPublication(self),
             self.host,
             self.diagnostics,

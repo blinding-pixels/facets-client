@@ -235,7 +235,7 @@ impl Drop for FileUploadClaim<'_> {
 impl FileUploadTransfer {
     pub(super) fn record_sent(&self, bytes: u64) -> bool {
         self.sent_bytes.fetch_add(bytes, Ordering::AcqRel);
-        let Some(now_unix_ms) = facets_sync::positive_unix_time_ms() else {
+        let Some(now_unix_ms) = facets_clock_entropy::positive_unix_time_ms() else {
             return false;
         };
         let last_notice = &self.progress_notice_unix_ms;

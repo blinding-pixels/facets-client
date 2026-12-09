@@ -60,7 +60,7 @@ pub struct RuntimeAuthorityCore {
 const REFUSED_CLOSE_RETRY: std::time::Duration = std::time::Duration::from_secs(5);
 
 impl RuntimeAuthorityCore {
-    pub fn new(waits: crate::runtime_foundation::runtime_wait_clock::RuntimeWaits) -> Self {
+    pub fn new() -> Self {
         Self {
             state: Mutex::new(LocalRuntimeState::Locked),
             authority_generation: std::sync::atomic::AtomicU64::new(0),
@@ -69,7 +69,7 @@ impl RuntimeAuthorityCore {
             startup_unavailable_reason: None,
             lock_renewal_permit: std::sync::atomic::AtomicBool::new(false),
             background_work_kept_behind_lock: std::sync::atomic::AtomicBool::new(false),
-            teardown_gate: Arc::new(crate::runtime_authority::TeardownGate::new(waits)),
+            teardown_gate: Arc::new(crate::runtime_authority::TeardownGate::default()),
             account_binding: Mutex::new(None),
             runtime_selection: Mutex::new(RuntimeSelectionState::default()),
         }
@@ -303,7 +303,7 @@ impl RuntimeAuthorityCore {
             {
                 return;
             }
-            tokio::time::sleep(REFUSED_CLOSE_RETRY).await;
+            facets_clock_entropy::sleep(REFUSED_CLOSE_RETRY).await;
         }
     }
 
@@ -541,7 +541,7 @@ impl RuntimeAuthorityCore {
 
 impl Default for RuntimeAuthorityCore {
     fn default() -> Self {
-        Self::new(Default::default())
+        Self::new()
     }
 }
 

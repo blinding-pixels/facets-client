@@ -173,7 +173,7 @@ impl IdentityInviteEnvelopeAdmissionLookup {
     pub fn lookup(
         &self,
         config: facets_sync::RelayClientConfig,
-        client: std::sync::Arc<reqwest::blocking::Client>,
+        client: std::sync::Arc<facets_sync::BlockingRelayHttp>,
         headers: &facets_sync::RelayControlPlaneHeaders,
         envelope_id: &str,
         diagnostics: std::sync::Arc<crate::RuntimeDiagnosticsRecorder>,

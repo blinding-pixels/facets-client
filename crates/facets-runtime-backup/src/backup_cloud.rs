@@ -541,7 +541,7 @@ impl<H: BackupRuntimeHost + ?Sized> RuntimeBackup<'_, H> {
             (Ok(completion), Ok(())) => {
                 self.record_cloud_backup_observation(
                     Some(&completion),
-                    facets_sync::positive_unix_time_ms().unwrap_or(created_at_unix_ms),
+                    facets_clock_entropy::positive_unix_time_ms().unwrap_or(created_at_unix_ms),
                 );
                 Ok(completion)
             }

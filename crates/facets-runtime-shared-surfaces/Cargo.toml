@@ -15,6 +15,7 @@ alpha-diagnostics = []
 test-support = ["facets-runtime-foundation/test-support"]
 
 [dependencies]
+facets-clock-entropy = { path = "../facets-clock-entropy" }
 facets-runtime-foundation = { path = "../facets-runtime-foundation" }
 facets-capture-parser = { path = "../facets-capture-parser" }
 facets-crypto = { path = "../facets-crypto" }

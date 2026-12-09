@@ -38,6 +38,7 @@ pub enum SpaceSyncStepKind {
     GrantlessInvite,
     SpaceDirectory,
     QuickThoughts,
+    Notices,
     DeviceList,
     TrustDecisions,
     AccountInvites,
@@ -71,6 +72,7 @@ impl SpaceSyncStepKind {
             Self::GrantlessInvite => "grantless-invite",
             Self::SpaceDirectory => "space-directory",
             Self::QuickThoughts => "quick-thoughts",
+            Self::Notices => "notices",
             Self::DeviceList => "device-list",
             Self::TrustDecisions => "trust-decisions",
             Self::AccountInvites => "account-invites",
@@ -392,7 +394,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
         } else if probe_owed {
             let step = match provider.product_transport() {
                 Ok(mut provided) => {
-                    let outcome = tokio::time::timeout(
+                    let outcome = facets_clock_entropy::timeout(
                         RecoveryWallBudget::wall_budget(),
                         self.runtime.host.probe_pruned_history_snapshot_async(
                             &mut provided.transport,
@@ -400,7 +402,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                         ),
                     )
                     .await
-                    .inspect_err(|tokio::time::error::Elapsed { .. }| {
+                    .inspect_err(|facets_clock_entropy::Elapsed { .. }| {
                         self.runtime.diagnostics.record_runtime_local_cause(
                             crate::RuntimeDiagnosticStage::PRUNED_HISTORY_PROBE,
                             crate::RuntimeDiagnosticErrorClass::SYNC_SOURCE_PRUNED_PROBE_TIMEOUT,
@@ -421,7 +423,9 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                     let (status, covered) = match &outcome {
                         Ok(Ok(Some(snapshot))) => ("covered", Some(*snapshot)),
                         Ok(Ok(None)) => ("current", None),
-                        Ok(Err(..)) | Err(tokio::time::error::Elapsed { .. }) => ("retrying", None),
+                        Ok(Err(..)) | Err(facets_clock_entropy::Elapsed { .. }) => {
+                            ("retrying", None)
+                        }
                     };
                     self.runtime
                         .diagnostics
@@ -455,7 +459,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                             self.clear_pruned_history_probe_retry(&space.membership.scope_id);
                             SpaceSyncStep::Progressed { follow_up: false }
                         }
-                        Ok(Err(..)) | Err(tokio::time::error::Elapsed { .. }) => {
+                        Ok(Err(..)) | Err(facets_clock_entropy::Elapsed { .. }) => {
                             self.runtime
                                 .sync
                                 .record_lane_history_gap(&space.membership.scope_id);
@@ -480,7 +484,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
         if facts.join_bundle_install_due(now_unix_ms) {
             let step = match provider.product_transport() {
                 Ok(mut provided) => {
-                    let installed = tokio::time::timeout(
+                    let installed = facets_clock_entropy::timeout(
                         RecoveryWallBudget::wall_budget(),
                         self.runtime.host.install_document_join_bundles_async(
                             &mut provided.transport,
@@ -489,7 +493,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                         ),
                     )
                     .await
-                    .inspect_err(|tokio::time::error::Elapsed { .. }| {
+                    .inspect_err(|facets_clock_entropy::Elapsed { .. }| {
                         self.runtime.diagnostics.record_runtime_local_cause(
                             crate::RuntimeDiagnosticStage::DOCUMENT_ADMISSION_PHASE,
                             crate::RuntimeDiagnosticErrorClass::SYNC_SOURCE_JOIN_INSTALL_TIMEOUT,
@@ -515,7 +519,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                         (Ok(None), _) => Some(false),
                         (_, Ok(Ok(report))) => Some(report.publication_unavailable),
                         (_, Ok(Err(..))) => None,
-                        (_, Err(tokio::time::error::Elapsed { .. })) => self
+                        (_, Err(facets_clock_entropy::Elapsed { .. })) => self
                             .runtime
                             .host
                             .document_join_publication_overdue(
@@ -850,7 +854,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
         let mut catch_up_waiting = false;
         let mut unfinished = None;
         if let LaneExchangeOutcome::AuthorityCatchupRequired(cycle) = &mut outcome {
-            let catch_up = tokio::time::timeout(
+            let catch_up = facets_clock_entropy::timeout(
                 RecoveryWallBudget::wall_budget(),
                 self.runtime.host.complete_required_authority_catchup_for_sync_progress_with_transport_within_async(
                     &mut provided.transport,
@@ -890,7 +894,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                     None
                 }
                 Ok(Err(handoff)) => Some(handoff),
-                Err(tokio::time::error::Elapsed { .. }) => {
+                Err(facets_clock_entropy::Elapsed { .. }) => {
                     super::record_sync_progress_fixed_cause(
                         &self.runtime,
                         crate::RuntimeDiagnosticStage::SYNC_ORDERED_AUTHORITY_FRONTIER_TIMEOUT,

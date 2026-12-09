@@ -123,6 +123,7 @@ final class PhoneSession: ObservableObject {
     }
 
     func refresh() async {
+        notificationsUndecided = !(await notifications.decided())
         switch await read(onScreen: true, { try await (host.facetsBackendStatus(), host.facetsAccountQueryStatus()) }) {
         case let .failure(unavailable):
             phase = .unavailable(unavailable.words)
@@ -130,7 +131,7 @@ final class PhoneSession: ObservableObject {
             self.backend = backend
             let opened = phase != .ready
             phase = phase(for: status, backend: backend)
-            if phase == .setup(.firstRun(.notifications)), await notifications.decided(), await finishFirstRun(.notifications) { return }
+            if phase == .setup(.firstRun(.notifications)), !notificationsUndecided, await finishFirstRun(.notifications) { return }
             if locks { await loadDeviceSettings() }
             if phase == .ready {
                 if opened { await loadSounds() }
@@ -276,16 +277,10 @@ final class PhoneSession: ObservableObject {
     func linkThisDevice() async {
         busy = true
         defer { busy = false }
-        let result = await read(refusal: { $0.status == .applied ? nil : LinkWords.refusal($0.refusal) }) {
+        await read(refusal: { $0.status == .applied ? nil : LinkWords.refusal($0.refusal) }) {
             try await host.facetsVaultLinkThisDevice()
-        }.value
-        await refresh()
-        if result?.status == .applied, await accountStatus()?.accountLink.state != .linked {
-            let opened = await openSyncLink()
-            if opened?.status != .ready {
-                problem = AccountWords.syncLink(opened?.unavailableReason)
-            }
         }
+        await refresh()
     }
 
     func answerRecoveryPrompt(_ answer: RecoveryPrompt.Answer) {
@@ -353,6 +348,7 @@ final class PhoneSession: ObservableObject {
         if lockTimer.mustUnlockOnReturn() {
             await lock()
         } else if phase == .ready {
+            notificationsUndecided = !(await notifications.decided())
             await read { try await host.appReturned() }
             await loadToday()
         }
@@ -456,7 +452,6 @@ final class PhoneSession: ObservableObject {
         guard let upcoming = await read({ try await self.host.facetsRemindersQueryUpcoming() }).value,
               let settings = await read({ try await self.host.deviceSettings() }).value else { return }
         remindersWontAlert = !(await notifications.replaceAll(with: upcoming.reminders.map(ScheduledReminder.init), show: settings.notificationShow, sound: notificationSound))
-        notificationsUndecided = !(await notifications.decided())
     }
 
     func loadSounds() async {

@@ -549,7 +549,7 @@ RuntimeStoreAccessError::SyncGateFailed {
                 &author_device_id,
             )
             .map_err(RuntimeStoreAccessError::from)?;
-        let issued_at_unix_ms = facets_sync::positive_unix_time_ms()
+        let issued_at_unix_ms = facets_clock_entropy::positive_unix_time_ms()
             .ok_or(RuntimeStoreAccessError::Store(StoreError::NumericRange { field: facets_store::StoreNumericField::MlsEpochAdvanceAuthorRuntimeControlEnvelopeCheckClock, prior_cause: None }))?;
         authority = finish_sync_authority_epoch_advance(authority.authority)
             .inspect_err(|error| {

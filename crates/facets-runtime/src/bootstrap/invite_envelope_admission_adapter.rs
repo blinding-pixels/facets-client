@@ -1,5 +1,5 @@
 pub(crate) struct InviteEnvelopeAdmissionAdapter(
-    std::sync::Arc<reqwest::blocking::Client>,
+    std::sync::Arc<facets_sync::BlockingRelayHttp>,
     std::sync::Arc<crate::RuntimeDiagnosticsRecorder>,
 );
 impl crate::sync::space_membership_mls_artifact_transport::InviteEnvelopeAdmissionLookup

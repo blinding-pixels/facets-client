@@ -127,12 +127,12 @@ impl<H: IdentityRuntimeHost + ?Sized> RuntimeIdentity<'_, H> {
     pub async fn fetch_member_profiles(
         &self,
         now_unix_ms: u64,
-    ) -> Result<bool, facets_sync::RelayClientError> {
+    ) -> Result<Vec<String>, facets_sync::RelayClientError> {
         let Ok(binding) = self.authority.required_account_binding() else {
-            return Ok(false);
+            return Ok(Vec::new());
         };
         let Some(config) = self.host.configured_sessionless_relay_config()? else {
-            return Ok(false);
+            return Ok(Vec::new());
         };
         let due = self
             .store
@@ -144,10 +144,10 @@ impl<H: IdentityRuntimeHost + ?Sized> RuntimeIdentity<'_, H> {
                 )
             });
         let Ok(due) = due else {
-            return Ok(false);
+            return Ok(Vec::new());
         };
         let mut client = self.host.configured_relay_http_client(config)?;
-        let mut changed = false;
+        let mut changed = Vec::new();
         for person in due {
             let key = match ProfileKey::from_bytes(&person.profile_key) {
                 Ok(key) => key,
@@ -162,13 +162,15 @@ impl<H: IdentityRuntimeHost + ?Sized> RuntimeIdentity<'_, H> {
                 }
             };
             if let Some(record) = client.load_profile_record_async(&key.locator()).await? {
-                changed |= self.accept_member_profile(
+                if self.accept_member_profile(
                     &binding.account_id,
                     &person.account_subject,
                     &key,
                     &record,
                     now_unix_ms,
-                );
+                ) {
+                    changed.push(person.account_subject);
+                }
             }
         }
         Ok(changed)

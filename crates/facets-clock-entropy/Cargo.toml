@@ -1,0 +1,24 @@
+[package]
+name = "facets-clock-entropy"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = []
+test-support = []
+
+[dependencies]
+rand_core = { version = "0.6", features = ["getrandom", "std"] }
+rand_core_09 = { package = "rand_core", version = "0.9", features = ["os_rng"] }
+tokio = { version = "1", features = ["time"] }
+
+[lints]
+workspace = true
+
+[package.metadata.facets]
+plumbing-dependencies = ["tokio"]
+sensitive-dependencies = ["rand_core"]

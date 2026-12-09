@@ -26,7 +26,7 @@ pub(crate) fn record_capture_into_space_to_connection(
 ) -> Result<(), StoreError> {
     validate_space_id(space_id)?;
     let captured_at_unix_ms =
-        facets_sync::positive_unix_time_ms().ok_or(StoreError::NumericRange {
+        facets_clock_entropy::positive_unix_time_ms().ok_or(StoreError::NumericRange {
             field: crate::StoreNumericField::SpacesCaptureDefaultSqlRecordCaptureIntoSpaceToConnectionCheckClock, prior_cause: None })?;
     let changed = connection.execute(
         "UPDATE host_space_structure

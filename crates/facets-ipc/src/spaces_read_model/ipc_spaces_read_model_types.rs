@@ -577,6 +577,15 @@ pub struct ReorderSpaceProjectsRequestDto {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct DeleteProjectRequestDto {
+    pub space_id: SpaceId,
+    pub project_id: String,
+}
+
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct OpenSpaceRequestDto {
     pub space_id: SpaceId,
 }
@@ -643,17 +652,7 @@ pub struct CreateProjectResponseDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-pub struct ReorderSpaceProjectsResponseDto {
-    pub status: SpaceProjectMutationStatusDto,
-    pub unavailable_reason: Option<SpaceRefusalReasonDto>,
-    pub denial_reason: Option<SpaceRefusalReasonDto>,
-}
-
-#[cfg_attr(feature = "specta-types", derive(specta::Type))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-pub struct ForgetSpaceResponseDto {
+pub struct SpaceProjectMutationResponseDto {
     pub status: SpaceProjectMutationStatusDto,
     pub unavailable_reason: Option<SpaceRefusalReasonDto>,
     pub denial_reason: Option<SpaceRefusalReasonDto>,

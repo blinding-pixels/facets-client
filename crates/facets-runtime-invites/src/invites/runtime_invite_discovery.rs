@@ -137,7 +137,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
     }
 
     fn delivered_invite_discovery_attempted_at_unix_ms(&self) -> Result<u64, RuntimeCommandReport> {
-        facets_sync::positive_unix_time_ms().ok_or_else(|| {
+        facets_clock_entropy::positive_unix_time_ms().ok_or_else(|| {
             self.diagnostics.record_runtime_local_failure(
                 "invite-discovery",
                 crate::RuntimeDiagnosticStage::DISCOVERY_ATTEMPTED_AT,

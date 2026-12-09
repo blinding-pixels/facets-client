@@ -580,11 +580,12 @@ fn stamp_profile_picture<S: facets_store::AccountRecordContentsStore + ?Sized>(
     store: &mut S,
     picture: Option<&[u8]>,
 ) -> Result<(), facets_store::StoreError> {
-    let now =
-        facets_sync::positive_unix_time_ms().ok_or(facets_store::StoreError::NumericRange {
+    let now = facets_clock_entropy::positive_unix_time_ms().ok_or(
+        facets_store::StoreError::NumericRange {
             field: facets_store::StoreNumericField::ProfileEditCheckClock,
             prior_cause: None,
-        })?;
+        },
+    )?;
     facets_runtime_foundation::ProfileContents::edit_held(store, |held| {
         held.picture = Some(facets_runtime_foundation::Stamped::edit_after(
             held.picture.as_ref(),

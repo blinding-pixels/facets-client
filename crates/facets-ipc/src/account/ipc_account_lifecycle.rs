@@ -856,7 +856,7 @@ fn profile_from_record(
 ) -> Option<ProfileMetadataDto> {
     Some(ProfileMetadataDto {
         first_name: record.profile_first_name.clone()?,
-        last_name: record.profile_last_name.clone()?,
+        last_name: record.profile_last_name.clone().unwrap_or_default(),
         email: record.profile_email.clone(),
         profile_picture_ref: record.profile_picture_ref.clone(),
     })

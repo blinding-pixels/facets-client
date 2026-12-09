@@ -374,7 +374,7 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
                 crate::RuntimeDiagnosticErrorClass::UNLOCK_KEY_BINDING_MISMATCH,
             );
         }
-        let binding_created_at_unix_ms = match facets_sync::positive_unix_time_ms() {
+        let binding_created_at_unix_ms = match facets_clock_entropy::positive_unix_time_ms() {
             Some(value) => value,
             None => {
                 return RuntimeCommandReport::unavailable(

@@ -1,4 +1,3 @@
-use super::relay_refresh_client::cloud_session_http_client;
 use super::{CloudSessionRuntimeHost, RuntimeCloudSession};
 use facets_sync::{RelayClientError, RelayErrorCode, RelayPayloadLimits};
 
@@ -103,7 +102,7 @@ impl<'a, H: CloudSessionRuntimeHost + ?Sized> RuntimeCloudSession<'a, H> {
         let Ok(url) = reqwest::Url::parse(target.completion_url) else {
             return RuntimeSyncLinkCompletion::unavailable("sync-link-url-untrusted");
         };
-        let Ok(client) = cloud_session_http_client() else {
+        let Ok(client) = link_site_http_client() else {
             return RuntimeSyncLinkCompletion::unavailable("sync-link-service-unavailable");
         };
         let response = match client.post(url).json(signed_response).send().await {
@@ -177,4 +176,11 @@ impl<'a, H: CloudSessionRuntimeHost + ?Sized> RuntimeCloudSession<'a, H> {
             Err(reason) => RuntimeSyncLinkCompletion::unavailable(reason),
         }
     }
+}
+
+fn link_site_http_client() -> reqwest::Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .default_headers(facets_sync::relay_client_default_headers())
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
 }
