@@ -3,34 +3,6 @@ use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
 use super::BackgroundDenial;
 
-pub use facets_runtime_foundation::runtime_foundation::background_delivery_contracts::InviteHomeNotificationDetails;
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum ProductHomeNotificationDetails {
-    Invite(InviteHomeNotificationDetails),
-    MembershipRetry { action_id: String },
-    AccountRecovery,
-    LocalSpaceNotice(LocalSpaceNoticeKind),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum LocalSpaceNoticeKind {
-    ConflictingCarrier,
-    LinkedFileDeletedBeforeAttach,
-    MembershipRemovalStuck,
-    InviteNotSent,
-}
-
-impl LocalSpaceNoticeKind {
-    fn reason(self) -> &'static str {
-        match self {
-            Self::ConflictingCarrier => "sync-conflicting-carrier",
-            Self::LinkedFileDeletedBeforeAttach => "file-deleted-before-attach",
-            Self::MembershipRemovalStuck => "membership-removal-stuck",
-            Self::InviteNotSent => "space-invite-not-sent",
-        }
-    }
-}
-
 pub use facets_runtime_foundation::runtime_foundation::background_delivery_contracts::ConflictingCarrierNotificationDetails;
 
 pub(super) fn current_iso_timestamp() -> Result<String, crate::RuntimeDiagnosticErrorClass> {
@@ -69,11 +41,9 @@ pub(super) fn account_notification_row(
     notification_id: &str,
     space_id: Option<&facets_sync::SpaceId>,
     route_path: Option<&str>,
-    title: &str,
-    body: &str,
-    details: &ProductHomeNotificationDetails,
+    notice: &crate::Notice,
 ) -> Result<Option<AccountNotification>, BackgroundDenial> {
-    use crate::RuntimeDiagnosticErrorClass as Class;
+    use crate::{InviteNotice, MemberNotice, Notice, RuntimeDiagnosticErrorClass as Class};
     let refuse = |class: Class| {
         diagnostics.record_runtime_local_failure(
             class.as_str(),
@@ -83,8 +53,22 @@ pub(super) fn account_notification_row(
         );
         BackgroundDenial::Unavailable
     };
-    let (space_id, reason, entity_kind, entity_id, scope, timestamp_class) = match details {
-        ProductHomeNotificationDetails::Invite(_) => {
+    let local = |reason: &'static str| {
+        let notice_key = notification_id
+            .strip_prefix(reason)
+            .and_then(|rest| rest.strip_prefix(':'))
+            .filter(|key| space_id.is_some() && !key.trim().is_empty())
+            .ok_or_else(|| refuse(Class::NOTIFICATION_ENQUEUE_COMMIT_LOCAL_SPACE_ROW_MISSING))?;
+        let timestamp = Class::NOTIFICATION_TIMESTAMP_HOME_LOCAL_SPACE_NOTICE_FAILED;
+        Ok((space_id, reason, reason, notice_key, "local", timestamp))
+    };
+    let (space_id, reason, entity_kind, entity_id, scope, timestamp_class) = match notice {
+        Notice::Invite(InviteNotice::NotSent { .. }) => local("space-invite-not-sent")?,
+        Notice::Member(MemberNotice::RemovalStuck) => local("membership-removal-stuck")?,
+        Notice::FileDeleted { .. } => local("file-deleted-before-attach")?,
+        Notice::SyncConflict => local("sync-conflicting-carrier")?,
+        Notice::AlertNotApplied { .. } | Notice::Unread => return Ok(None),
+        Notice::Invite(_) | Notice::Member(MemberNotice::Joined { .. }) => {
             let Some((reason, invite_id)) = invite_notification_reason(notification_id) else {
                 return Ok(None);
             };
@@ -98,36 +82,34 @@ pub(super) fn account_notification_row(
                 timestamp,
             )
         }
-        ProductHomeNotificationDetails::MembershipRetry { action_id } => {
+        Notice::Member(MemberNotice::ChangeNotApplied { action_id, .. }) => {
             if space_id.is_none() || action_id.trim().is_empty() {
                 return Err(refuse(
                     Class::NOTIFICATION_ENQUEUE_COMMIT_MEMBERSHIP_RETRY_ROW_MISSING,
                 ));
             }
             let timestamp = Class::NOTIFICATION_TIMESTAMP_HOME_MEMBERSHIP_RETRY_FAILED;
-            let reason = "membership-action-not-applied";
             (
                 space_id,
-                reason,
+                "membership-action-not-applied",
                 "membership-retry",
                 action_id.as_str(),
                 "network",
                 timestamp,
             )
         }
-        ProductHomeNotificationDetails::LocalSpaceNotice(kind) => {
-            let reason = kind.reason();
-            let notice_key = notification_id
-                .strip_prefix(reason)
-                .and_then(|rest| rest.strip_prefix(':'))
-                .filter(|key| space_id.is_some() && !key.trim().is_empty())
-                .ok_or_else(|| {
-                    refuse(Class::NOTIFICATION_ENQUEUE_COMMIT_LOCAL_SPACE_ROW_MISSING)
-                })?;
+        Notice::Activity(crate::Activity { item, item_id, .. }) => {
             let timestamp = Class::NOTIFICATION_TIMESTAMP_HOME_LOCAL_SPACE_NOTICE_FAILED;
-            (space_id, reason, reason, notice_key, "local", timestamp)
+            (
+                space_id,
+                "teammate-activity",
+                item.surface(),
+                item_id.as_str(),
+                "network",
+                timestamp,
+            )
         }
-        ProductHomeNotificationDetails::AccountRecovery => {
+        Notice::AccountRecovered => {
             let notice_id = notification_id
                 .strip_prefix("account-recovery:")
                 .filter(|id| !id.trim().is_empty())
@@ -145,10 +127,20 @@ pub(super) fn account_notification_row(
             )
         }
     };
-    let invite = match details {
-        ProductHomeNotificationDetails::Invite(invite) => Some(invite),
-        _ => None,
+    let (display_space_name, member_name) = match notice {
+        Notice::Invite(InviteNotice::Received { inviter, space }) => {
+            (space.as_deref(), inviter.as_deref())
+        }
+        Notice::Invite(InviteNotice::Accepted { space } | InviteNotice::SpaceClosed { space }) => {
+            (Some(space.as_str()), None)
+        }
+        Notice::Member(MemberNotice::Joined { member, space }) => {
+            (Some(space.as_str()), Some(member.as_str()))
+        }
+        Notice::Activity(activity) => (Some(activity.space.as_str()), activity.author.as_deref()),
+        _ => (None, None),
     };
+    let (title, body) = notice.bell();
     let created_at = current_iso_timestamp().map_err(|cause| {
         diagnostics.record_runtime_local_failure(
             timestamp_class.as_str(),
@@ -165,8 +157,8 @@ pub(super) fn account_notification_row(
         entity_kind: Some(entity_kind.to_string()),
         entity_id: Some(entity_id.to_string()),
         summary_json: serde_json::json!({
-            "displaySpaceName": invite.and_then(|invite| invite.display_space_name.as_deref()),
-            "memberName": invite.and_then(|invite| invite.member_name.as_deref()),
+            "displaySpaceName": display_space_name,
+            "memberName": member_name,
             "routePath": route_path,
             "title": title,
             "body": body,

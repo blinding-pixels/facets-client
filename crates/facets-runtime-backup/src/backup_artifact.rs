@@ -242,7 +242,8 @@ impl DataBackupFailureReason {
             | crate::FilesRuntimeError::QuotaDenied
             | crate::FilesRuntimeError::StaleQuotaReservation
             | crate::FilesRuntimeError::RelayDenied(_)
-            | crate::FilesRuntimeError::PathEscape => Self::Unavailable,
+            | crate::FilesRuntimeError::PathEscape
+            | crate::FilesRuntimeError::ShareLink(_) => Self::Unavailable,
         }
     }
 

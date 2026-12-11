@@ -3,28 +3,7 @@ use crate::{
     validate_file_id, validate_revision_id, validate_scope_id, validate_space_id,
     NewFileAuthorityRecord, NewFileMetadata, StoreError,
 };
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum FileRevisionRendition {
-    Original,
-    Preview,
-}
-
-impl FileRevisionRendition {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Original => "original",
-            Self::Preview => "preview",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "original" => Some(Self::Original),
-            "preview" => Some(Self::Preview),
-            _ => None,
-        }
-    }
-}
+pub use facets_crypto::FileRevisionRendition;
 
 pub const FILE_PREVIEW_MAX_PLAINTEXT_BYTES: u64 = 1024 * 1024;
 
@@ -685,9 +664,8 @@ fn validate_file_encryption_frame_fields(
     validate_file_id(file_id)?;
     validate_revision_id(revision_id)?;
     if ciphertext_bytes.len()
-        <= (facets_sync::relay::transport::object_broker::FILE_ENCRYPTION_FRAME_NONCE_BYTES
-            + facets_sync::relay::transport::object_broker::FILE_ENCRYPTION_FRAME_AEAD_TAG_BYTES)
-            as usize
+        <= (facets_crypto::FILE_ENCRYPTION_FRAME_NONCE_BYTES
+            + facets_crypto::FILE_ENCRYPTION_FRAME_AEAD_TAG_BYTES) as usize
     {
         return Err(StoreError::InvalidFileMaterializationState {
             cause: crate::StoreFileMaterializationCause::Direct,

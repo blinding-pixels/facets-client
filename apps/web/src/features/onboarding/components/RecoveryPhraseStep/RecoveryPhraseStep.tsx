@@ -4,6 +4,7 @@ import type {
   RecoveryPhraseFlowResultDto
 } from "@facets/contracts";
 import { recoveryPhraseFailure } from "../../../../platform/failures";
+import { devicePlatform } from "../../../../platform/shell";
 import { useFailureReport } from "../../../../ui/error-slip/useFailureReport";
 import { BusyButton } from "../../../../ui/BusyButton";
 
@@ -73,11 +74,11 @@ export const RecoveryPhraseStep = ({
         </h1>
         <div id={descriptionId} className="grid gap-xs text-text-secondary">
           <p className="m-0">
-            You'll need this phrase to restore Facets on a new Mac or from a backup.
+            You'll need this phrase to restore Facets on {devicePlatform.newDevice} or from a backup.
           </p>
           <p className="m-0">
             It's shown once, in the next window. It's the only way to open your
-            data on another Mac, so keep it somewhere safe.
+            data on {devicePlatform.anotherDevice}, so keep it somewhere safe.
           </p>
         </div>
       </div>

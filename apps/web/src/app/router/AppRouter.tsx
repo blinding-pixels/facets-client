@@ -8,6 +8,7 @@ import { useDeleteSpaceDialog } from "../../features/spaces";
 import { AppRouteView } from "./AppRouteView";
 import { useAppRouter } from "./AppRouterContext";
 import { MenuShortcuts } from "./MenuShortcuts";
+import { MenuShortcutClaimsProvider } from "./menuShortcutClaims";
 import { useRouterShellProps } from "./useRouterShellProps";
 
 export { AppRouterProvider } from "./AppRouterContext";
@@ -44,7 +45,7 @@ export const AppRouter = () => {
   });
 
   return (
-    <>
+    <MenuShortcutClaimsProvider>
       <AppRouteView
         navigate={navigate}
         onLikelySpaceChange={setLikelySpaceId}
@@ -55,6 +56,6 @@ export const AppRouter = () => {
       />
       {deleteSpaceDialog.dialog}
       <MenuShortcuts navigate={navigate} openSearch={openSearch} route={route} />
-    </>
+    </MenuShortcutClaimsProvider>
   );
 };

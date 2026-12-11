@@ -226,6 +226,7 @@ export const useProjectRouteRuntime = ({
     [activeProjectName, activeProjectSourceId, parentSpaceName, spaceId]
   );
   const ownsSpace = space?.billingStatus.canManageBilling ?? false;
+  const billingFrozen = space?.billingStatus.state === "frozen";
   const filesTarget = useMemo(
     () => ({
       scope: "project" as const,
@@ -234,9 +235,10 @@ export const useProjectRouteRuntime = ({
       heading: `${activeProjectName ?? "Files unavailable"} Files`,
       projectName: activeProjectName ?? "Files unavailable",
       parentSpaceName: parentSpaceName ?? "Space unavailable",
-      ownsSpace
+      ownsSpace,
+      billingFrozen
     }),
-    [activeProjectName, activeProjectSourceId, ownsSpace, parentSpaceName, spaceId]
+    [activeProjectName, activeProjectSourceId, billingFrozen, ownsSpace, parentSpaceName, spaceId]
   );
 
   const moveProject = (direction: "left" | "right") => {

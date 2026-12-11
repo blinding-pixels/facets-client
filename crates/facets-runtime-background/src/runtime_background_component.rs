@@ -21,11 +21,12 @@ mod store;
 #[path = "background/background_kernel_contracts.rs"]
 mod types;
 
-pub use account_notifications::{
-    ConflictingCarrierNotificationDetails, InviteHomeNotificationDetails,
-};
-pub(crate) use account_notifications::{LocalSpaceNoticeKind, ProductHomeNotificationDetails};
+pub use account_notifications::ConflictingCarrierNotificationDetails;
 pub use facets_runtime_foundation::BackgroundDenial;
+pub use facets_runtime_foundation::{
+    Activity, AlertChoice, AlertClock, AlertKind, Group, InviteNotice, MemberNotice, Notice,
+    Notification, Presentation, Timed,
+};
 pub use kernel::BackgroundKernel;
 pub use notification_router::BackgroundNotificationRoute;
 
@@ -36,7 +37,7 @@ pub use types::{
     BackgroundNotificationPresentation, BackgroundNotificationShowRequest,
     BackgroundPlatformAction, BackgroundReminderCancelRequest, BackgroundReminderDeliveryRequest,
     BackgroundReminderScheduleRequest, BackgroundServiceSnapshot, LocalReminderState,
-    SpaceReminderIntent, UpcomingReminder, REMINDER_NOTIFICATION_PREFIX,
+    SpaceReminderIntent, UpcomingReminder,
 };
 
 #[path = "background/background_runtime_host.rs"]

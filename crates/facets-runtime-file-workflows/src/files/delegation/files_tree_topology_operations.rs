@@ -175,7 +175,42 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
         &self,
         request: MoveFileNodeToTrashRequest,
     ) -> Result<FileTreeMutationSummary, FilesRuntimeError> {
-        self.apply_file_tree_mutation_request(FileTreeMutationRequest::MoveNodeToTrash(request))
+        let node_id = request.node_id.clone();
+        let scope_id = self
+            .host
+            .current_file_authority_context_for_space(&request.space_id)?
+            .grant()
+            .scope_id
+            .clone();
+        let summary = self
+            .apply_file_tree_mutation_request(FileTreeMutationRequest::MoveNodeToTrash(request))?;
+        let parents = summary
+            .tree
+            .nodes
+            .iter()
+            .map(|node| (node.node_id.clone(), node.parent_node_id.clone()))
+            .collect::<std::collections::HashMap<_, _>>();
+        let under_trashed_node = |node: &str| {
+            let mut current = Some(node.to_owned());
+            while let Some(id) = current {
+                if id == node_id {
+                    return true;
+                }
+                current = parents.get(&id).cloned().flatten();
+            }
+            false
+        };
+        for file_id in summary.tree.nodes.iter().filter_map(|node| {
+            node.file_id
+                .as_ref()
+                .filter(|_| under_trashed_node(&node.node_id))
+        }) {
+            self.enqueue_file_share_revocation(
+                &scope_id,
+                facets_store::FileShareRevocationTarget::File(file_id.clone()),
+            )?;
+        }
+        Ok(summary)
     }
 
     pub fn restore_file_node_from_trash_mutation(

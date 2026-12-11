@@ -1,3 +1,4 @@
+import type { SpaceOperationalDayItemDto } from "@facets/contracts";
 export type HomeDailyBriefState = "active-day" | "empty-backlog" | "true-zero";
 export type HomeDailyBriefTypeFilterId = "calendar" | "tasks" | "reminders";
 
@@ -9,6 +10,7 @@ interface HomeDashboardItemSummary {
   spaceName?: string | null;
   sourceProjectId: string | null;
   occurrence?: string | null;
+  details?: SpaceOperationalDayItemDto;
 }
 
 export interface HomeDashboardTaskSummary extends HomeDashboardItemSummary {
@@ -55,6 +57,7 @@ export interface HomeDailyBriefTimelineItem {
   spaceName?: string | null;
   sourceProjectId: string | null;
   occurrence?: string | null;
+  details?: SpaceOperationalDayItemDto;
 }
 
 export interface HomeDailyBriefBacklogItem {
@@ -68,6 +71,7 @@ export interface HomeDailyBriefBacklogItem {
   spaceName?: string | null;
   sourceProjectId: string | null;
   occurrence?: string | null;
+  details?: SpaceOperationalDayItemDto;
   reminder?: { recordId: string; spaceId: string; occurrence: string | null };
 }
 

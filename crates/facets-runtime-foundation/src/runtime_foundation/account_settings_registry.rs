@@ -364,6 +364,21 @@ impl AccountSettings {
             .unwrap_or_else(|| device_time_zone.to_string())
     }
 
+    pub fn alert_clock(
+        &self,
+        device_time_zone: &str,
+        device_twenty_four_hour: bool,
+    ) -> super::notification_gateway::AlertClock {
+        super::notification_gateway::AlertClock {
+            time_zone: self.effective_time_zone(device_time_zone),
+            twenty_four_hour: match self.account_setting_value(AccountSetting::Clock) {
+                AccountSettingValue::Clock(AccountClock::TwentyFourHour) => true,
+                AccountSettingValue::Clock(AccountClock::TwelveHour) => false,
+                _ => device_twenty_four_hour,
+            },
+        }
+    }
+
     pub fn capture_settings(&self) -> CaptureSettings {
         let time = |setting| match self.account_setting_value(setting) {
             AccountSettingValue::TimeOfDay(time) => time.naive_time(),

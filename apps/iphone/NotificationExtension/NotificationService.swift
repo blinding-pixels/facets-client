@@ -4,10 +4,8 @@ final class NotificationService: UNNotificationServiceExtension {
     override func didReceive(
         _ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
     ) {
-        let content = UNMutableNotificationContent()
-        content.title = "Facets"
-        content.body = "New activity in a shared Space"
-        content.sound = .default
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return contentHandler(request.content) }
+        content.userInfo["wake"] = true
         contentHandler(content)
     }
 }

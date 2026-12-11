@@ -313,6 +313,16 @@ impl<H: crate::sync::OrderedLaneRuntimeHost> crate::sync::RuntimeOrderedLaneEngi
             })?;
         }
         let mut held_floor: Option<u64> = None;
+        let before = (!executable.is_empty()).then(|| {
+            self.host
+                .operational_state_before_receipt(&authority.space_id)
+        });
+        let mut alerts_nothing = matches!(before, Some(None));
+        let mut received = crate::runtime_capabilities::ReceivedSpacePage {
+            operational_state_before: before.flatten().flatten(),
+            operational_authors: std::collections::BTreeSet::new(),
+        };
+        let operational_stream_id = facets_store::space_operational_stream_id(&authority.space_id);
         for (index, scheduled) in executable.iter().copied().enumerate() {
             let unapplied_floor = executable[index + 1..]
                 .iter()
@@ -340,11 +350,22 @@ impl<H: crate::sync::OrderedLaneRuntimeHost> crate::sync::RuntimeOrderedLaneEngi
                     report.accepted += 1;
                     report.settlement_progressed = true;
                     self.sync.note_remote_change_pending_presentation();
-                    if let facets_sync::OpenMlsReplayEnvelopeOutcome::Applied { outcome, .. } =
+                    if let facets_sync::OpenMlsReplayEnvelopeOutcome::Applied { outcome, payload } =
                         outcome
                     {
                         if outcome == facets_sync::ReplayAppendOutcome::Appended {
                             report.appended += 1;
+                            alerts_nothing |= payload.kind == facets_crypto::EnvelopeKind::Snapshot;
+                            if let (true, Ok(header)) = (
+                                payload.stream_id == operational_stream_id,
+                                facets_authority_judge::parse_relay_signed_header(
+                                    &scheduled.envelope,
+                                ),
+                            ) {
+                                received
+                                    .operational_authors
+                                    .insert(header.author_participant_id);
+                            }
                         }
                     }
                 }
@@ -454,8 +475,12 @@ impl<H: crate::sync::OrderedLaneRuntimeHost> crate::sync::RuntimeOrderedLaneEngi
         self.commit_native_lane_cursor_progress(authority, &report)?;
         self.host
             .record_files_tree_checkpoints_after_native_settlement(authority)?;
+        if alerts_nothing {
+            received.operational_authors.clear();
+        }
         if report.appended > 0 {
-            self.host.refresh_space_derived_records(&authority.space_id);
+            self.host
+                .refresh_space_derived_records(&authority.space_id, Some(received));
         }
         Ok(report)
     }

@@ -6861,7 +6861,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [yjs@13.6.30](https://www.npmjs.com/package/yjs) — MIT
 - [zod@4.6.7](https://www.npmjs.com/package/zod) — MIT
 
-## Rust crates (503)
+## Rust crates (510)
 
 - [adler2@2.0.1](https://crates.io/crates/adler2/2.0.1) — 0BSD OR MIT OR Apache-2.0
 - [aead@0.5.2](https://crates.io/crates/aead/0.5.2) — MIT OR Apache-2.0
@@ -6874,6 +6874,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [anyhow@1.0.103](https://crates.io/crates/anyhow/1.0.103) — MIT OR Apache-2.0
 - [arboard@3.7.0](https://crates.io/crates/arboard/3.7.0) — MIT OR Apache-2.0
 - [arc-swap@1.9.2](https://crates.io/crates/arc-swap/1.9.2) — MIT OR Apache-2.0
+- [argon2@0.5.3](https://crates.io/crates/argon2/0.5.3) — MIT OR Apache-2.0
 - [arrayvec@0.7.6](https://crates.io/crates/arrayvec/0.7.6) — MIT OR Apache-2.0
 - [async-lock@3.4.2](https://crates.io/crates/async-lock/3.4.2) — Apache-2.0 OR MIT
 - [async-trait@0.1.89](https://crates.io/crates/async-trait/0.1.89) — MIT OR Apache-2.0
@@ -6891,6 +6892,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [bitcoin_hashes@0.14.1](https://crates.io/crates/bitcoin_hashes/0.14.1) — CC0-1.0
 - [bitflags@1.3.2](https://crates.io/crates/bitflags/1.3.2) — MIT OR Apache-2.0
 - [bitflags@2.11.1](https://crates.io/crates/bitflags/2.11.1) — MIT OR Apache-2.0
+- [blake2@0.10.6](https://crates.io/crates/blake2/0.10.6) — MIT OR Apache-2.0
 - [block-buffer@0.10.4](https://crates.io/crates/block-buffer/0.10.4) — MIT OR Apache-2.0
 - [block-buffer@0.12.1](https://crates.io/crates/block-buffer/0.12.1) — MIT OR Apache-2.0
 - [block2@0.6.2](https://crates.io/crates/block2/0.6.2) — MIT
@@ -6908,8 +6910,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [cc@1.2.62](https://crates.io/crates/cc/1.2.62) — MIT OR Apache-2.0
 - [cfb@0.7.3](https://crates.io/crates/cfb/0.7.3) — MIT
 - [cfg-if@1.0.4](https://crates.io/crates/cfg-if/1.0.4) — MIT OR Apache-2.0
-- [chacha20@0.9.1](https://crates.io/crates/chacha20/0.9.1) — Apache-2.0 OR MIT
-- [chacha20poly1305@0.10.1](https://crates.io/crates/chacha20poly1305/0.10.1) — Apache-2.0 OR MIT
+- [chacha20@0.10.1](https://crates.io/crates/chacha20/0.10.1) — MIT OR Apache-2.0
 - [chrono@0.4.44](https://crates.io/crates/chrono/0.4.44) — MIT OR Apache-2.0
 - [chrono-tz@0.10.4](https://crates.io/crates/chrono-tz/0.10.4) — MIT OR Apache-2.0
 - [cipher@0.4.4](https://crates.io/crates/cipher/0.4.4) — MIT OR Apache-2.0
@@ -6941,7 +6942,6 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [ctr@0.9.2](https://crates.io/crates/ctr/0.9.2) — MIT OR Apache-2.0
 - [ctutils@0.4.8](https://crates.io/crates/ctutils/0.4.8) — Apache-2.0 OR MIT
 - [curve25519-dalek@4.1.3](https://crates.io/crates/curve25519-dalek/4.1.3) — BSD-3-Clause
-- [curve25519-dalek@5.0.0](https://crates.io/crates/curve25519-dalek/5.0.0) — BSD-3-Clause
 - [curve25519-dalek-derive@0.1.1](https://crates.io/crates/curve25519-dalek-derive/0.1.1) — MIT OR Apache-2.0
 - [darling@0.23.0](https://crates.io/crates/darling/0.23.0) — MIT
 - [darling_core@0.23.0](https://crates.io/crates/darling_core/0.23.0) — MIT
@@ -7038,7 +7038,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [hmac@0.13.0](https://crates.io/crates/hmac/0.13.0) — MIT OR Apache-2.0
 - [hpke-rs@0.7.0](https://crates.io/crates/hpke-rs/0.7.0) — MPL-2.0
 - [hpke-rs-crypto@0.7.0](https://crates.io/crates/hpke-rs-crypto/0.7.0) — MPL-2.0
-- [hpke-rs-rust-crypto@0.7.0](https://crates.io/crates/hpke-rs-rust-crypto/0.7.0) — MPL-2.0
+- [hpke-rs-libcrux@0.7.0](https://crates.io/crates/hpke-rs-libcrux/0.7.0) — MPL-2.0
 - [html5ever@0.38.0](https://crates.io/crates/html5ever/0.38.0) — MIT OR Apache-2.0
 - [http@1.4.0](https://crates.io/crates/http/1.4.0) — MIT OR Apache-2.0
 - [http-body@1.0.1](https://crates.io/crates/http-body/1.0.1) — MIT
@@ -7075,17 +7075,31 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [json-patch@3.0.1](https://crates.io/crates/json-patch/3.0.1) — MIT OR Apache-2.0
 - [jsonptr@0.6.3](https://crates.io/crates/jsonptr/0.6.3) — MIT OR Apache-2.0
 - [jsonwebtoken@10.4.0](https://crates.io/crates/jsonwebtoken/10.4.0) — MIT
-- [k256@0.13.4](https://crates.io/crates/k256/0.13.4) — Apache-2.0 OR MIT
 - [kalandar@0.2.1](https://github.com/blinding-pixels/kalandar) — MIT
 - [kalandar-dates@0.2.1](https://github.com/blinding-pixels/kalandar) — MIT AND CC-BY-SA-3.0
 - [keccak@0.2.2](https://crates.io/crates/keccak/0.2.2) — Apache-2.0 OR MIT
-- [kem@0.3.0](https://crates.io/crates/kem/0.3.0) — Apache-2.0 OR MIT
 - [keyboard-types@0.7.0](https://crates.io/crates/keyboard-types/0.7.0) — MIT OR Apache-2.0
 - [kurbo@0.13.1](https://crates.io/crates/kurbo/0.13.1) — Apache-2.0 OR MIT
 - [libc@0.2.186](https://crates.io/crates/libc/0.2.186) — MIT OR Apache-2.0
+- [libcrux-aead@0.0.9](https://crates.io/crates/libcrux-aead/0.0.9) — Apache-2.0
+- [libcrux-aes@0.0.9](https://crates.io/crates/libcrux-aes/0.0.9) — Apache-2.0
+- [libcrux-chacha20poly1305@0.0.9](https://crates.io/crates/libcrux-chacha20poly1305/0.0.9) — Apache-2.0
+- [libcrux-curve25519@0.0.8](https://crates.io/crates/libcrux-curve25519/0.0.8) — Apache-2.0
+- [libcrux-ecdh@0.0.8](https://crates.io/crates/libcrux-ecdh/0.0.8) — Apache-2.0
+- [libcrux-ed25519@0.0.9](https://crates.io/crates/libcrux-ed25519/0.0.9) — Apache-2.0
+- [libcrux-hacl-rs@0.0.5](https://crates.io/crates/libcrux-hacl-rs/0.0.5) — Apache-2.0
+- [libcrux-hkdf@0.0.8](https://crates.io/crates/libcrux-hkdf/0.0.8) — Apache-2.0
+- [libcrux-hmac@0.0.8](https://crates.io/crates/libcrux-hmac/0.0.8) — Apache-2.0
+- [libcrux-hmac-drbg@0.0.1](https://crates.io/crates/libcrux-hmac-drbg/0.0.1) — Apache-2.0
 - [libcrux-intrinsics@0.0.8](https://crates.io/crates/libcrux-intrinsics/0.0.8) — Apache-2.0
+- [libcrux-kem@0.0.9](https://crates.io/crates/libcrux-kem/0.0.9) — Apache-2.0
+- [libcrux-macros@0.0.3](https://crates.io/crates/libcrux-macros/0.0.3) — Apache-2.0
+- [libcrux-ml-kem@0.0.10](https://crates.io/crates/libcrux-ml-kem/0.0.10) — Apache-2.0
+- [libcrux-p256@0.0.8](https://crates.io/crates/libcrux-p256/0.0.8) — Apache-2.0
 - [libcrux-platform@0.0.3](https://crates.io/crates/libcrux-platform/0.0.3) — Apache-2.0
+- [libcrux-poly1305@0.0.6](https://crates.io/crates/libcrux-poly1305/0.0.6) — Apache-2.0
 - [libcrux-secrets@0.0.6](https://crates.io/crates/libcrux-secrets/0.0.6) — Apache-2.0
+- [libcrux-sha2@0.0.8](https://crates.io/crates/libcrux-sha2/0.0.8) — Apache-2.0
 - [libcrux-sha3@0.0.10](https://crates.io/crates/libcrux-sha3/0.0.10) — Apache-2.0
 - [libcrux-traits@0.0.8](https://crates.io/crates/libcrux-traits/0.0.8) — Apache-2.0
 - [libsqlite3-sys@0.30.1](https://crates.io/crates/libsqlite3-sys/0.30.1) — MIT
@@ -7101,7 +7115,6 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [miniz_oxide@0.8.9](https://crates.io/crates/miniz_oxide/0.8.9) — MIT OR Zlib OR Apache-2.0
 - [mio@1.2.0](https://crates.io/crates/mio/1.2.0) — MIT
 - [ml-dsa@0.1.2](https://crates.io/crates/ml-dsa/0.1.2) — Apache-2.0 OR MIT
-- [ml-kem@0.3.4](https://crates.io/crates/ml-kem/0.3.4) — Apache-2.0 OR MIT
 - [module-lattice@0.2.4](https://crates.io/crates/module-lattice/0.2.4) — Apache-2.0 OR MIT
 - [moxcms@0.8.1](https://crates.io/crates/moxcms/0.8.1) — BSD-3-Clause OR Apache-2.0
 - [muda@0.19.1](https://crates.io/crates/muda/0.19.1) — Apache-2.0 OR MIT
@@ -7127,8 +7140,8 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [opaque-debug@0.3.1](https://crates.io/crates/opaque-debug/0.3.1) — MIT OR Apache-2.0
 - [openmls@0.9.2](https://crates.io/crates/openmls/0.9.2) — MIT
 - [openmls_basic_credential@0.6.0](https://crates.io/crates/openmls_basic_credential/0.6.0) — MIT
+- [openmls_libcrux_crypto@0.4.0](https://crates.io/crates/openmls_libcrux_crypto/0.4.0) — MIT
 - [openmls_memory_storage@0.6.0](https://crates.io/crates/openmls_memory_storage/0.6.0) — MIT
-- [openmls_rust_crypto@0.6.0](https://crates.io/crates/openmls_rust_crypto/0.6.0) — MIT
 - [openmls_serialization_helpers@0.1.0](https://crates.io/crates/openmls_serialization_helpers/0.1.0) — MIT
 - [openmls_traits@0.6.0](https://crates.io/crates/openmls_traits/0.6.0) — MIT
 - [openssl-src@300.6.0+3.6.2](https://crates.io/crates/openssl-src/300.6.0+3.6.2) — MIT OR Apache-2.0
@@ -7162,7 +7175,6 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [plist@1.10.0](https://crates.io/crates/plist/1.10.0) — MIT
 - [png@0.17.16](https://crates.io/crates/png/0.17.16) — MIT OR Apache-2.0
 - [png@0.18.1](https://crates.io/crates/png/0.18.1) — MIT OR Apache-2.0
-- [poly1305@0.8.0](https://crates.io/crates/poly1305/0.8.0) — Apache-2.0 OR MIT
 - [polycool@0.4.0](https://crates.io/crates/polycool/0.4.0) — MIT OR Apache-2.0
 - [polyval@0.6.2](https://crates.io/crates/polyval/0.6.2) — Apache-2.0 OR MIT
 - [potential_utf@0.1.5](https://crates.io/crates/potential_utf/0.1.5) — Unicode-3.0
@@ -7178,7 +7190,6 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [rand@0.10.2](https://crates.io/crates/rand/0.10.2) — MIT OR Apache-2.0
 - [rand@0.9.4](https://crates.io/crates/rand/0.9.4) — MIT OR Apache-2.0
 - [rand_chacha@0.10.0](https://crates.io/crates/rand_chacha/0.10.0) — MIT OR Apache-2.0
-- [rand_chacha@0.3.1](https://crates.io/crates/rand_chacha/0.3.1) — MIT OR Apache-2.0
 - [rand_chacha@0.9.0](https://crates.io/crates/rand_chacha/0.9.0) — MIT OR Apache-2.0
 - [rand_core@0.10.1](https://crates.io/crates/rand_core/0.10.1) — MIT OR Apache-2.0
 - [rand_core@0.6.4](https://crates.io/crates/rand_core/0.6.4) — MIT OR Apache-2.0
@@ -7231,7 +7242,6 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [sha1@0.10.6](https://crates.io/crates/sha1/0.10.6) — MIT OR Apache-2.0
 - [sha2@0.10.9](https://crates.io/crates/sha2/0.10.9) — MIT OR Apache-2.0
 - [sha2@0.11.0](https://crates.io/crates/sha2/0.11.0) — MIT OR Apache-2.0
-- [sha3@0.12.0](https://crates.io/crates/sha3/0.12.0) — MIT OR Apache-2.0
 - [shake@0.1.0](https://crates.io/crates/shake/0.1.0) — MIT OR Apache-2.0
 - [shlex@1.3.0](https://crates.io/crates/shlex/1.3.0) — MIT OR Apache-2.0
 - [signature@2.2.0](https://crates.io/crates/signature/2.2.0) — Apache-2.0 OR MIT
@@ -7346,9 +7356,6 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - [winnow@1.0.3](https://crates.io/crates/winnow/1.0.3) — MIT
 - [writeable@0.6.3](https://crates.io/crates/writeable/0.6.3) — Unicode-3.0
 - [wry@0.55.1](https://crates.io/crates/wry/0.55.1) — Apache-2.0 OR MIT
-- [x-wing@0.1.1](https://crates.io/crates/x-wing/0.1.1) — Apache-2.0 OR MIT
-- [x25519-dalek@2.0.1](https://crates.io/crates/x25519-dalek/2.0.1) — BSD-3-Clause
-- [x25519-dalek@3.0.0](https://crates.io/crates/x25519-dalek/3.0.0) — BSD-3-Clause
 - [xattr@1.6.1](https://crates.io/crates/xattr/1.6.1) — MIT OR Apache-2.0
 - [yoke@0.8.2](https://crates.io/crates/yoke/0.8.2) — Unicode-3.0
 - [yoke-derive@0.8.2](https://crates.io/crates/yoke-derive/0.8.2) — Unicode-3.0

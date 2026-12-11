@@ -62,13 +62,20 @@ pub(crate) fn query_home_read_model_response(
     })
 }
 
-fn notification_target(
+pub(crate) fn notification_target(
     space_id: Option<&facets_sync::SpaceId>,
     route_path: Option<&str>,
 ) -> Option<HomeReadModelNotificationTargetDto> {
-    let route = route_path
-        .and_then(|path| path.split('?').next())
-        .and_then(|path| path.strip_prefix("/spaces/"));
+    let (path, query) = route_path
+        .map(|path| path.split_once('?').unwrap_or((path, "")))
+        .unzip();
+    let query_value = |key: &str| {
+        query?.split('&').find_map(|pair| {
+            let (name, value) = pair.split_once('=')?;
+            (name == key && !value.is_empty()).then(|| value.to_string())
+        })
+    };
+    let route = path.and_then(|path| path.strip_prefix("/spaces/"));
     let mut segments = route.into_iter().flat_map(|route| route.split('/'));
     let routed_space_id = segments.next().filter(|segment| !segment.is_empty());
     let source_project_id = match (segments.next(), segments.next()) {
@@ -81,6 +88,8 @@ fn notification_target(
     Some(HomeReadModelNotificationTargetDto {
         space_id,
         source_project_id,
+        surface: query_value("surface"),
+        item_id: query_value("itemId"),
     })
 }
 

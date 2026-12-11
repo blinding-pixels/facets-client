@@ -57,6 +57,7 @@ pub use relay::client::{
     RelayFailureDetail, SafeRelayResponseCoordinates, FACETS_OBJECT_STORE_EDGE_BASE_URL_ENV,
     FACETS_RELAY_BEARER_TOKEN_ENV, FACETS_RELAY_URL_ENV,
 };
+pub use relay::client_protocol_notice::relay_client_protocol_deadline_unix_seconds;
 pub use relay::composite::CompositeRelayClient;
 pub use relay::configured_base_url::{
     is_loopback_host, validate_configured_base_url, ConfiguredBaseUrlError,
@@ -103,7 +104,8 @@ pub use relay::transport::{
     SubmitMlsArtifactsBody, SyncEnvelope, SyncProtectionProfile, FREE_ACCOUNT_STORAGE_POOL_BYTES,
     MAX_PROTECTED_BODY_BYTES, RELAY_ACCOUNT_ID_HEADER, RELAY_ACCOUNT_PUBLIC_KEY_HEADER,
     RELAY_CLIENT_PROTOCOL, RELAY_CLIENT_PROTOCOL_HEADER, RELAY_DEVICE_ID_HEADER,
-    SCOPE_EPOCH_RESERVATION_TTL_MS,
+    RELAY_MINIMUM_CLIENT_PROTOCOL_FROM_HEADER, RELAY_MINIMUM_CLIENT_PROTOCOL_HEADER,
+    RELAY_OLDEST_SERVED_CLIENT_PROTOCOL, SCOPE_EPOCH_RESERVATION_TTL_MS,
 };
 pub use relay::transport::{
     relay_document_publish_signed_body, valid_space_device_label,

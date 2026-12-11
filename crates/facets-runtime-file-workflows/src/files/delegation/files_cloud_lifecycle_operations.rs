@@ -721,9 +721,11 @@ impl<'a, H: FilesRuntimeHost + ?Sized> RuntimeFiles<'a, H> {
                 self.files
                     .defer_file_revision_delete(&tombstone, now_unix_ms)?;
             }
+            self.drain_file_share_work(None, now_unix_ms)?;
             return Ok(report);
         };
         let client = ObjectBrokerClient::new(configured.relay_config)?;
+        self.drain_file_share_work(Some(&client), now_unix_ms)?;
         let verifier = self
             .host
             .file_cloud_session_fence_verifier(&configured.cloud_session_fence);

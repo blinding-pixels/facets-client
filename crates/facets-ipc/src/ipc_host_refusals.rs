@@ -237,13 +237,14 @@ host_refusal_reasons!(AccountSettingDeniedReasonDto {
     HolidayRegionUnknown = "holiday-region-unknown" => Act,
 });
 
-host_refusal_reasons!(DocumentMarkdownUnavailableReasonDto {
+host_refusal_reasons!(DocumentFileUnavailableReasonDto {
     AuthorityUnavailable = "authority-unavailable" => Act,
     UnsupportedFileType = "unsupported-file-type" => Act,
     FileTooLarge = "file-too-large" => Act,
     ReadFailed = "read-failed" => Act,
     WriteFailed = "write-failed" => Act,
     AttachmentsIncomplete = "attachments-incomplete" => Act,
+    PrintFailed = "print-failed" => Act,
 });
 
 host_refusal_reasons!(ProfileAvatarUnavailableReasonDto {

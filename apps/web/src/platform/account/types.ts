@@ -26,7 +26,8 @@ import type {
   RecoveryPhraseFlowResultDto,
   FinishFirstRunStepRequestDto,
   SaveProfileRegistrationIntentRequestDto,
-  SyncLinkChallengeResultDto
+  SyncLinkChallengeResultDto,
+  UpdateProfileNameRequestDto
 } from "@facets/contracts";
 import type { BackendCommandDto } from "../runtime";
 
@@ -65,6 +66,7 @@ export interface FacetsAccountAdapter {
     request: CancelProfileAvatarEditRequestDto
   ) => Promise<BackendCommandDto>;
   removeProfileAvatar: () => Promise<BackendCommandDto>;
+  updateProfileName: (request: UpdateProfileNameRequestDto) => Promise<BackendCommandDto>;
   openSyncLink: (
     request: CreateSyncLinkChallengeRequestDto
   ) => Promise<SyncLinkChallengeResultDto>;

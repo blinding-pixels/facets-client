@@ -59,6 +59,8 @@ export const createFacetsAccountAdapter = (
     ipc.send(FACETS_ACCOUNT_COMMANDS.cancelProfileAvatarEdit, { request }),
   removeProfileAvatar: () =>
     ipc.send(FACETS_ACCOUNT_COMMANDS.removeProfileAvatar, undefined),
+  updateProfileName: (request) =>
+    ipc.send(FACETS_ACCOUNT_COMMANDS.updateProfileName, { request }),
   openSyncLink: (request) =>
     ipc.send(FACETS_ACCOUNT_COMMANDS.openSyncLink, {
       request

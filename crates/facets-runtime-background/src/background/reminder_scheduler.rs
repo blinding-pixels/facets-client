@@ -202,20 +202,25 @@ impl BackgroundKernel {
             .iter()
             .map(|intent| {
                 (
-                    intent.space_id.clone(),
-                    intent.reminder_id.clone(),
-                    intent.schedule_generation.clone(),
-                    intent.grant_epoch,
+                    (
+                        intent.space_id.clone(),
+                        intent.reminder_id.clone(),
+                        intent.schedule_generation.clone(),
+                        intent.grant_epoch,
+                    ),
+                    intent.title.clone(),
                 )
             })
-            .collect::<BTreeSet<_>>();
+            .collect::<BTreeMap<_, _>>();
         let mut first_error = None;
         let mut available_grants = BTreeMap::new();
+        let now = super::reminder_recurrence::now();
         for intent in intents {
             if authority.binding_and_device().is_none() {
                 continue;
             }
-            let Some(remind_at) = super::reminder_recurrence::next_occurrence(&intent, &snapshot)?
+            let Some(remind_at) =
+                super::reminder_recurrence::next_occurrence(&intent, &snapshot, now)?
             else {
                 continue;
             };
@@ -266,7 +271,6 @@ impl BackgroundKernel {
                             registration_id: stored.registration_id.clone(),
                             notification_id: stored.notification_id.clone(),
                             title: intent.title.clone(),
-                            body: intent.body.clone(),
                             remind_at: stored.remind_at.clone(),
                         },
                     ));
@@ -286,8 +290,12 @@ impl BackgroundKernel {
             {
                 continue;
             }
-            let route_path =
-                reminder_route_path(&intent.space_id, intent.source_project_id.as_deref());
+            let (kind, item_id) = crate::AlertKind::of(&intent.reminder_id);
+            let route_path = kind.route(
+                &intent.space_id,
+                intent.source_project_id.as_deref(),
+                item_id,
+            );
             store.schedule_background_reminder_occurrence(NewReminderScheduleRegistration {
                 registration_id: registration_id.clone(),
                 reminder_id: intent.reminder_id.clone(),
@@ -306,17 +314,41 @@ impl BackgroundKernel {
                     registration_id,
                     notification_id,
                     title: intent.title.clone(),
-                    body: intent.body.clone(),
                     remind_at: remind_at.clone(),
                 },
             ));
+        }
+
+        for snoozed in existing.iter().filter(|registration| {
+            is_snoozed(&registration.registration_id)
+                && registration.registration_state == ReminderScheduleRegistrationState::Scheduled
+        }) {
+            let Some(title) = current_intents.get(&(
+                snoozed.space_id.clone(),
+                snoozed.reminder_id.clone(),
+                snoozed.schedule_generation.clone(),
+                snoozed.grant_epoch,
+            )) else {
+                continue;
+            };
+            desired_ids.insert(snoozed.registration_id.clone());
+            if native_notification_ids.is_some_and(|ids| !ids.contains(&snoozed.notification_id)) {
+                self.enqueue_action(BackgroundPlatformAction::ScheduleReminder(
+                    BackgroundReminderScheduleRequest {
+                        registration_id: snoozed.registration_id.clone(),
+                        notification_id: snoozed.notification_id.clone(),
+                        title: title.clone(),
+                        remind_at: snoozed.remind_at.clone(),
+                    },
+                ));
+            }
         }
 
         for registration_id in existing_active_ids.difference(&desired_ids) {
             if let Some(existing) = existing_by_id.get(registration_id).cloned() {
                 let action = {
                     let mut store = self.store.background_store_handle_lock()?;
-                    let intent_is_current = current_intents.contains(&(
+                    let intent_is_current = current_intents.contains_key(&(
                         existing.space_id.clone(),
                         existing.reminder_id.clone(),
                         existing.schedule_generation.clone(),
@@ -361,15 +393,9 @@ impl BackgroundKernel {
         &self,
         authority: &BackgroundWorkspaceAuthority<'_, impl crate::BackgroundRuntimeHost + ?Sized>,
     ) -> Result<Vec<super::types::UpcomingReminder>, RuntimeStoreAccessError> {
-        let now = facets_clock_entropy::positive_unix_time_ms()
-            .map(|now| {
-                chrono::DateTime::<chrono::Utc>::from(
-                    std::time::UNIX_EPOCH + std::time::Duration::from_millis(now),
-                )
-            })
-            .ok_or(RuntimeStoreAccessError::Store(
-                facets_store::StoreError::TimeFormat,
-            ))?;
+        let now = super::reminder_recurrence::now().ok_or(RuntimeStoreAccessError::Store(
+            facets_store::StoreError::TimeFormat,
+        ))?;
         let (intents, registrations, notifications, space_names) = {
             let mut store = self.store.background_store_handle_lock()?;
             let mut grant_epochs = BTreeMap::new();
@@ -401,25 +427,51 @@ impl BackgroundKernel {
                 self.store.diagnostics(),
             )?;
         let mut upcoming = Vec::new();
-        for intent in intents {
+        let snoozes = registrations.iter().filter(|registration| {
+            is_snoozed(&registration.registration_id)
+                && registration.registration_state == ReminderScheduleRegistrationState::Scheduled
+        });
+        let mut alerts = Vec::new();
+        for intent in &intents {
             for remind_at in super::reminder_recurrence::upcoming_occurrences(
-                &intent,
+                intent,
                 &snapshot,
                 now,
                 UPCOMING_REMINDER_OCCURRENCES,
             )? {
-                upcoming.push(super::types::UpcomingReminder {
-                    reminder_id: intent.reminder_id.clone(),
-                    space_id: intent.space_id.clone(),
-                    space_name: space_names.get(&intent.space_id).cloned(),
-                    source_project_id: intent.source_project_id.clone(),
-                    title: intent.title.clone(),
-                    fires_in_ms: (super::reminder_recurrence::instant(&remind_at)? - now)
-                        .num_milliseconds()
-                        .unsigned_abs(),
-                    remind_at,
-                });
+                alerts.push((intent, remind_at.clone(), true, remind_at));
             }
+        }
+        for snoozed in snoozes {
+            if let Some(intent) = intents.iter().find(|intent| registers(intent, snoozed)) {
+                alerts.push((
+                    intent,
+                    intent.remind_at.clone(),
+                    intent.recurrence_json.is_none(),
+                    snoozed.remind_at.clone(),
+                ));
+            }
+        }
+        for (intent, occurrence, dated, remind_at) in alerts {
+            let fires_at = super::reminder_recurrence::instant(&remind_at)?;
+            let occurs_at = super::reminder_recurrence::instant(&occurrence)?;
+            let fires_in = fires_at - now;
+            if fires_in <= chrono::Duration::zero() {
+                continue;
+            }
+            upcoming.push(super::types::UpcomingReminder {
+                reminder_id: intent.reminder_id.clone(),
+                space_id: intent.space_id.clone(),
+                space_name: space_names.get(&intent.space_id).cloned(),
+                source_project_id: intent.source_project_id.clone(),
+                title: intent.title.clone(),
+                fires_in_ms: fires_in.num_milliseconds().unsigned_abs(),
+                occurrence,
+                occurs_at,
+                dated,
+                remind_at,
+                fires_at,
+            });
         }
         upcoming.sort_by(|left, right| left.remind_at.cmp(&right.remind_at));
         upcoming.truncate(usize::from(UPCOMING_REMINDER_OCCURRENCES));
@@ -430,19 +482,80 @@ impl BackgroundKernel {
         &self,
         notification_id: &str,
     ) -> Result<Option<(facets_sync::SpaceId, String, String)>, RuntimeStoreAccessError> {
-        Ok(self
-            .store
-            .background_store_handle_lock()?
+        let mut store = self.store.background_store_handle_lock()?;
+        let Some(registration) = store
             .list_all_reminder_schedule_registrations()?
             .into_iter()
             .find(|registration| registration.notification_id == notification_id)
-            .map(|registration| {
-                (
-                    registration.space_id,
-                    registration.reminder_id,
-                    registration.remind_at,
-                )
-            }))
+        else {
+            return Ok(None);
+        };
+        let occurrence = match is_snoozed(&registration.registration_id) {
+            true => store
+                .list_all_background_reminder_intents()?
+                .into_iter()
+                .find(|intent| registers(intent, &registration))
+                .map_or(registration.remind_at, |intent| intent.remind_at),
+            false => registration.remind_at,
+        };
+        Ok(Some((
+            registration.space_id,
+            registration.reminder_id,
+            occurrence,
+        )))
+    }
+
+    pub(super) fn snooze_alert(
+        &self,
+        authority: &BackgroundWorkspaceAuthority<'_, impl crate::BackgroundRuntimeHost + ?Sized>,
+        space_id: &facets_sync::SpaceId,
+        alert_id: &str,
+        until: &str,
+    ) -> Result<bool, RuntimeStoreAccessError> {
+        let mut store = self.store.background_store_handle_lock()?;
+        let Some(intent) = store
+            .list_all_background_reminder_intents()?
+            .into_iter()
+            .find(|intent| &intent.space_id == space_id && intent.reminder_id == alert_id)
+        else {
+            return Ok(false);
+        };
+        if store
+            .available_space_grant_for_space(authority, space_id)?
+            .is_none_or(|grant| grant.grant_epoch != intent.grant_epoch)
+        {
+            return Ok(false);
+        }
+        let registration_id = format!("{}{SNOOZED}{until}", intent.intent_id);
+        let notification_id = reminder_notification_id(&registration_id);
+        let (kind, item_id) = crate::AlertKind::of(&intent.reminder_id);
+        store.schedule_background_reminder_occurrence(NewReminderScheduleRegistration {
+            registration_id: registration_id.clone(),
+            reminder_id: intent.reminder_id.clone(),
+            notification_id: notification_id.clone(),
+            space_id: intent.space_id.clone(),
+            source_project_id: intent.source_project_id.clone(),
+            route_path: kind.route(
+                &intent.space_id,
+                intent.source_project_id.as_deref(),
+                item_id,
+            ),
+            remind_at: until.to_owned(),
+            schedule_generation: intent.schedule_generation,
+            grant_epoch: intent.grant_epoch,
+            read_model_generation: intent.intent_generation,
+        })?;
+        drop(store);
+        self.note_scheduler_flags(true, true);
+        self.enqueue_action(BackgroundPlatformAction::ScheduleReminder(
+            BackgroundReminderScheduleRequest {
+                registration_id,
+                notification_id,
+                title: intent.title,
+                remind_at: until.to_owned(),
+            },
+        ));
+        Ok(true)
     }
 
     pub(super) fn resume_reminders_after_unlock(
@@ -524,15 +637,23 @@ impl BackgroundKernel {
     }
 }
 
-fn reminder_notification_id(intent_id: &str) -> String {
-    format!("{}{intent_id}", super::types::REMINDER_NOTIFICATION_PREFIX)
+const SNOOZED: &str = ":snoozed:";
+
+fn registers(
+    intent: &facets_store::StoredBackgroundReminderIntent,
+    registration: &StoredReminderScheduleRegistration,
+) -> bool {
+    intent.space_id == registration.space_id
+        && intent.reminder_id == registration.reminder_id
+        && intent.schedule_generation == registration.schedule_generation
 }
 
-fn reminder_route_path(space_id: &facets_sync::SpaceId, source_project_id: Option<&str>) -> String {
-    match source_project_id {
-        Some(source_project_id) => format!("/spaces/{space_id}/projects/{source_project_id}"),
-        None => format!("/spaces/{space_id}/overview"),
-    }
+pub(super) fn is_snoozed(registration_id: &str) -> bool {
+    registration_id.contains(SNOOZED)
+}
+
+fn reminder_notification_id(intent_id: &str) -> String {
+    format!("{}{intent_id}", super::types::REMINDER_NOTIFICATION_PREFIX)
 }
 
 fn reminder_registration_state_is_terminal(state: ReminderScheduleRegistrationState) -> bool {

@@ -461,7 +461,15 @@ fn build_file_manifest_summary(
             .collect(),
         associated_projects,
         parent_folder_id: manifest.parent_folder_id.clone(),
-        permitted_actions: durable_upload_state.permitted_actions(caller),
+        permitted_actions: {
+            let mut actions = durable_upload_state.permitted_actions(caller);
+            if actions.contains(&FileAction::ShareLink)
+                && super::preview_policy::manifest_offers_share_view(manifest)
+            {
+                actions.push(FileAction::ShareView);
+            }
+            actions
+        },
         revision_id: manifest.revision_id.clone(),
         display_name: manifest.display_name.clone(),
         declared_media_type: manifest.declared_media_type.clone(),

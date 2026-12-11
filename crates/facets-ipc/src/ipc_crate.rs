@@ -9,8 +9,8 @@ mod capture;
 mod data_backup;
 #[path = "ipc_diagnostics.rs"]
 mod diagnostics;
-#[path = "ipc_document_markdown_files.rs"]
-mod document_markdown_files;
+#[path = "ipc_document_files.rs"]
+mod document_files;
 #[path = "ipc_documents.rs"]
 mod documents;
 #[path = "ipc_errors.rs"]
@@ -45,6 +45,8 @@ mod upcoming_reminders;
 #[cfg(feature = "specta-types")]
 #[path = "wire_format.rs"]
 mod wire_format;
+#[path = "ipc_word_document.rs"]
+mod word_document;
 
 pub use account::{
     begin_account_bootstrap, begin_manual_verification_member_response, cancel_profile_avatar_edit,
@@ -109,18 +111,20 @@ pub use diagnostics::{
     DiagnosticsStatusDto, ProblemReportBundleDto, ProblemReportExportErrorDto,
     ProblemReportRequestDto, WebDiagnosticEventDto,
 };
-pub use document_markdown_files::{
-    export_markdown_under_host_handoff, import_markdown_under_host_handoff, NativePathChoice,
+pub use document_files::{
+    export_document_under_host_handoff, import_markdown_under_host_handoff, NativePathChoice,
+    NativePdfPrint,
 };
 pub use documents::{
     create_project_document, delete_project_document, encode_project_document_frame,
     get_project_document, list_project_documents, save_document_update, save_document_update_bytes,
     ActiveProjectDocumentDto, CreateProjectDocumentResponseDto, DeleteProjectDocumentRequestDto,
-    DocumentCommandStatusDto, DocumentMarkdownFileStatusDto, DocumentMutationResultDto,
-    DocumentSnapshotEncodingDto, ExportDocumentMarkdownAttachmentDto,
-    ExportDocumentMarkdownRequestDto, ExportDocumentMarkdownResponseDto,
-    ImportDocumentMarkdownResponseDto, ProjectDocumentScopeDto, ProjectDocumentSummaryDto,
-    QueryProjectDocumentRequestDto, QueryProjectDocumentResponseDto,
+    DocumentCommandStatusDto, DocumentFileStatusDto, DocumentMutationResultDto,
+    DocumentSnapshotEncodingDto, ExportDocumentAttachmentDto, ExportDocumentBlockDto,
+    ExportDocumentBlockKindDto, ExportDocumentContentDto, ExportDocumentListPlaceDto,
+    ExportDocumentRenditionDto, ExportDocumentRequestDto, ExportDocumentResponseDto,
+    ExportDocumentRunDto, ImportDocumentMarkdownResponseDto, ProjectDocumentScopeDto,
+    ProjectDocumentSummaryDto, QueryProjectDocumentRequestDto, QueryProjectDocumentResponseDto,
     QueryProjectDocumentsRequestDto, QueryProjectDocumentsResponseDto,
     SaveDocumentUpdateRequestDto,
 };
@@ -157,6 +161,12 @@ pub use files::{
     RequestSpaceFileUploadRequestDto, RequestSpaceFileUploadResponseDto,
     RestoreFileNodeFromTrashRequestDto,
 };
+pub use files::{
+    copy_file_share_link, create_file_share_link, file_share_links, revoke_file_share_link,
+    CreateFileShareLinkRequestDto, FileShareAccessDto, FileShareLinkDto, FileShareLinkRequestDto,
+    FileShareLinkRevokeResponseDto, FileShareLinkUnavailableReasonDto, FileShareLinkUrlResponseDto,
+    FileShareLinksRequestDto, FileShareLinksResponseDto,
+};
 pub use home_read_model::{
     query_home_read_model, HomeReadModelNotificationDto, HomeReadModelNotificationReasonDto,
     HomeReadModelNotificationScopeDto, HomeReadModelNotificationSummaryDto,
@@ -166,7 +176,7 @@ pub use home_read_model::{
 pub use host_refusals::{
     AcceptSpaceInviteUnavailableReasonDto, BackgroundUnavailableReasonDto,
     CapturePreviewUnavailableReasonDto, DataBackupUnavailableReasonDto,
-    DeliveredInviteDiscoveryUnavailableReasonDto, DocumentMarkdownUnavailableReasonDto,
+    DeliveredInviteDiscoveryUnavailableReasonDto, DocumentFileUnavailableReasonDto,
     FilesUnavailableReasonDto, HostRefusalReason, InviteVerificationUnavailableReasonDto,
     ManualVerificationUnavailableReasonDto, OpenSpaceBillingUnavailableReasonDto,
     ProfileAvatarUnavailableReasonDto, ProfileLockUnavailableReasonDto,
@@ -264,9 +274,12 @@ pub use status::{
     BackgroundStatusDto, HostMaterialStateDto, LocalReminderStateDto, LocalStoreStateDto,
     LocalStoreStatusDto, RelayReadinessDto, RelayReadinessStateDto, SyncActivityDto,
     SyncActivityItemDto, SyncServicePhaseDto, SyncStateDto, SyncStatusDto, UnsentWorkCountsDto,
+    UpdateDeadlineDto,
 };
 pub use upcoming_reminders::{
-    query_upcoming_reminders, QueryUpcomingRemindersResponseDto, UpcomingReminderDto,
+    alert_clock, alert_not_applied, alert_response, notice_alert, query_upcoming_reminders,
+    AlertActionDto, AlertCategoryDto, AlertResponseDto, NoticeAlert, NoticeWords,
+    QueryUpcomingRemindersResponseDto, UpcomingReminderDto,
 };
 #[cfg(feature = "specta-types")]
 pub use wire_format::{IpcWireFormat, YdocStateBytes};

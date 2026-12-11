@@ -25,7 +25,7 @@ mod vault;
 
 pub use account::*;
 pub use background_sync::{
-    app_returned, background_sync, register_for_pushes, BackgroundSyncOutcome,
+    app_leaving, app_returned, background_sync, register_for_pushes, BackgroundSyncOutcome,
 };
 pub use backup::{
     facets_backup_create_cloud, facets_backup_query_cloud_status, facets_backup_restore_from_cloud,

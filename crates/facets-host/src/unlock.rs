@@ -156,11 +156,15 @@ impl RuntimePlatformUnlockKeyPort for PlatformUnlockCeremony {
         &self,
         request: &RuntimePlatformUnlockKeyCreateRequest,
     ) -> Result<Zeroizing<Vec<u8>>, &'static str> {
-        self.run(
-            &serde_json::json!({ "keyId": request.created_key_id() }),
-            PlatformUnlockOperation::Create,
-            &self.diagnostics,
-        )
+        let payload = match request.android_wrap_secret_base64() {
+            Some(wrap_secret_base64) => serde_json::json!({
+                "keyId": request.created_key_id(),
+                "wrapSecretBase64": wrap_secret_base64.as_str(),
+                "reason": "create your Facets unlock key",
+            }),
+            None => serde_json::json!({ "keyId": request.created_key_id() }),
+        };
+        self.run(&payload, PlatformUnlockOperation::Create, &self.diagnostics)
     }
 
     fn unwrap_with_platform_unlock_key(
@@ -168,15 +172,21 @@ impl RuntimePlatformUnlockKeyPort for PlatformUnlockCeremony {
         request: &RuntimePlatformUnlockUnwrapRequest,
         diagnostics: &facets_runtime::RuntimeDiagnosticsRecorder,
     ) -> Result<Zeroizing<Vec<u8>>, &'static str> {
-        self.run(
-            &serde_json::json!({
+        let reason = platform_unlock_prompt_reason(RuntimePlatformUnlockPurpose::VaultUnlock);
+        let payload = match request.wrap_peer().android_envelope() {
+            Some(envelope) => serde_json::json!({
+                "keyId": envelope.key_id,
+                "ivBase64": envelope.iv_base64,
+                "ciphertextBase64": envelope.ciphertext_base64,
+                "reason": reason,
+            }),
+            None => serde_json::json!({
                 "keyId": request.wrap_key_id(),
                 "peerPublicKeyBase64": request.peer_public_key_base64(),
-                "reason": platform_unlock_prompt_reason(RuntimePlatformUnlockPurpose::VaultUnlock),
+                "reason": reason,
             }),
-            PlatformUnlockOperation::Unwrap,
-            diagnostics,
-        )
+        };
+        self.run(&payload, PlatformUnlockOperation::Unwrap, diagnostics)
     }
 
     fn sign_platform_unlock_challenge(

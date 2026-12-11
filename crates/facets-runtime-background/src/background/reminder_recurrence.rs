@@ -350,12 +350,23 @@ fn consumed_until(
         .copied()
 }
 
+pub(super) fn now() -> Option<DateTime<Utc>> {
+    facets_clock_entropy::positive_unix_time_ms()
+        .map(|now| DateTime::from(std::time::UNIX_EPOCH + std::time::Duration::from_millis(now)))
+}
+
 pub(super) fn next_occurrence(
     intent: &StoredBackgroundReminderIntent,
     snapshot: &ReminderOccurrenceSnapshot,
+    now: Option<DateTime<Utc>>,
 ) -> Result<Option<String>, StoreError> {
+    let not_before = now.filter(|_| {
+        !crate::AlertKind::of(&intent.reminder_id)
+            .0
+            .alerts_when_missed()
+    });
     ExecutableReminderSchedule::from_capture(&intent.remind_at, intent.recurrence_json.as_deref())?
-        .next(consumed_until(intent, snapshot))
+        .next(consumed_until(intent, snapshot).max(not_before))
 }
 
 const WINDOW_OCCURRENCE_LIMIT: u16 = 500;

@@ -11,6 +11,7 @@ import { AccountSettingsDialog } from "../../../features/account-settings";
 import { ProfileAvatarVisual } from "../../../ui/ProfileAvatarVisual";
 import { ACCOUNT_VERIFICATION_EVENT } from "../../../platform/account";
 import { usePlatform } from "../../../platform/context";
+import { devicePlatform } from "../../../platform/shell";
 import { useProfileMenu } from "./useProfileMenu";
 import { BusyButton } from "../../../ui/BusyButton";
 import { focusNextFrame } from "../../../ui/deferredFocus";
@@ -167,11 +168,11 @@ export const SidebarProfile = ({
             <button
               type="button"
               className="flex items-center justify-between rounded-control border border-border-muted bg-surface-low px-sm py-xs text-left text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              aria-keyshortcuts="Meta+Comma"
+              aria-keyshortcuts={devicePlatform.ariaShortcut("Comma")}
               onClick={openSettings}
             >
               <span>Settings</span>
-              <kbd className="font-sans text-label-sm text-text-secondary">⌘,</kbd>
+              <kbd className="font-sans text-label-sm text-text-secondary">{devicePlatform.shortcut(",")}</kbd>
             </button>
             <BusyButton
               ref={lockButtonRef}

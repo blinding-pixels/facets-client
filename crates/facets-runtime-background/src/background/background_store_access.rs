@@ -145,11 +145,11 @@ impl BackgroundStoreGuard<'_> {
                 })?;
                 stored.push(facets_store::NewBackgroundReminderIntent {
                     intent_id,
+                    body: crate::AlertKind::of(&intent.reminder_id).0.group().one(),
                     reminder_id: intent.reminder_id,
                     space_id: space_id.clone(),
                     source_project_id: intent.source_project_id,
                     title: intent.title,
-                    body: "Reminder ready in Facets".into(),
                     remind_at: intent.remind_at,
                     recurrence_json: intent.recurrence_json,
                     schedule_generation: intent.schedule_generation,
@@ -181,13 +181,13 @@ impl BackgroundStoreGuard<'_> {
         )
     }
 
-    pub(super) fn background_reminder_intent_is_current(
+    pub(super) fn current_background_reminder_time(
         &mut self,
         notification_id: &str,
-    ) -> Result<bool, RuntimeStoreAccessError> {
+    ) -> Result<Option<(String, bool)>, RuntimeStoreAccessError> {
         let result: Result<_, RuntimeStoreAccessError> = self
             .store
-            .background_reminder_intent_is_current(notification_id)
+            .current_background_reminder_time(notification_id)
             .map_err(RuntimeStoreAccessError::from);
         self.recorded(
             crate::RuntimeDiagnosticErrorClass::NOTIFICATION_STORE_REMINDER_INTENT_IS_CURRENT,

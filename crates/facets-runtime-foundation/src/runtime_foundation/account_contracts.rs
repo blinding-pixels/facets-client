@@ -136,6 +136,7 @@ pub struct RuntimePlatformUnlockKeyCreateRequest {
     key_id: String,
     recovery_routing: Option<RuntimeRecoveryUnlockKeyRouting>,
     lock_fence: crate::runtime_authority::RuntimeLockFence,
+    android_keystore_mode: bool,
 }
 
 impl RuntimePlatformUnlockKeyCreateRequest {
@@ -144,10 +145,25 @@ impl RuntimePlatformUnlockKeyCreateRequest {
         recovery_routing: Option<RuntimeRecoveryUnlockKeyRouting>,
         lock_fence: crate::runtime_authority::RuntimeLockFence,
     ) -> Self {
+        let android_keystore_mode = crate::platform::uses_android_keystore_unlock();
+        if android_keystore_mode {
+            facets_crypto::PlatformUnlockKeyCreation::stage_android_wrap_secret(&key_id);
+        }
         Self {
             key_id,
             recovery_routing,
             lock_fence,
+            android_keystore_mode,
+        }
+    }
+
+    pub fn android_wrap_secret_base64(&self) -> Option<facets_crypto::Zeroizing<String>> {
+        if self.android_keystore_mode {
+            facets_crypto::PlatformUnlockKeyCreation::staged_android_wrap_secret_base64(
+                &self.key_id,
+            )
+        } else {
+            None
         }
     }
 
@@ -246,7 +262,7 @@ impl RuntimePlatformUnlockProofRequest {
     }
 
     pub fn challenge_base64(&self) -> String {
-        self.challenge.peer().peer_public_key().to_base64()
+        self.challenge.challenge_base64()
     }
 
     pub fn into_challenge(self) -> facets_crypto::PlatformUnlockChallenge {

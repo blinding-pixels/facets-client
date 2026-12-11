@@ -116,6 +116,7 @@ type SyncServiceRunSpawner =
 struct SyncServiceHostInner {
     demand: SyncDemand,
     finished_rounds: tokio::sync::watch::Sender<FinishedSyncRound>,
+    foreground_generation: tokio::sync::watch::Sender<u64>,
     spawn_run: std::sync::Mutex<Option<SyncServiceRunSpawner>>,
     current_run: std::sync::Mutex<Option<Arc<SyncServiceRun>>>,
     exit_cleanup_completed: AtomicBool,
@@ -314,6 +315,7 @@ impl Default for SyncServiceHost {
             inner: Arc::new(SyncServiceHostInner {
                 demand: SyncDemand::default(),
                 finished_rounds: tokio::sync::watch::Sender::new(FinishedSyncRound::default()),
+                foreground_generation: tokio::sync::watch::Sender::new(0),
                 spawn_run: std::sync::Mutex::new(None),
                 current_run: std::sync::Mutex::new(None),
                 exit_cleanup_completed: AtomicBool::new(false),
@@ -434,6 +436,16 @@ impl SyncServiceHost {
 
     pub fn request_sync(&self) {
         self.inner.demand.request();
+    }
+
+    pub fn note_foreground_returned(&self) {
+        self.inner
+            .foreground_generation
+            .send_modify(|generation| *generation = generation.wrapping_add(1));
+    }
+
+    pub fn subscribe_foreground_generation(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.inner.foreground_generation.subscribe()
     }
 
     pub fn note_read_change_at(&self, at_unix_ms: u64) {
@@ -854,7 +866,15 @@ impl SyncServiceHost {
                 )
             });
             if drains_settled && !round_ran_every_drain {
-                timers.set_host_timer_earliest(HostTimer::RowDue, row_due_unix_ms);
+                let unfired_due = round_started_unix_ms.and_then(|started| {
+                    timers
+                        .host_timer_at(HostTimer::RowDue)
+                        .filter(|at_unix_ms| *at_unix_ms <= started)
+                });
+                timers.set_host_timer(
+                    HostTimer::RowDue,
+                    earliest_host_wake_unix_ms([unfired_due, row_due_unix_ms]),
+                );
             } else {
                 timers.set_host_timer(HostTimer::RowDue, row_due_unix_ms);
             }

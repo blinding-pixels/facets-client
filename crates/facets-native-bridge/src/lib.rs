@@ -42,6 +42,8 @@ pub trait NativePlatform: Send + Sync {
         suggested_file_name: String,
     ) -> Option<String>;
 
+    fn render_document_pdf(&self) -> Option<Vec<u8>>;
+
     fn native_file_paths(&self, source: facets_ipc::EmbedNativeFilesSourceDto) -> Vec<String>;
 
     fn reminders_changed(&self);
@@ -51,9 +53,9 @@ pub trait NativePlatform: Send + Sync {
     fn show_notification(
         &self,
         notification_id: String,
-        title: String,
-        body: String,
+        words: facets_ipc::NoticeWords,
         opens_pending_invites: bool,
+        alert: Option<facets_ipc::NoticeAlert>,
     );
 }
 
@@ -344,9 +346,12 @@ impl FacetsHost {
 
     pub async fn facets_reminders_query_upcoming(
         &self,
+        device_time_zone: String,
+        device_twenty_four_hour: bool,
     ) -> Result<facets_ipc::QueryUpcomingRemindersResponseDto, NativeBridgeError> {
         self.run("facets_reminders_query_upcoming", move |host| {
-            facets_host::query_upcoming_reminders(&host).map_err(NativeBridgeError::from)
+            facets_host::query_upcoming_reminders(&host, &device_time_zone, device_twenty_four_hour)
+                .map_err(NativeBridgeError::from)
         })
         .await
     }
@@ -467,13 +472,8 @@ impl FacetsHost {
         &self,
         within_ms: u64,
     ) -> Result<facets_host::BackgroundSyncOutcome, NativeBridgeError> {
-        self.run_async("background_sync", move |host| async move {
-            Ok(
-                facets_host::background_sync(&host, std::time::Duration::from_millis(within_ms))
-                    .await,
-            )
-        })
-        .await
+        self.run_bounded_sync("background_sync", within_ms, false)
+            .await
     }
 
     pub async fn reminder_alert_action(
@@ -493,6 +493,29 @@ impl FacetsHost {
         .await
     }
 
+    pub async fn alert_response(
+        &self,
+        action_id: String,
+        device_time_zone: String,
+    ) -> Result<Option<facets_ipc::AlertResponseDto>, NativeBridgeError> {
+        self.run("alert_response", move |_| {
+            Ok(facets_ipc::alert_response(&action_id, device_time_zone))
+        })
+        .await
+    }
+
+    pub async fn alert_not_applied(
+        &self,
+        alert_id: String,
+        title: String,
+        reason: String,
+    ) -> Result<facets_ipc::NoticeWords, NativeBridgeError> {
+        self.run("alert_not_applied", move |_| {
+            Ok(facets_ipc::alert_not_applied(&alert_id, title, reason))
+        })
+        .await
+    }
+
     pub async fn register_for_pushes(
         &self,
         apns_token: String,
@@ -502,6 +525,13 @@ impl FacetsHost {
             Ok(facets_host::register_for_pushes(&host, apns_token, development).await)
         })
         .await
+    }
+
+    pub async fn app_leaving(
+        &self,
+        within_ms: u64,
+    ) -> Result<facets_host::BackgroundSyncOutcome, NativeBridgeError> {
+        self.run_bounded_sync("app_leaving", within_ms, true).await
     }
 
     pub async fn app_returned(&self) -> Result<(), NativeBridgeError> {
@@ -570,12 +600,8 @@ impl FacetsHost {
         let _entered = WORKERS.enter();
         facets_host::open_host_services(&host);
         attach_sync(&host);
-        let launch = host.clone();
-        tokio::spawn(async move {
-            facets_ipc::MembershipMutationHost::runtime(&launch)
-                .settle_push_registration()
-                .await;
-        });
+        let launch = host.shared_runtime();
+        tokio::spawn(async move { launch.settle_push_registration().await });
         Arc::new(Self {
             host,
             closed: AtomicBool::new(false),
@@ -638,6 +664,23 @@ impl FacetsHost {
     {
         let host = self.admit(command)?;
         self.joined(WORKERS.spawn(work(host))).await
+    }
+
+    async fn run_bounded_sync(
+        &self,
+        command: &'static str,
+        within_ms: u64,
+        leaving: bool,
+    ) -> Result<facets_host::BackgroundSyncOutcome, NativeBridgeError> {
+        self.run_async(command, move |host| async move {
+            let within = std::time::Duration::from_millis(within_ms);
+            Ok(if leaving {
+                facets_host::app_leaving(&host, within).await
+            } else {
+                facets_host::background_sync(&host, within).await
+            })
+        })
+        .await
     }
 }
 

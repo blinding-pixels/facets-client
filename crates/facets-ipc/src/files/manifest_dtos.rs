@@ -55,6 +55,8 @@ pub enum FilesFileActionDto {
     RemoveFromProject,
     DeletePermanently,
     WithdrawUpload,
+    ShareLink,
+    ShareView,
 }
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
@@ -171,6 +173,8 @@ impl From<FileAction> for FilesFileActionDto {
             FileAction::RemoveFromProject => Self::RemoveFromProject,
             FileAction::DeletePermanently => Self::DeletePermanently,
             FileAction::WithdrawUpload => Self::WithdrawUpload,
+            FileAction::ShareLink => Self::ShareLink,
+            FileAction::ShareView => Self::ShareView,
         }
     }
 }

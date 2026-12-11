@@ -16,6 +16,7 @@ final class FileHandoff: ObservableObject {
 
     @Published var request: Request?
     @Published var preview: URL?
+    var folderChooser: ((String) -> URL?)?
     private var reachable: URL?
 
     nonisolated static func mimeType(ofExtension pathExtension: String) -> String {
@@ -51,6 +52,11 @@ final class FileHandoff: ObservableObject {
         let answered = DispatchSemaphore(value: 0)
         var chosen: URL?
         DispatchQueue.main.async {
+            if types == [.folder], let name = suggestedName, let chooser = shared.folderChooser {
+                chosen = chooser(name)
+                answered.signal()
+                return
+            }
             shared.request = Request(types: types, suggestedName: suggestedName) { url in
                 chosen = url
                 answered.signal()
@@ -64,6 +70,8 @@ final class FileHandoff: ObservableObject {
         switch kind {
         case .any: [.item]
         case .markdown: [UTType(filenameExtension: "md") ?? .plainText, .plainText]
+        case .pdf: [.pdf]
+        case .word: [UTType(filenameExtension: "docx") ?? .data]
         case .image: [.image]
         case .backup: [.data]
         }

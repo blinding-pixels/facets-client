@@ -499,6 +499,88 @@ impl FilesStoreGuard<'_> {
         self.recorded(result)
     }
 
+    pub(super) fn record_file_share_link(
+        &mut self,
+        link: facets_store::NewFileShareLink,
+    ) -> Result<(), StoreError> {
+        let result = self.store.record_file_share_link(link);
+        self.recorded(result)
+    }
+
+    pub(super) fn settle_file_share_create(
+        &mut self,
+        share_id: &str,
+        expires_at_unix_seconds: Option<i64>,
+    ) -> Result<(), StoreError> {
+        let result = self
+            .store
+            .settle_file_share_create(share_id, expires_at_unix_seconds);
+        self.recorded(result)
+    }
+
+    pub(super) fn load_file_share_link_secret(
+        &mut self,
+        share_id: &str,
+    ) -> Result<Option<facets_store::StoredFileShareLinkSecret>, StoreError> {
+        let result = self.store.load_file_share_link_secret(share_id);
+        self.recorded(result)
+    }
+
+    pub(super) fn list_file_share_link_ids(
+        &mut self,
+        file_id: &str,
+    ) -> Result<Vec<String>, StoreError> {
+        let result = self.store.list_file_share_link_ids(file_id);
+        self.recorded(result)
+    }
+
+    pub(super) fn list_file_share_revocation_targets(
+        &mut self,
+        scope_id: &str,
+    ) -> Result<Vec<facets_store::FileShareRevocationTarget>, StoreError> {
+        let result = self.store.list_file_share_revocation_targets(scope_id);
+        self.recorded(result)
+    }
+
+    pub(super) fn enqueue_file_share_revocation(
+        &mut self,
+        client_mutation_id: &str,
+        scope_id: &str,
+        target: &facets_store::FileShareRevocationTarget,
+    ) -> Result<(), StoreError> {
+        let result = self
+            .store
+            .enqueue_file_share_revocation(client_mutation_id, scope_id, target);
+        self.recorded(result)
+    }
+
+    pub(super) fn forget_expired_made_share_links(
+        &mut self,
+        now_unix_seconds: i64,
+    ) -> Result<(), StoreError> {
+        let result = self.store.forget_expired_made_share_links(now_unix_seconds);
+        self.recorded(result)
+    }
+
+    pub(super) fn list_due_file_share_work(
+        &mut self,
+        now_unix_ms: u64,
+    ) -> Result<Vec<facets_store::FileShareWork>, StoreError> {
+        let result = self.store.list_due_file_share_work(now_unix_ms);
+        self.recorded(result)
+    }
+
+    pub(super) fn settle_file_share_work(
+        &mut self,
+        work: &facets_store::FileShareWork,
+        next_retry_after_unix_ms: Option<u64>,
+    ) -> Result<(), StoreError> {
+        let result = self
+            .store
+            .settle_file_share_work(work, next_retry_after_unix_ms);
+        self.recorded(result)
+    }
+
     pub(super) fn load_file_content_key(
         &mut self,
         file_id: &str,

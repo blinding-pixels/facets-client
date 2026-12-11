@@ -3,13 +3,14 @@ import {
   type SpaceRefusalReasonDto,
 } from "@facets/contracts";
 import { unreasonedFailure, type FailureFix, type FailureMeaning } from "./failureMeaning";
+import { devicePlatform } from "../shell";
 
 const spaceRefusalWords = {
   "local-store-locked": "Facets is locked. Unlock it to continue.",
-  "local-store-not-open": "Facets is still opening your data on this Mac.",
-  "grant-missing": "This Mac doesn't have access to this Space.",
-  "grant-revoked": "Access to this Space was removed on this Mac.",
-  "device-revoked": "This Mac was removed from this Space.",
+  "local-store-not-open": `Facets is still opening your data on ${devicePlatform.thisDevice}.`,
+  "grant-missing": `${devicePlatform.ThisDevice} doesn't have access to this Space.`,
+  "grant-revoked": `Access to this Space was removed on ${devicePlatform.thisDevice}.`,
+  "device-revoked": `${devicePlatform.ThisDevice} was removed from this Space.`,
   "member-revoked": "You were removed from this Space.",
   "space-publish-denied": "This role cannot publish changes.",
   "account-deleted": "This account was deleted, so changes here no longer sync.",
@@ -33,8 +34,8 @@ const spaceRefusalWords = {
   "account-link-required": "Link your Facets account first.",
   "account-verification-required": "Verify your email first.",
   "owner-authority-required": "Only the Space owner can do this.",
-  "fresh-proof-required": "Confirm with Touch ID or your password to continue.",
-  "native-unlock-key-required": "Delete this Space from the Facets app. It needs Touch ID or your password.",
+  "fresh-proof-required": `Confirm with ${devicePlatform.unlockMethod} to continue.`,
+  "native-unlock-key-required": `Delete this Space from the Facets app. It needs ${devicePlatform.unlockMethod}.`,
   "invalid-role": "The requested role is not available.",
   "owner-transfer-unavailable": "Owner transfer is unavailable.",
   "member-limit-exceeded": "Account collaborator limit reached for this invite.",
@@ -46,13 +47,13 @@ const spaceRefusalWords = {
   "member-return-request-unavailable": "That return request is no longer open.",
   "display-name-required": "Enter a name.",
   "project-order-stale": "The Projects changed. Review the order and try again.",
-  "active-membership-forget-denied": "You can only remove a Space from this Mac after you've left it.",
+  "active-membership-forget-denied": `You can only remove a Space from ${devicePlatform.thisDevice} after you've left it.`,
   "space-cleanup-in-progress":
     "Cleaning up this Space's cloud files. You can remove it from this device when that finishes.",
   "cli-grant-stale": "Grant the command line access again.",
-  "provider-unavailable": "Facets couldn't reach this Mac's secure storage.",
-  "store-unavailable": "Facets couldn't read its data on this Mac.",
-  "local-storage-full": "Your Mac is out of space. Free some space and try again.",
+  "provider-unavailable": `Facets couldn't reach ${devicePlatform.thisDevice}'s secure storage.`,
+  "store-unavailable": `Facets couldn't read its data on ${devicePlatform.thisDevice}.`,
+  "local-storage-full": `${devicePlatform.YourDevice} is out of space. Free some space and try again.`,
   "capture-space-required": "Create a Space before saving a task, event or reminder.",
   "capture-date-not-understood": "Facets didn't understand that date. Enter another date and try again.",
   "capture-priority-unknown": "Facets didn't recognize that priority. Choose High, Medium or Low and try again.",

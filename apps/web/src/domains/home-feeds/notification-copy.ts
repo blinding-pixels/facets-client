@@ -17,7 +17,8 @@ const localSpaceNoticeCopy = (notification: HomeReadModelNotificationDto): Notif
     (notification.reason !== "sync-conflicting-carrier"
       && notification.reason !== "file-deleted-before-attach"
       && notification.reason !== "membership-removal-stuck"
-      && notification.reason !== "space-invite-not-sent")
+      && notification.reason !== "space-invite-not-sent"
+      && notification.reason !== "teammate-activity")
   ) {
     return null;
   }

@@ -14,19 +14,32 @@ pub(crate) const QUIT_MENU_ID: &str = "facets-quit";
 pub(crate) const PRODUCT_FEEDBACK_MENU_ID: &str = "facets-product-feedback";
 pub(crate) const REPORT_PROBLEM_MENU_ID: &str = "facets-report-problem";
 
-type Shortcut = (&'static str, &'static str, &'static str);
-const SETTINGS_SHORTCUT: Shortcut = ("settings", "Settings…", "CmdOrCtrl+,");
+type Shortcut = (&'static str, &'static str, Option<&'static str>);
+const SETTINGS_SHORTCUT: Shortcut = ("settings", "Settings…", Some("CmdOrCtrl+,"));
 const FILE_SHORTCUTS: [Shortcut; 3] = [
-    ("capture", "Capture…", "CmdOrCtrl+N"),
-    ("new-document", "New Document…", "CmdOrCtrl+Shift+D"),
-    ("upload-file", "Upload File…", "CmdOrCtrl+Shift+F"),
+    ("capture", "Capture…", Some("CmdOrCtrl+N")),
+    ("new-document", "New Document…", Some("CmdOrCtrl+Shift+D")),
+    ("upload-file", "Upload File…", Some("CmdOrCtrl+Shift+F")),
 ];
-const SIDEBAR_SHORTCUT: Shortcut = ("sidebar", "Toggle Sidebar", "Cmd+Ctrl+S");
+const EXPORT_SHORTCUTS: [Shortcut; 3] = [
+    ("export-markdown", "Export as Markdown…", None),
+    ("export-pdf", "Export as PDF…", None),
+    ("export-word", "Export as Word Document…", None),
+];
+const SIDEBAR_SHORTCUT: Shortcut = (
+    "sidebar",
+    "Toggle Sidebar",
+    Some(crate::native::sidebar_shortcut_accelerator()),
+);
 const GO_SHORTCUTS: [Shortcut; 4] = [
-    ("home", "Home", "CmdOrCtrl+Shift+H"),
-    ("search", "Search…", "CmdOrCtrl+K"),
-    ("notifications", "Notifications", "CmdOrCtrl+Shift+B"),
-    ("quick-thoughts", "Quick Thoughts", "CmdOrCtrl+Shift+T"),
+    ("home", "Home", Some("CmdOrCtrl+Shift+H")),
+    ("search", "Search…", Some("CmdOrCtrl+K")),
+    ("notifications", "Notifications", Some("CmdOrCtrl+Shift+B")),
+    (
+        "quick-thoughts",
+        "Quick Thoughts",
+        Some("CmdOrCtrl+Shift+T"),
+    ),
 ];
 
 pub(crate) struct MenuShortcutItems<R: Runtime>(Vec<MenuItem<R>>);
@@ -93,7 +106,7 @@ pub(crate) fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
     let mut shortcut_items = Vec::new();
     let mut shortcut_item = |(id, title, keys): Shortcut| {
-        let item = MenuItem::with_id(app, id, title, false, Some(keys))?;
+        let item = MenuItem::with_id(app, id, title, false, keys)?;
         shortcut_items.push(item.clone());
         tauri::Result::Ok(item)
     };
@@ -122,9 +135,29 @@ pub(crate) fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         file_menu.insert(&shortcut_item(shortcut)?, position)?;
     }
     file_menu.insert(&PredefinedMenuItem::separator(app)?, FILE_SHORTCUTS.len())?;
-    let view_menu = submenu("View")?;
-    view_menu.insert(&shortcut_item(SIDEBAR_SHORTCUT)?, 0)?;
-    view_menu.insert(&PredefinedMenuItem::separator(app)?, 1)?;
+    for (position, shortcut) in EXPORT_SHORTCUTS.into_iter().enumerate() {
+        file_menu.insert(
+            &shortcut_item(shortcut)?,
+            FILE_SHORTCUTS.len() + 1 + position,
+        )?;
+    }
+    file_menu.insert(
+        &PredefinedMenuItem::separator(app)?,
+        FILE_SHORTCUTS.len() + 1 + EXPORT_SHORTCUTS.len(),
+    )?;
+    let window_position = menu
+        .items()?
+        .iter()
+        .position(|item| item.id() == WINDOW_SUBMENU_ID)
+        .ok_or_else(|| menu_not_created("Window menu"))?;
+    if let Ok(view_menu) = submenu("View") {
+        view_menu.insert(&shortcut_item(SIDEBAR_SHORTCUT)?, 0)?;
+        view_menu.insert(&PredefinedMenuItem::separator(app)?, 1)?;
+    } else {
+        let view_menu = Submenu::new(app, "View", true)?;
+        view_menu.append(&shortcut_item(SIDEBAR_SHORTCUT)?)?;
+        menu.insert(&view_menu, window_position)?;
+    }
 
     let go_menu = Submenu::new(app, "Go", true)?;
     for shortcut in GO_SHORTCUTS {
@@ -190,6 +223,7 @@ pub(crate) fn handle_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
 
     if let Some((name, ..)) = FILE_SHORTCUTS
         .iter()
+        .chain(&EXPORT_SHORTCUTS)
         .chain(&GO_SHORTCUTS)
         .chain([&SETTINGS_SHORTCUT, &SIDEBAR_SHORTCUT])
         .find(|(id, ..)| event.id() == *id)
@@ -208,7 +242,7 @@ pub(crate) fn handle_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     }
 
     if event.id() == CHECK_FOR_UPDATES_MENU_ID {
-        crate::hosts::check_for_updates(app.clone(), true);
+        crate::hosts::check_for_updates(app.clone(), crate::hosts::UpdateCheck::AskedFromMenu);
         return;
     }
 

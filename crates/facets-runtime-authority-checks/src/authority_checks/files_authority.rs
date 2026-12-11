@@ -288,6 +288,7 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
             grant,
             access.can_publish,
             access.can_permanently_delete_files,
+            access.can_manage_roster,
         ))
     }
 

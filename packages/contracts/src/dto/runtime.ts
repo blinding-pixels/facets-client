@@ -39,4 +39,5 @@ export type {
   SyncStatusDto,
   SyncWaitDto,
   UnsentWorkCountsDto,
+  UpdateDeadlineDto,
 } from "../generated/runtime-status";

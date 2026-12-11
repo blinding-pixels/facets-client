@@ -1,5 +1,6 @@
 import { formatDisplayDateTime } from "../../../domains/date-time";
 import type { FilesManifestSummaryDto } from "@facets/contracts";
+import { devicePlatform } from "../../../platform/shell";
 import type {
   ProjectFileItem,
   ProjectFilePreviewState,
@@ -53,14 +54,14 @@ export const mapMaterializationLabel = (
 ): string => {
   switch (state) {
     case "materialized":
-      return "On this Mac";
+      return `On ${devicePlatform.thisDevice}`;
     case "eviction-pending":
-      return "Removing from this Mac";
+      return `Removing from ${devicePlatform.thisDevice}`;
     case "revoked":
       return "No longer shared";
     case "not-materialized":
     default:
-      return "Not on this Mac";
+      return `Not on ${devicePlatform.thisDevice}`;
   }
 };
 

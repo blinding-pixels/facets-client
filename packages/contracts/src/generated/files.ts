@@ -13,6 +13,14 @@ export type CreateFileFolderRequestDto = {
 	clientMutationId: string,
 };
 
+export type CreateFileShareLinkRequestDto = {
+	spaceId: string,
+	fileId: string,
+	access: FileShareAccessDto,
+	expiresInDays: number,
+	password: string | null,
+};
+
 export type EmbedFileRequestDto = {
 	scope: ProjectDocumentScopeDto,
 	clientMutationId: string,
@@ -66,6 +74,47 @@ export type FileEmbedOriginalDto = "available" | "uploading";
 export type FileEmbedPreviewSizeDto = {
 	pixelWidth: number,
 	pixelHeight: number,
+};
+
+export type FileShareAccessDto = "view" | "download";
+
+export type FileShareLinkDto = {
+	shareId: string,
+	access: FileShareAccessDto,
+	hasPassword: boolean,
+	expiresAtEpochSeconds: number,
+	madeByYou: boolean,
+	canCopy: boolean,
+	canRevoke: boolean,
+	revoking: boolean,
+};
+
+export type FileShareLinkRequestDto = {
+	spaceId: string,
+	shareId: string,
+};
+
+export type FileShareLinkRevokeResponseDto = {
+	unavailableReason: FileShareLinkUnavailableReasonDto | null,
+};
+
+export type FileShareLinkUnavailableReasonDto = "offline" | "locked" | "subscription-required" | "still-uploading" | "preview-still-uploading" | "view-not-offered" | "file-in-trash" | "removed" | "not-allowed" | "not-on-this-device" | "unavailable";
+
+export type FileShareLinkUrlResponseDto = {
+	shareId: string | null,
+	url: string | null,
+	expiresAtEpochSeconds: number | null,
+	unavailableReason: FileShareLinkUnavailableReasonDto | null,
+};
+
+export type FileShareLinksRequestDto = {
+	spaceId: string,
+	fileId: string,
+};
+
+export type FileShareLinksResponseDto = {
+	links: FileShareLinkDto[] | null,
+	unavailableReason: FileShareLinkUnavailableReasonDto | null,
 };
 
 export type FileTreeFolderLinkDto = { kind: "project"; projectId: string } | { kind: "document"; projectId: string; documentId: string };
@@ -142,7 +191,7 @@ export type FilesDeleteRequestDto = {
 	clientMutationId: string,
 };
 
-export type FilesFileActionDto = "rename" | "move" | "trash" | "restore" | "add-to-project" | "remove-from-project" | "delete-permanently" | "withdraw-upload";
+export type FilesFileActionDto = "rename" | "move" | "trash" | "restore" | "add-to-project" | "remove-from-project" | "delete-permanently" | "withdraw-upload" | "share-link" | "share-view";
 
 export type FilesFileIdentityDto = {
 	fileId: string,

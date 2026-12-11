@@ -13,6 +13,12 @@ pub struct RelayDestination {
     timeout: Option<Duration>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RelayAnswerer {
+    Relay,
+    ObjectStorage,
+}
+
 impl RelayDestination {
     pub const RELAY: Self = Self {
         follow_redirects: true,
@@ -33,6 +39,13 @@ impl RelayDestination {
         }
     }
 
+    const fn answerer(self) -> RelayAnswerer {
+        match self.follow_redirects {
+            true => RelayAnswerer::Relay,
+            false => RelayAnswerer::ObjectStorage,
+        }
+    }
+
     pub fn connect(self) -> reqwest::Result<RelayHttp> {
         let builder =
             reqwest::Client::builder().default_headers(crate::relay_client_default_headers());
@@ -45,7 +58,7 @@ impl RelayDestination {
             None => builder,
         }
         .build()
-        .map(RelayHttp)
+        .map(|client| RelayHttp(client, self.answerer()))
     }
 
     pub fn connect_blocking(self) -> reqwest::Result<BlockingRelayHttp> {
@@ -60,12 +73,12 @@ impl RelayDestination {
             None => builder,
         }
         .build()
-        .map(BlockingRelayHttp)
+        .map(|client| BlockingRelayHttp(client, self.answerer()))
     }
 }
 
 #[derive(Clone)]
-pub struct RelayHttp(reqwest::Client);
+pub struct RelayHttp(reqwest::Client, RelayAnswerer);
 
 impl RelayHttp {
     pub fn get(&self, url: impl IntoUrl) -> reqwest::RequestBuilder {
@@ -84,12 +97,19 @@ impl RelayHttp {
         &self,
         request: reqwest::RequestBuilder,
     ) -> reqwest::Result<reqwest::Response> {
-        self.0.execute(request.build()?).await
+        let response = self.0.execute(request.build()?).await?;
+        if self.1 == RelayAnswerer::Relay {
+            super::client_protocol_notice::observe_reqwest_answer(
+                response.status(),
+                response.headers(),
+            );
+        }
+        Ok(response)
     }
 }
 
 #[derive(Clone)]
-pub struct BlockingRelayHttp(reqwest::blocking::Client);
+pub struct BlockingRelayHttp(reqwest::blocking::Client, RelayAnswerer);
 
 impl BlockingRelayHttp {
     pub fn get(&self, url: impl IntoUrl) -> reqwest::blocking::RequestBuilder {
@@ -112,7 +132,14 @@ impl BlockingRelayHttp {
         &self,
         request: reqwest::blocking::RequestBuilder,
     ) -> reqwest::Result<reqwest::blocking::Response> {
-        self.0.execute(request.build()?)
+        let response = self.0.execute(request.build()?)?;
+        if self.1 == RelayAnswerer::Relay {
+            super::client_protocol_notice::observe_reqwest_answer(
+                response.status(),
+                response.headers(),
+            );
+        }
+        Ok(response)
     }
 }
 

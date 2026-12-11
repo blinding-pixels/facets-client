@@ -424,6 +424,22 @@ pub(crate) const WORK_DUE_RULES: &[WorkDueRule] = &[
         due_rows: Some(no_attention_rows),
     },
     WorkDueRule {
+        name: "file_share_link_create",
+        table: "made_share_links",
+        signal: WorkSignal::FileDeletes,
+        due_at: crate::file_share_links_due_at,
+        wakes_on_write: true,
+        due_rows: None,
+    },
+    WorkDueRule {
+        name: "file_share_revocation",
+        table: "share_link_revocations",
+        signal: WorkSignal::FileDeletes,
+        due_at: crate::file_share_work_due_at,
+        wakes_on_write: true,
+        due_rows: None,
+    },
+    WorkDueRule {
         name: "space_cleanup",
         table: "space_authority",
         signal: WorkSignal::FileDeletes,

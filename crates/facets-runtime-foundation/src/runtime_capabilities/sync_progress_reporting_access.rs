@@ -22,6 +22,19 @@ pub trait RuntimeRemoteChangePresentation {
     fn note_remote_change_pending_presentation(&self);
 }
 
+pub struct ReceivedSpacePage {
+    pub operational_state_before: Option<Vec<u8>>,
+    pub operational_authors: std::collections::BTreeSet<String>,
+}
+
 pub trait RuntimeReceivedSpaceUpdates {
-    fn refresh_space_derived_records(&self, space_id: &facets_sync::SpaceId);
+    fn operational_state_before_receipt(
+        &self,
+        space_id: &facets_sync::SpaceId,
+    ) -> Option<Option<Vec<u8>>>;
+    fn refresh_space_derived_records(
+        &self,
+        space_id: &facets_sync::SpaceId,
+        received: Option<ReceivedSpacePage>,
+    );
 }

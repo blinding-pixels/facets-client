@@ -139,7 +139,7 @@ impl BackgroundKernel {
         authority: &BackgroundWorkspaceAuthority<'_, impl crate::BackgroundRuntimeHost + ?Sized>,
         notification_id: &str,
         title: &str,
-        body: &str,
+        clock: &crate::AlertClock,
     ) -> Result<Option<BackgroundReminderDeliveryRequest>, BackgroundDenial> {
         let mut store = self.store.background_store_handle_lock().map_err(|error| {
             let step =
@@ -194,8 +194,8 @@ impl BackgroundKernel {
         let Some(registration) = registration.as_ref() else {
             return Ok(None);
         };
-        if !store
-            .background_reminder_intent_is_current(notification_id)
+        let Some((intent_time, repeats)) = store
+            .current_background_reminder_time(notification_id)
             .map_err(|error| { let step = crate::RuntimeDiagnosticErrorClass::NOTIFICATION_ROUTER_REMINDER_REQUEST_INTENT_READ;
  self.store.diagnostics().record_runtime_local_failure(
  step.as_str(), crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, step, false,
@@ -203,9 +203,9 @@ impl BackgroundKernel {
  self.store.diagnostics().record_runtime_local_failure(
  step.as_str(), crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, { self.store.diagnostics().record_store_access_error_causes(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, &error); error.diagnostic_class() }, error.diagnostic_retryable(),
  ); BackgroundDenial::Unavailable })?
-        {
+        else {
             return Ok(None);
-        }
+        };
         let presentation = match validate_notification_authority(
             &mut store,
             authority,
@@ -234,16 +234,54 @@ impl BackgroundKernel {
             }
             Err(denial) => return Err(denial),
         };
-        let (title, body) = match presentation {
-            BackgroundNotificationPresentation::Full => (title.to_string(), body.to_string()),
-            BackgroundNotificationPresentation::LockedMetadata => {
-                ("Reminder".to_string(), String::new())
-            }
+        let kind = crate::AlertKind::of(&registration.reminder_id).0;
+        let space = match presentation {
+            BackgroundNotificationPresentation::Full => store
+                .list_reminder_space_names()
+                .map_err(|error| { let step = crate::RuntimeDiagnosticErrorClass::NOTIFICATION_ROUTER_REMINDER_REQUEST_SPACE_NAME_READ;
+ self.store.diagnostics().record_runtime_local_failure(
+ step.as_str(), crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, step, false,
+ );
+ self.store.diagnostics().record_runtime_local_failure(
+ step.as_str(), crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, { self.store.diagnostics().record_store_access_error_causes(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, &error); error.diagnostic_class() }, error.diagnostic_retryable(),
+ ); BackgroundDenial::Unavailable })?
+                .remove(&registration.space_id)
+                .unwrap_or_default(),
+            BackgroundNotificationPresentation::LockedMetadata => String::new(),
+        };
+        let snoozed = super::super::reminder_scheduler::is_snoozed(&registration.registration_id);
+        let item_time = if snoozed {
+            intent_time
+        } else {
+            registration.remind_at.clone()
+        };
+        let at = super::super::reminder_recurrence::instant(&item_time)
+            .map_err(|error| { let error = crate::RuntimeStoreAccessError::from(error); let step = crate::RuntimeDiagnosticErrorClass::NOTIFICATION_ROUTER_REMINDER_REQUEST_INTENT_READ;
+ self.store.diagnostics().record_runtime_local_failure(
+ step.as_str(), crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, step, false,
+ );
+ self.store.diagnostics().record_runtime_local_failure(
+ step.as_str(), crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, { self.store.diagnostics().record_store_access_error_causes(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY, &error); error.diagnostic_class() }, error.diagnostic_retryable(),
+ ); BackgroundDenial::Unavailable })?;
+        let notification = crate::Notification::Timed(crate::Timed {
+            kind,
+            title: title.to_string(),
+            space,
+            at,
+            dated: !(snoozed && repeats),
+            shown_at: super::super::reminder_recurrence::now(),
+            clock: clock.clone(),
+        });
+        let words = match presentation {
+            BackgroundNotificationPresentation::Full => notification.present(),
+            BackgroundNotificationPresentation::LockedMetadata => notification.locked(),
         };
         Ok(Some(BackgroundReminderDeliveryRequest {
             notification_id: notification_id.to_string(),
-            title,
-            body,
+            title: words.title,
+            subtitle: words.subtitle,
+            body: words.body,
+            category: words.category,
             presentation,
         }))
     }

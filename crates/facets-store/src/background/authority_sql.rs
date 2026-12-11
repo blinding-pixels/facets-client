@@ -83,14 +83,14 @@ fn replace_scoped_reminder_intents_in_transaction(
     Ok(())
 }
 
-pub(crate) fn background_reminder_intent_is_current_in_connection(
+pub(crate) fn current_background_reminder_time_in_connection(
     connection: &Connection,
     notification_id: &str,
-) -> Result<bool, StoreError> {
+) -> Result<Option<(String, bool)>, StoreError> {
     Ok(connection.query_row(
-        "SELECT EXISTS(SELECT 1 FROM background_reminder_schedule_registrations AS registration JOIN background_reminder_intents AS intent ON intent.space_id = registration.space_id AND intent.reminder_id = registration.reminder_id AND intent.schedule_generation = registration.schedule_generation AND intent.grant_epoch = registration.grant_epoch WHERE registration.notification_id = ?1)",
-        params![notification_id], |row| row.get(0),
-    )?)
+        "SELECT intent.remind_at, intent.recurrence_json IS NOT NULL FROM background_reminder_schedule_registrations AS registration JOIN background_reminder_intents AS intent ON intent.space_id = registration.space_id AND intent.reminder_id = registration.reminder_id AND intent.schedule_generation = registration.schedule_generation AND intent.grant_epoch = registration.grant_epoch WHERE registration.notification_id = ?1 LIMIT 1",
+        params![notification_id], |row| Ok((row.get(0)?, row.get(1)?)),
+    ).optional()?)
 }
 
 pub(crate) fn list_all_background_reminder_intents_from_connection(

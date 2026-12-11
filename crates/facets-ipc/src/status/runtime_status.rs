@@ -198,6 +198,16 @@ pub struct SyncStatusDto {
     pub pending_reconnect: bool,
     pub unsent_work: UnsentWorkCountsDto,
     pub waits: Vec<SyncWaitDto>,
+    pub update_deadline: Option<UpdateDeadlineDto>,
+}
+
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct UpdateDeadlineDto {
+    pub stops_syncing_at_unix_ms: u64,
+    pub days_left: u32,
 }
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
@@ -552,7 +562,22 @@ fn sync_status_from_service_status(
                 epoch: wait.epoch,
             })
             .collect(),
+        update_deadline: update_deadline(),
     }
+}
+
+fn update_deadline() -> Option<UpdateDeadlineDto> {
+    const DAY_MS: u64 = 24 * 60 * 60 * 1000;
+    let stops_syncing_at_unix_ms =
+        facets_sync::relay_client_protocol_deadline_unix_seconds()?.saturating_mul(1000);
+    let now_unix_ms = facets_clock_entropy::positive_unix_time_ms()?;
+    let days_left = stops_syncing_at_unix_ms
+        .saturating_sub(now_unix_ms)
+        .div_ceil(DAY_MS);
+    Some(UpdateDeadlineDto {
+        stops_syncing_at_unix_ms,
+        days_left: u32::try_from(days_left).unwrap_or(u32::MAX),
+    })
 }
 
 fn sync_state_from_service_phase(phase: RuntimeSyncServicePhase) -> SyncStateDto {

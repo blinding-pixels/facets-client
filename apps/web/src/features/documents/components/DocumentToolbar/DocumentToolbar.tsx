@@ -1,11 +1,13 @@
 import { ArrowClockwise, ArrowCounterClockwise, ArrowSquareIn, ArrowSquareOut, ChatCenteredText, Code, CodeBlock, Link, ListBullets, ListNumbers, Quotes, TextB, TextHOne, TextHThree, TextHTwo, TextItalic, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type {
+  DocumentFileFormat,
   DocumentFormattingCommandId,
   DocumentFormattingState,
   DocumentLinkEditorState
 } from "../../types";
 import { findFocusableIndex, firstEnabledButtonIndex, normalizeToolbarIndex } from "./toolbarFocus";
+import { devicePlatform } from "../../../../platform/shell";
 
 interface DocumentToolbarProps {
   canAddComment: boolean;
@@ -14,13 +16,12 @@ interface DocumentToolbarProps {
   formattingState: DocumentFormattingState;
   formattingStatus: string | null;
   linkEditor: DocumentLinkEditorState;
-  markdownBusy: boolean;
-  markdownStatus: string | null;
+  fileBusy: boolean;
   onAddComment: () => void;
   onApplyLink: () => void;
   onCancelLinkEditing: () => void;
   onDismiss: () => void;
-  onExportMarkdown: () => void;
+  onExport: (format: DocumentFileFormat) => void;
   onFormattingCommand: (commandId: DocumentFormattingCommandId) => void;
   onImportMarkdown: () => void;
   onLinkHrefChange: (value: string) => void;
@@ -30,6 +31,8 @@ interface DocumentToolbarProps {
 
 interface ToolbarButtonConfig {
   active?: boolean;
+  controls?: string;
+  expanded?: boolean;
   ariaLabel: string;
   describedBy?: string;
   disabled?: boolean;
@@ -43,6 +46,12 @@ interface ToolbarButtonConfig {
 
 const iconSize = 17;
 
+const exportFormats: ReadonlyArray<readonly [DocumentFileFormat, string]> = [
+  ["markdown", "Markdown"],
+  ["pdf", "PDF"],
+  ["word", "Word document"]
+];
+
 export const DocumentToolbar = ({
   canAddComment,
   compact = false,
@@ -50,13 +59,12 @@ export const DocumentToolbar = ({
   formattingState,
   formattingStatus,
   linkEditor,
-  markdownBusy,
-  markdownStatus,
+  fileBusy,
   onAddComment,
   onApplyLink,
   onCancelLinkEditing,
   onDismiss,
-  onExportMarkdown,
+  onExport,
   onFormattingCommand,
   onImportMarkdown,
   onLinkHrefChange,
@@ -64,6 +72,9 @@ export const DocumentToolbar = ({
   updatedAtLabel
 }: DocumentToolbarProps) => {
   const [focusIndex, setFocusIndex] = useState(0);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportButtonRef = useRef<HTMLButtonElement | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const linkButtonRef = useRef<HTMLButtonElement | null>(null);
   const linkInputRef = useRef<HTMLInputElement | null>(null);
@@ -103,14 +114,62 @@ export const DocumentToolbar = ({
     }
   }, [linkEditor.open]);
 
+  useEffect(() => {
+    if (exportMenuOpen) {
+      exportMenuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']")?.focus();
+    }
+  }, [exportMenuOpen]);
+
+  useEffect(() => {
+    if (fileBusy) setExportMenuOpen(false);
+  }, [fileBusy]);
+
+  const closeExportMenu = () => {
+    setExportMenuOpen(false);
+    exportButtonRef.current?.focus();
+  };
+
+  const exportAs = (format: DocumentFileFormat) => {
+    setExportMenuOpen(false);
+    exportButtonRef.current?.focus();
+    onExport(format);
+  };
+
+  const handleExportMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(exportMenuRef.current?.querySelectorAll<HTMLButtonElement>("[role='menuitem']") ?? [])];
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const focusItem = (index: number) => items[(index + items.length) % items.length]?.focus();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeExportMenu();
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      focusItem(current + 1);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      focusItem(current - 1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      focusItem(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      focusItem(items.length - 1);
+    } else if (event.key === "Tab") {
+      setExportMenuOpen(false);
+    }
+  };
+
   const exportButton: ToolbarButtonConfig = {
-    ariaLabel: "Export Markdown",
-    describedBy: "document-markdown-status",
-    disabled: markdownBusy,
+    ariaLabel: "Export",
+    controls: "document-export-menu",
+    describedBy: "document-file-status",
+    disabled: fileBusy,
+    expanded: exportMenuOpen,
     icon: <ArrowSquareOut aria-hidden="true" size={iconSize} />,
     label: "Export",
-    onClick: onExportMarkdown,
-    title: "Export Markdown",
+    onClick: () => setExportMenuOpen((open) => !open),
+    title: "Export as Markdown, PDF or Word",
     visibleLabel: "Export"
   };
   const editingGroups: ToolbarButtonConfig[][] = [
@@ -119,7 +178,7 @@ export const DocumentToolbar = ({
         "paragraph",
         "Paragraph",
         "Paragraph",
-        "⌥⌘0",
+        devicePlatform.altShortcut("0"),
         formattingState,
         onFormattingCommand,
         undefined,
@@ -130,7 +189,7 @@ export const DocumentToolbar = ({
         "heading1",
         "Heading 1",
         "Heading 1",
-        "⌥⌘1",
+        devicePlatform.altShortcut("1"),
         formattingState,
         onFormattingCommand,
         <TextHOne aria-hidden="true" size={iconSize} />
@@ -139,7 +198,7 @@ export const DocumentToolbar = ({
         "heading2",
         "Heading 2",
         "Heading 2",
-        "⌥⌘2",
+        devicePlatform.altShortcut("2"),
         formattingState,
         onFormattingCommand,
         <TextHTwo aria-hidden="true" size={iconSize} />
@@ -148,7 +207,7 @@ export const DocumentToolbar = ({
         "heading3",
         "Heading 3",
         "Heading 3",
-        "⌥⌘3",
+        devicePlatform.altShortcut("3"),
         formattingState,
         onFormattingCommand,
         <TextHThree aria-hidden="true" size={iconSize} />
@@ -159,7 +218,7 @@ export const DocumentToolbar = ({
         "bold",
         "Bold",
         "Bold",
-        "⌘B",
+        devicePlatform.shortcut("B"),
         formattingState,
         onFormattingCommand,
         <TextB aria-hidden="true" size={iconSize} />
@@ -168,7 +227,7 @@ export const DocumentToolbar = ({
         "italic",
         "Italic",
         "Italic",
-        "⌘I",
+        devicePlatform.shortcut("I"),
         formattingState,
         onFormattingCommand,
         <TextItalic aria-hidden="true" size={iconSize} />
@@ -177,7 +236,7 @@ export const DocumentToolbar = ({
         "inlineCode",
         "Code",
         "Inline code",
-        "⌘`",
+        devicePlatform.shortcut("`"),
         formattingState,
         onFormattingCommand,
         <Code aria-hidden="true" size={iconSize} />
@@ -186,7 +245,7 @@ export const DocumentToolbar = ({
         "link",
         "Link",
         formattingState.linkHref ? "Edit link" : "Add link",
-        "⌘K",
+        devicePlatform.shortcut("K"),
         formattingState,
         onFormattingCommand,
         <Link aria-hidden="true" size={iconSize} />
@@ -197,7 +256,7 @@ export const DocumentToolbar = ({
         "bulletList",
         "Bullets",
         "Bulleted list",
-        "⇧⌘8",
+        devicePlatform.shiftShortcut("8"),
         formattingState,
         onFormattingCommand,
         <ListBullets aria-hidden="true" size={iconSize} />
@@ -206,7 +265,7 @@ export const DocumentToolbar = ({
         "orderedList",
         "Numbers",
         "Numbered list",
-        "⇧⌘7",
+        devicePlatform.shiftShortcut("7"),
         formattingState,
         onFormattingCommand,
         <ListNumbers aria-hidden="true" size={iconSize} />
@@ -235,7 +294,7 @@ export const DocumentToolbar = ({
         "undo",
         "Undo",
         "Undo",
-        "⌘Z",
+        devicePlatform.shortcut("Z"),
         formattingState,
         onFormattingCommand,
         <ArrowCounterClockwise aria-hidden="true" size={iconSize} />,
@@ -245,7 +304,7 @@ export const DocumentToolbar = ({
         "redo",
         "Redo",
         "Redo",
-        "⇧⌘Z",
+        devicePlatform.shiftShortcut("Z"),
         formattingState,
         onFormattingCommand,
         <ArrowClockwise aria-hidden="true" size={iconSize} />,
@@ -266,8 +325,8 @@ export const DocumentToolbar = ({
       },
       {
         ariaLabel: "Import Markdown",
-        describedBy: "document-markdown-status",
-        disabled: markdownBusy,
+        describedBy: "document-file-status",
+        disabled: fileBusy,
         icon: <ArrowSquareIn aria-hidden="true" size={iconSize} />,
         label: "Import",
         onClick: onImportMarkdown,
@@ -371,7 +430,10 @@ export const DocumentToolbar = ({
                 buttonIndex += 1;
                 return (
                   <button
+                    aria-controls={button.expanded ? button.controls : undefined}
                     aria-describedby={button.describedBy}
+                    aria-expanded={button.expanded}
+                    aria-haspopup={button.expanded === undefined ? undefined : "menu"}
                     aria-label={button.ariaLabel}
                     aria-pressed={button.active === undefined ? undefined : button.active}
                     className={toolbarButtonClassName(Boolean(button.active))}
@@ -384,6 +446,9 @@ export const DocumentToolbar = ({
                       buttonRefs.current[currentIndex] = element;
                       if (button.label === "Link") {
                         linkButtonRef.current = element;
+                      }
+                      if (button === exportButton) {
+                        exportButtonRef.current = element;
                       }
                     }}
                     tabIndex={currentIndex === rovingFocusIndex && !button.disabled ? 0 : -1}
@@ -416,15 +481,42 @@ export const DocumentToolbar = ({
         </div>}
       </div>
 
+      {exportMenuOpen ? (
+        <div
+          aria-label="Export as"
+          className="paper-well flex flex-wrap items-center gap-2xs justify-self-end p-2xs"
+          id="document-export-menu"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget !== exportButtonRef.current) {
+              setExportMenuOpen(false);
+            }
+          }}
+          onKeyDown={handleExportMenuKeyDown}
+          ref={exportMenuRef}
+          role="menu"
+          tabIndex={-1}
+        >
+          {exportFormats.map(([format, label]) => (
+            <button
+              className={toolbarButtonClassName(false)}
+              key={format}
+              onClick={() => exportAs(format)}
+              role="menuitem"
+              tabIndex={-1}
+              type="button"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       <div className="grid gap-2xs">
         <p className="sr-only" aria-live="polite">
           {selectionAnchorLabel}
         </p>
         <p id="document-formatting-status" role="status" className={formattingStatus ? "m-0 text-body-sm text-text-secondary" : "sr-only"}>
           {formattingStatus ?? ""}
-        </p>
-        <p id="document-markdown-status" role="status" className={markdownStatus ? "m-0 text-body-sm text-text-secondary" : "sr-only"}>
-          {markdownStatus ?? ""}
         </p>
       </div>
     </div>

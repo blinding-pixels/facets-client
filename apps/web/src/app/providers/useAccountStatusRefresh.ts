@@ -46,6 +46,9 @@ export const useAccountStatusRefresh = ({
   const refetchAccountStatus = accountQuery.refetch;
 
   const refreshStatus = useCallback(async () => {
+    if (!enabled) {
+      return;
+    }
     const result = await refetchAccountStatus();
     setErrorMessage(
       result.error instanceof Error
@@ -54,7 +57,7 @@ export const useAccountStatusRefresh = ({
           ? "Account status is unavailable."
           : null,
     );
-  }, [refetchAccountStatus]);
+  }, [enabled, refetchAccountStatus]);
 
   const refreshFromRuntimeSignal = useCallback(() => {
     if (shouldDeferRuntimeRefresh?.()) {

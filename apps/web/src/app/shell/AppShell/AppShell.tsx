@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { useMenuShortcut } from "../../router/useMenuShortcut";
+import { devicePlatform } from "../../../platform/shell";
 import { FacetsIcon } from "../../../ui/primitives/FacetsIcon";
 import { ShellTopBar } from "../ShellTopBar";
 import { DeviceRetiredNotice } from "../states/DeviceRetiredNotice";
+import { UpdateNotice } from "../states/UpdateNotice";
 import { Sidebar } from "../Sidebar";
 import type { AppShellProps } from "../types";
 import { SidebarContext, type SidebarFocus } from "./sidebar";
@@ -86,6 +88,7 @@ export const AppShell = ({
         </div>
         <main id="main-content" className="flex h-screen min-h-0 flex-col gap-lg overflow-y-auto p-lg">
           <DeviceRetiredNotice reason={retirementReason ?? null} onStartOver={onStartOver} />
+          <UpdateNotice />
           <ShellTopBar
             captureResultLabel={captureResultLabel}
             captureScope={captureScope}
@@ -114,8 +117,8 @@ export const AppShell = ({
                 aria-label="Sidebar"
                 aria-expanded={!hidden}
                 aria-controls="shell-sidebar"
-                aria-keyshortcuts="Control+Meta+S"
-                title={`${hidden ? "Show" : "Hide"} sidebar (⌃⌘S)`}
+                aria-keyshortcuts={devicePlatform.sidebarAriaShortcut}
+                title={`${hidden ? "Show" : "Hide"} sidebar (${devicePlatform.sidebarShortcut})`}
                 className="ghost-button interactive-fold inline-flex size-[var(--control-height)] shrink-0 items-center justify-center text-text-secondary"
                 onClick={toggleSidebar}
               >

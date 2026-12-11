@@ -9,7 +9,10 @@ export default defineConfig((env: ConfigEnv) =>
     build: {
       outDir: resolve(repositoryRoot, process.env.FACETS_NATIVE_EDITOR_OUT ?? "apps/iphone/Bridge/editor"),
       emptyOutDir: true,
-      modulePreload: false
+      modulePreload: false,
+      rollupOptions: {
+        input: resolve(webRoot, "src/native-document-editor/index.html")
+      }
     }
   })
 );

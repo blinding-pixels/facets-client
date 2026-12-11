@@ -8,6 +8,11 @@ use facets_crypto::Zeroizing;
 mod dpapi;
 #[cfg(target_os = "windows")]
 use dpapi::{add_generic_password_if_absent, delete_generic_password, find_generic_password};
+#[path = "device_keychain_android.rs"]
+mod android;
+#[cfg(target_os = "android")]
+use android::{add_generic_password_if_absent, delete_generic_password, find_generic_password};
+pub use android::{set_android_keychain_bridge, AndroidKeychainBridge};
 
 pub fn load_device_keychain_secret(
     secret_dir: &Path,
@@ -207,17 +212,32 @@ fn delete_generic_password(_: &Path, service_name: &str, account_name: &str) -> 
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "windows")))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "windows",
+    target_os = "android"
+)))]
 fn find_generic_password(_: &Path, _: &str, _: &str) -> Result<Option<Zeroizing<Vec<u8>>>, Class> {
     Err(Class::BOOTSTRAP_KEYCHAIN_FIND_UNSUPPORTED_PLATFORM)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "windows")))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "windows",
+    target_os = "android"
+)))]
 fn add_generic_password_if_absent(_: &Path, _: &str, _: &str, _: &[u8]) -> Result<bool, Class> {
     Err(Class::BOOTSTRAP_KEYCHAIN_ADD_UNSUPPORTED_PLATFORM)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "windows")))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "windows",
+    target_os = "android"
+)))]
 fn delete_generic_password(_: &Path, _: &str, _: &str) -> Result<(), Class> {
     Err(Class::BOOTSTRAP_KEYCHAIN_DELETE_UNSUPPORTED_PLATFORM)
 }

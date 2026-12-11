@@ -84,8 +84,7 @@ pub trait SpacesAdmissionExecutionHost {
         notification_id: String,
         space_id: facets_sync::SpaceId,
         route_path: String,
-        title: String,
-        body: String,
+        action: String,
         action_id: String,
     ) -> Result<(), crate::BackgroundDenial>;
 

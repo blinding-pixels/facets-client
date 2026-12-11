@@ -80,10 +80,19 @@ fn response_to_outcome(bytes: &[u8]) -> NativeDeviceLinkOutcome {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod platform {
     use std::ffi::{CStr, CString};
+    #[cfg(target_os = "macos")]
     use std::os::raw::c_char;
+
+    #[cfg(target_os = "windows")]
+    use crate::native::windows::device_link_window::{
+        facets_native_device_link_cancel_before, facets_native_device_link_enter,
+        facets_native_device_link_show,
+    };
+    #[cfg(target_os = "windows")]
+    use crate::native::windows::recovery_phrase_window::facets_native_recovery_phrase_free_string;
 
     use super::{
         record_device_link_window_failure, response_to_outcome, DeviceLinkHelperRequest,
@@ -138,6 +147,7 @@ mod platform {
         unsafe { facets_native_device_link_cancel_before(cancel_epoch) };
     }
 
+    #[cfg(target_os = "macos")]
     unsafe extern "C" {
         fn facets_native_device_link_show(
             request_json: *const c_char,
@@ -152,7 +162,7 @@ mod platform {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod platform {
     use super::NativeDeviceLinkOutcome;
 

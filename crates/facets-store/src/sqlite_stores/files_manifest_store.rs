@@ -325,6 +325,86 @@ impl FilesManifestStore for SqlcipherLocalUpdateStore {
         upsert_file_content_key_to_connection(&mut self.connection, key)
     }
 
+    fn record_file_share_link(&mut self, link: crate::NewFileShareLink) -> Result<(), StoreError> {
+        measure_store_call!();
+        crate::insert_file_share_link_in_connection(&self.connection, &link)
+    }
+
+    fn settle_file_share_create(
+        &mut self,
+        share_id: &str,
+        expires_at_unix_seconds: Option<i64>,
+    ) -> Result<(), StoreError> {
+        measure_store_call!();
+        crate::settle_file_share_create_in_connection(
+            &self.connection,
+            share_id,
+            expires_at_unix_seconds,
+        )
+    }
+
+    fn load_file_share_link_secret(
+        &mut self,
+        share_id: &str,
+    ) -> Result<Option<crate::StoredFileShareLinkSecret>, StoreError> {
+        measure_store_call!();
+        crate::load_file_share_link_secret_from_connection(&self.connection, share_id)
+    }
+
+    fn list_file_share_link_ids(&mut self, file_id: &str) -> Result<Vec<String>, StoreError> {
+        measure_store_call!();
+        crate::list_file_share_link_ids_from_connection(&self.connection, file_id)
+    }
+
+    fn list_file_share_revocation_targets(
+        &mut self,
+        scope_id: &str,
+    ) -> Result<Vec<crate::FileShareRevocationTarget>, StoreError> {
+        measure_store_call!();
+        crate::list_file_share_revocation_targets_from_connection(&self.connection, scope_id)
+    }
+
+    fn enqueue_file_share_revocation(
+        &mut self,
+        client_mutation_id: &str,
+        scope_id: &str,
+        target: &crate::FileShareRevocationTarget,
+    ) -> Result<(), StoreError> {
+        measure_store_call!();
+        crate::enqueue_file_share_revocation_in_connection(
+            &self.connection,
+            client_mutation_id,
+            scope_id,
+            target,
+        )
+    }
+
+    fn forget_expired_made_share_links(&mut self, now_unix_seconds: i64) -> Result<(), StoreError> {
+        measure_store_call!();
+        crate::forget_expired_made_share_links_in_connection(&self.connection, now_unix_seconds)
+    }
+
+    fn list_due_file_share_work(
+        &mut self,
+        now_unix_ms: u64,
+    ) -> Result<Vec<crate::FileShareWork>, StoreError> {
+        measure_store_call!();
+        crate::list_due_file_share_work_from_connection(&self.connection, now_unix_ms)
+    }
+
+    fn settle_file_share_work(
+        &mut self,
+        work: &crate::FileShareWork,
+        next_retry_after_unix_ms: Option<u64>,
+    ) -> Result<(), StoreError> {
+        measure_store_call!();
+        crate::settle_file_share_work_in_connection(
+            &self.connection,
+            work,
+            next_retry_after_unix_ms,
+        )
+    }
+
     fn load_file_content_key(
         &mut self,
         file_id: &str,

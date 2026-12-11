@@ -170,6 +170,44 @@ pub enum FilesRuntimeError {
         kind: std::io::ErrorKind,
         diagnostic: crate::RuntimeDiagnosticErrorClass,
     },
+    ShareLink(FileShareLinkRefusal),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileShareLinkRefusal {
+    ViewNotOffered,
+    FileInTrash,
+    PreviewStillUploading,
+    ExpiryOutOfRange,
+    PasswordUnusable,
+    NotMadeOnThisDevice,
+    KeysUnavailable,
+}
+
+impl FileShareLinkRefusal {
+    pub fn diagnostic_class(self) -> crate::RuntimeDiagnosticErrorClass {
+        match self {
+            Self::ViewNotOffered => {
+                crate::RuntimeDiagnosticErrorClass::FILE_SHARE_LINK_VIEW_NOT_OFFERED
+            }
+            Self::FileInTrash => crate::RuntimeDiagnosticErrorClass::FILE_SHARE_LINK_FILE_IN_TRASH,
+            Self::PreviewStillUploading => {
+                crate::RuntimeDiagnosticErrorClass::FILE_SHARE_LINK_PREVIEW_STILL_UPLOADING
+            }
+            Self::ExpiryOutOfRange => {
+                crate::RuntimeDiagnosticErrorClass::FILE_SHARE_LINK_EXPIRY_OUT_OF_RANGE
+            }
+            Self::PasswordUnusable => {
+                crate::RuntimeDiagnosticErrorClass::FILE_SHARE_LINK_PASSWORD_UNUSABLE
+            }
+            Self::NotMadeOnThisDevice => {
+                crate::RuntimeDiagnosticErrorClass::FILE_SHARE_LINK_NOT_MADE_ON_THIS_DEVICE
+            }
+            Self::KeysUnavailable => {
+                crate::RuntimeDiagnosticErrorClass::FILE_SHARE_LINK_KEYS_UNAVAILABLE
+            }
+        }
+    }
 }
 
 impl FilesRuntimeError {
@@ -236,6 +274,7 @@ impl FilesRuntimeError {
             Self::ObjectBroker { diagnostic } => *diagnostic,
             Self::PathEscape => crate::RuntimeDiagnosticErrorClass::FILE_PATH_ESCAPE,
             Self::Io { diagnostic, .. } => *diagnostic,
+            Self::ShareLink(refusal) => refusal.diagnostic_class(),
         }
     }
 
@@ -298,6 +337,7 @@ impl FilesRuntimeError {
             }
             Self::PathEscape => crate::RuntimeDiagnosticErrorClass::FILE_PATH_ESCAPE,
             Self::Io { .. } => crate::RuntimeDiagnosticErrorClass::FILES_RUNTIME_IO_FAILED,
+            Self::ShareLink(refusal) => refusal.diagnostic_class(),
         }
     }
 
@@ -333,7 +373,8 @@ impl FilesRuntimeError {
             | Self::RelayDenied(_)
             | Self::RemoteObjectStoreUnavailable(_)
             | Self::PathEscape
-            | Self::Io { .. } => self.reason().to_string(),
+            | Self::Io { .. }
+            | Self::ShareLink(_) => self.reason().to_string(),
         }
     }
 }
@@ -523,6 +564,8 @@ pub enum FileAction {
     RemoveFromProject,
     DeletePermanently,
     WithdrawUpload,
+    ShareLink,
+    ShareView,
 }
 impl FileUploadDurabilityState {
     pub fn permitted_actions(self, caller: FileActionCaller) -> Vec<FileAction> {
@@ -538,6 +581,7 @@ impl FileUploadDurabilityState {
                     FileAction::Restore,
                     FileAction::AddToProject,
                     FileAction::RemoveFromProject,
+                    FileAction::ShareLink,
                 ];
                 if caller.can_permanently_delete_files {
                     actions.push(FileAction::DeletePermanently);

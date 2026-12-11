@@ -1,8 +1,9 @@
 import { FeedbackDialogs } from "../feedback/FeedbackDialogs";
 import type { QueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { ObservabilityProvider } from "../providers/ObservabilityProvider";
 import { AppRouter, AppRouterProvider } from "../router/AppRouter";
-import { AppRouterRuntimeGate } from "../router/AppRouterRuntimeGate";
+import { AppRouterRuntimeGate, type RuntimeGateViews } from "../router/AppRouterRuntimeGate";
 import { AppRuntimeProvider } from "../providers/AppRuntimeProvider";
 import { CaptureDraftProvider } from "../../ui/CaptureDraft";
 import { LiveAnnouncerProvider } from "../../ui/LiveAnnouncer";
@@ -22,9 +23,19 @@ import { FacetsQueryProvider } from "../providers/query";
 interface AppBootstrapProps {
   platform?: Omit<PlatformProviderProps, "children">;
   queryClient?: QueryClient;
+  shell?: ReactNode;
+  gateViews?: Partial<RuntimeGateViews>;
 }
 
-export const AppBootstrap = ({ platform, queryClient }: AppBootstrapProps) => (
+const DesktopShell = () => (
+  <AppRouterProvider>
+    <RouteFocusProvider>
+      <AppRouter />
+    </RouteFocusProvider>
+  </AppRouterProvider>
+);
+
+export const AppBootstrap = ({ platform, queryClient, shell = <DesktopShell />, gateViews }: AppBootstrapProps) => (
   <PlatformProvider {...platform}>
     <FacetsQueryProvider client={queryClient}>
       <LegalNoticeProvider>
@@ -36,19 +47,15 @@ export const AppBootstrap = ({ platform, queryClient }: AppBootstrapProps) => (
                   <RuntimeGatedAccountStatusProvider>
                     <LiveAnnouncerProvider>
                       <ErrorSlipProvider>
-                        <AppRouterRuntimeGate feedbackDialogs={<FeedbackDialogs />}>
-                          <AppRouterProvider>
-                            <AppRuntimeProvider>
-                              <AppSpaceOperationalSurfaces>
-                                <ShellProvider>
-                                  <RouteFocusProvider>
-                                    <AppRouter />
-                                    <SpaceDocumentInstallAnnouncer />
-                                  </RouteFocusProvider>
-                                </ShellProvider>
-                              </AppSpaceOperationalSurfaces>
-                            </AppRuntimeProvider>
-                          </AppRouterProvider>
+                        <AppRouterRuntimeGate feedbackDialogs={<FeedbackDialogs />} views={gateViews}>
+                          <AppRuntimeProvider>
+                            <AppSpaceOperationalSurfaces>
+                              <ShellProvider>
+                                {shell}
+                                <SpaceDocumentInstallAnnouncer />
+                              </ShellProvider>
+                            </AppSpaceOperationalSurfaces>
+                          </AppRuntimeProvider>
                         </AppRouterRuntimeGate>
                       </ErrorSlipProvider>
                     </LiveAnnouncerProvider>

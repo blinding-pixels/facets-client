@@ -1,6 +1,6 @@
 use crate::{present_local_change, CommandHost, PickedFileKind};
 use facets_ipc::{
-    export_markdown_under_host_handoff, import_markdown_under_host_handoff, AppRuntimeSurfaceDto,
+    export_document_under_host_handoff, import_markdown_under_host_handoff, AppRuntimeSurfaceDto,
 };
 
 pub fn facets_documents_list_project_documents(
@@ -108,16 +108,22 @@ pub async fn facets_documents_import_markdown_from_native_file(
     .await
 }
 
-pub async fn facets_documents_export_markdown_to_native_file(
+pub async fn facets_documents_export_to_native_file(
     host: &impl CommandHost,
-    request: facets_ipc::ExportDocumentMarkdownRequestDto,
-) -> facets_ipc::ExportDocumentMarkdownResponseDto {
-    export_markdown_under_host_handoff(host.runtime(), request, |handoff, suggested_file_name| {
-        Box::pin(host.choose_save_destination(
-            handoff,
-            PickedFileKind::Markdown,
-            suggested_file_name,
-        ))
-    })
+    request: facets_ipc::ExportDocumentRequestDto,
+) -> facets_ipc::ExportDocumentResponseDto {
+    let kind = match request.content {
+        facets_ipc::ExportDocumentContentDto::Markdown { .. } => PickedFileKind::Markdown,
+        facets_ipc::ExportDocumentContentDto::Pdf => PickedFileKind::Pdf,
+        facets_ipc::ExportDocumentContentDto::Word { .. } => PickedFileKind::Word,
+    };
+    export_document_under_host_handoff(
+        host.runtime(),
+        request,
+        |handoff, suggested_file_name| {
+            Box::pin(host.choose_save_destination(handoff, kind, suggested_file_name))
+        },
+        |handoff, destination| Box::pin(host.print_document_pdf(handoff, destination)),
+    )
     .await
 }

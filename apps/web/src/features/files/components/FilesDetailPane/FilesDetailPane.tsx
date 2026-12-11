@@ -2,8 +2,10 @@ import { useState } from "react";
 import type { FilesFileActionDto } from "@facets/contracts";
 import type { ProjectFilesRuntime } from "../../types";
 import { DeleteFileConfirmation } from "../DeleteFileConfirmation";
+import { FileShareLinks } from "../FileShareLinks";
 import { FileProjectTags } from "../FileProjectTags";
 import { RemoveFromProjectButton } from "../RemoveFromProjectButton";
+import { devicePlatform } from "../../../../platform/shell";
 import { BusyButton } from "../../../../ui/BusyButton";
 
 interface FilesDetailPaneProps {
@@ -12,6 +14,7 @@ interface FilesDetailPaneProps {
   runtime: Pick<
     ProjectFilesRuntime,
     | "selectedFile"
+    | "shareContext"
     | "preview"
     | "deleteConfirmation"
     | "isMaterializing"
@@ -136,7 +139,7 @@ export const FilesDetailPane = ({ closed = false, readOnly = false, runtime }: F
               busy={runtime.isMaterializing}
               className="min-h-[var(--control-height)] rounded-control border border-border-muted bg-surface-highest px-sm py-xs text-text disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {runtime.isMaterializing ? "Downloading…" : "Download to this Mac"}
+              {runtime.isMaterializing ? "Downloading…" : `Download to ${devicePlatform.thisDevice}`}
             </BusyButton>
             <BusyButton
               type="button"
@@ -197,6 +200,15 @@ export const FilesDetailPane = ({ closed = false, readOnly = false, runtime }: F
               </BusyButton>
             ) : null}
           </div> : null}
+          {!closed && runtime.shareContext && selectedFile.uploadState === "durable" ? (
+            <FileShareLinks
+              key={selectedFile.fileId}
+              context={runtime.shareContext}
+              fileId={selectedFile.fileId}
+              canShare={!readOnly && permits("share-link")}
+              viewOffered={permits("share-view")}
+            />
+          ) : null}
           {!readOnly && runtime.deleteConfirmation && runtime.deleteConfirmation.fileId === selectedFile.fileId ? (
             <DeleteFileConfirmation
               confirmation={runtime.deleteConfirmation}

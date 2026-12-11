@@ -1,11 +1,8 @@
 use facets_store::{BackgroundNotificationState, NewBackgroundNotificationRecord};
 
 use super::super::{
-    account_notifications::{account_notification_row, ProductHomeNotificationDetails},
-    authority::BackgroundWorkspaceAuthority,
-    kernel::BackgroundKernel,
-    types::BackgroundNotificationShowRequest,
-    BackgroundDenial,
+    account_notifications::account_notification_row, authority::BackgroundWorkspaceAuthority,
+    kernel::BackgroundKernel, types::BackgroundNotificationShowRequest, BackgroundDenial,
 };
 use super::persistence::{
     notification_state_is_terminal, registration_state_is_terminal, validate_notification_authority,
@@ -99,9 +96,8 @@ impl BackgroundKernel {
         notification_id: String,
         space_id: Option<facets_sync::SpaceId>,
         route_path: Option<String>,
-        title: String,
-        body: String,
-        home_details: Option<ProductHomeNotificationDetails>,
+        notice: crate::Notice,
+        bell: bool,
     ) -> Result<(), BackgroundDenial> {
         use crate::RuntimeDiagnosticErrorClass as Class;
         let (inbox_changed, active_result) = {
@@ -109,17 +105,16 @@ impl BackgroundKernel {
                 self.enqueue_store_failure(Class::NOTIFICATION_ROUTER_ENQUEUE_LOCK, &error)
             })?;
             validate_notification_authority(&mut store, authority, space_id.as_ref(), None)?;
-            let account_notification = match home_details.as_ref() {
-                Some(details) => account_notification_row(
+            let account_notification = if bell {
+                account_notification_row(
                     store.diagnostics(),
                     &notification_id,
                     space_id.as_ref(),
                     route_path.as_deref(),
-                    &title,
-                    &body,
-                    details,
-                )?,
-                None => None,
+                    &notice,
+                )?
+            } else {
+                None
             };
             let existing = store
                 .load_background_notification_record(&notification_id)
@@ -228,8 +223,7 @@ impl BackgroundKernel {
         self.note_scheduler_flags(reminder_scheduler_active, notification_router_active);
         self.enqueue_show_notification_action(BackgroundNotificationShowRequest {
             notification_id,
-            title,
-            body,
+            words: crate::Notification::Notice(notice).present(),
             route_path,
         });
         Ok(())

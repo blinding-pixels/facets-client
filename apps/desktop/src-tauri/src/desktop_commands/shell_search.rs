@@ -79,3 +79,9 @@ pub(super) fn facets_window_set_menu_shortcuts(
 ) {
     items.enable_only(&app, &request.enabled);
 }
+
+#[tauri::command]
+#[specta::specta]
+pub(super) async fn facets_app_install_update(app: tauri::AppHandle<Wry>) {
+    crate::hosts::install_update_now(app).await;
+}

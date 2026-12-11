@@ -271,6 +271,7 @@ export type SyncStatusDto = {
 	pendingReconnect: boolean,
 	unsentWork: UnsentWorkCountsDto,
 	waits: SyncWaitDto[],
+	updateDeadline: UpdateDeadlineDto | null,
 };
 
 export type SyncWaitDto = {
@@ -286,6 +287,11 @@ export type UnsentWorkCountsDto = {
 	invites: number,
 	membershipSteps: number,
 	uploads: number,
+};
+
+export type UpdateDeadlineDto = {
+	stopsSyncingAtUnixMs: number,
+	daysLeft: number,
 };
 
 export type UpdateProfileNameRequestDto = {

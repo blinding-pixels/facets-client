@@ -1,5 +1,11 @@
 import type {
   AssociateFileWithProjectRequestDto,
+  CreateFileShareLinkRequestDto,
+  FileShareLinkRequestDto,
+  FileShareLinkRevokeResponseDto,
+  FileShareLinksRequestDto,
+  FileShareLinksResponseDto,
+  FileShareLinkUrlResponseDto,
   FilesActionResultDto,
   FilesDeleteRequestDto,
   FilesDeleteResponseDto,
@@ -63,9 +69,19 @@ export interface FacetsFilesAdapter {
   exportFile: (request: FilesExportRequestDto) => Promise<FilesExportResponseDto>;
   deleteFile: (request: FilesDeleteRequestDto) => Promise<FilesDeleteResponseDto>;
   withdrawUpload: (request: FilesDeleteRequestDto) => Promise<FilesActionResultDto>;
+  createShareLink: (request: CreateFileShareLinkRequestDto) => Promise<FileShareLinkUrlResponseDto>;
+  shareLinks: (request: FileShareLinksRequestDto) => Promise<FileShareLinksResponseDto>;
+  copyShareLink: (request: FileShareLinkRequestDto) => Promise<FileShareLinkUrlResponseDto>;
+  revokeShareLink: (request: FileShareLinkRequestDto) => Promise<FileShareLinkRevokeResponseDto>;
 }
 
 export type {
+  CreateFileShareLinkRequestDto,
+  FileShareLinkRequestDto,
+  FileShareLinkRevokeResponseDto,
+  FileShareLinksRequestDto,
+  FileShareLinksResponseDto,
+  FileShareLinkUrlResponseDto,
   FileTreeMutationResponseDto,
   MoveFileNodeToTrashRequestDto,
   AssociateFileWithProjectRequestDto,

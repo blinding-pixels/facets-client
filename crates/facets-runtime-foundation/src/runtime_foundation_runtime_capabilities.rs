@@ -3,7 +3,7 @@ mod relay_access_contracts;
 #[path = "runtime_capabilities/sync_progress_reporting_access.rs"]
 mod sync_progress_reporting_access;
 pub use sync_progress_reporting_access::{
-    RuntimeReceivedSpaceUpdates, RuntimeRemoteChangePresentation,
+    ReceivedSpacePage, RuntimeReceivedSpaceUpdates, RuntimeRemoteChangePresentation,
     RuntimeSyncProgressReportingAccess,
 };
 

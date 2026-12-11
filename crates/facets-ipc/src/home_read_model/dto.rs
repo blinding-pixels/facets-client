@@ -47,10 +47,12 @@ pub enum HomeReadModelNotificationReasonDto {
     SpaceInviteNotSent,
     #[serde(rename = "account-recovered")]
     AccountRecovered,
+    #[serde(rename = "teammate-activity")]
+    TeammateActivity,
 }
 
 impl HomeReadModelNotificationReasonDto {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::SpaceInviteReceived,
         Self::SpaceInviteAccepted,
         Self::SpaceInviteProcessed,
@@ -63,6 +65,7 @@ impl HomeReadModelNotificationReasonDto {
         Self::MembershipRemovalStuck,
         Self::SpaceInviteNotSent,
         Self::AccountRecovered,
+        Self::TeammateActivity,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -79,6 +82,7 @@ impl HomeReadModelNotificationReasonDto {
             Self::MembershipRemovalStuck => "membership-removal-stuck",
             Self::SpaceInviteNotSent => "space-invite-not-sent",
             Self::AccountRecovered => "account-recovered",
+            Self::TeammateActivity => "teammate-activity",
         }
     }
 }
@@ -125,6 +129,8 @@ pub struct HomeReadModelNotificationSummaryDto {
 pub struct HomeReadModelNotificationTargetDto {
     pub space_id: SpaceId,
     pub source_project_id: Option<String>,
+    pub surface: Option<String>,
+    pub item_id: Option<String>,
 }
 
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]

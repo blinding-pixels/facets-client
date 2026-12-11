@@ -3,9 +3,10 @@ import {
   type RelayUnavailableReasonDto,
 } from "@facets/contracts";
 import type { FailureFix, FailureMeaning } from "./failureMeaning";
+import { devicePlatform } from "../shell";
 
 const relayFailureWords = {
-  "facets-relay-url-not-configured": "Sync isn't available on this Mac.",
+  "facets-relay-url-not-configured": `Sync isn't available on ${devicePlatform.thisDevice}.`,
   "local-unlock-required": "Facets is locked. Unlock it to sync.",
   "account-binding-required": "Link your Facets account to sync.",
   "account-verification-required": "Verify your email to sync.",

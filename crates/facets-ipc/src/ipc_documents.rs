@@ -841,21 +841,107 @@ fn documents_refusal_reason(
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-pub struct ExportDocumentMarkdownRequestDto {
-    pub suggested_file_name: String,
-    pub markdown: String,
-    pub attachments_folder_placeholder: String,
-    pub attachments: Vec<ExportDocumentMarkdownAttachmentDto>,
+pub struct ExportDocumentRequestDto {
+    pub suggested_file_stem: String,
+    pub content: ExportDocumentContentDto,
+    pub attachments: Vec<ExportDocumentAttachmentDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[serde(
+    tag = "format",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum ExportDocumentContentDto {
+    Markdown {
+        markdown: String,
+        attachments_folder_placeholder: String,
+    },
+    Pdf,
+    Word {
+        blocks: Vec<ExportDocumentBlockDto>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-pub struct ExportDocumentMarkdownAttachmentDto {
+pub struct ExportDocumentAttachmentDto {
     pub space_id: facets_sync::SpaceId,
     pub file_id: String,
     pub file_name: String,
+    pub rendition: ExportDocumentRenditionDto,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum ExportDocumentRenditionDto {
+    Original,
+    Preview,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ExportDocumentBlockDto {
+    pub kind: ExportDocumentBlockKindDto,
+    pub quote_depth: u8,
+    pub list: Option<ExportDocumentListPlaceDto>,
+    pub runs: Vec<ExportDocumentRunDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum ExportDocumentBlockKindDto {
+    Paragraph,
+    Heading {
+        level: u8,
+    },
+    Code,
+    File {
+        file_id: String,
+        label: String,
+        image: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ExportDocumentListPlaceDto {
+    pub list: u32,
+    pub level: u8,
+    pub ordered: bool,
+    pub start: u32,
+    pub marker: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "specta-types", derive(specta::Type))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ExportDocumentRunDto {
+    pub text: String,
+    pub bold: bool,
+    pub italic: bool,
+    pub code: bool,
+    pub link: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -863,25 +949,25 @@ pub struct ExportDocumentMarkdownAttachmentDto {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ImportDocumentMarkdownResponseDto {
-    pub status: DocumentMarkdownFileStatusDto,
+    pub status: DocumentFileStatusDto,
     pub markdown: Option<String>,
-    pub unavailable_reason: Option<crate::DocumentMarkdownUnavailableReasonDto>,
+    pub unavailable_reason: Option<crate::DocumentFileUnavailableReasonDto>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-pub struct ExportDocumentMarkdownResponseDto {
-    pub status: DocumentMarkdownFileStatusDto,
-    pub unavailable_reason: Option<crate::DocumentMarkdownUnavailableReasonDto>,
+pub struct ExportDocumentResponseDto {
+    pub status: DocumentFileStatusDto,
+    pub unavailable_reason: Option<crate::DocumentFileUnavailableReasonDto>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta-types", derive(specta::Type))]
 #[serde(rename_all = "kebab-case")]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
-pub enum DocumentMarkdownFileStatusDto {
+pub enum DocumentFileStatusDto {
     Selected,
     Written,
     Cancelled,

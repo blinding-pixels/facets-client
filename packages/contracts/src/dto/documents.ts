@@ -17,9 +17,11 @@ export type {
 } from "../generated/documents";
 
 export type {
-  DocumentMarkdownFileStatusDto,
-  ExportDocumentMarkdownRequestDto,
-  ExportDocumentMarkdownResponseDto,
+  DocumentFileStatusDto,
+  ExportDocumentBlockDto,
+  ExportDocumentRequestDto,
+  ExportDocumentResponseDto,
+  ExportDocumentRunDto,
   ImportDocumentMarkdownResponseDto,
 } from "../generated/command-registry";
 
@@ -30,7 +32,7 @@ export const FACETS_DOCUMENTS_COMMANDS = {
   saveDocumentUpdate: "facets_documents_save_document_update",
   deleteProjectDocument: "facets_documents_delete_project_document",
   importMarkdown: "facets_documents_import_markdown_from_native_file",
-  exportMarkdown: "facets_documents_export_markdown_to_native_file",
+  exportDocument: "facets_documents_export_to_native_file",
   queryFileEmbeds: "facets_documents_query_file_embeds",
   embedFile: "facets_documents_embed_file",
   embedNativeFiles: "facets_documents_embed_native_files",

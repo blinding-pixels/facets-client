@@ -8,6 +8,7 @@ import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-quer
 import type { FacetsFilesAdapter } from "../../../platform/files";
 import { createClientMutationId } from "../../../platform/runtime/clientMutationIds";
 import { awaitHostQueryReread } from "../../../platform/runtime/hostQueryReread";
+import { devicePlatform } from "../../../platform/shell";
 import type {
   ProjectFileDeleteConfirmation,
   ProjectFileItem,
@@ -177,7 +178,7 @@ export const useProjectFilesActions = ({
           if (!isCurrentTarget(mountedRef, targetKeyRef, mutationTarget)) {
             return;
           }
-          const downloaded = `Downloaded ${response.file.displayName} to this Mac.`;
+          const downloaded = `Downloaded ${response.file.displayName} to ${devicePlatform.thisDevice}.`;
           setActionStatus(reread ? downloaded : `${downloaded} ${fileListRereadFailure}`);
         });
       } catch {

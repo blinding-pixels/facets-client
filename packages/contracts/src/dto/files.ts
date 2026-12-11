@@ -23,6 +23,15 @@ export type {
   FileEmbedOriginalDto,
   FileEmbedPreviewSizeDto,
   FileTreeFolderLinkDto,
+  CreateFileShareLinkRequestDto,
+  FileShareAccessDto,
+  FileShareLinkDto,
+  FileShareLinkRequestDto,
+  FileShareLinkRevokeResponseDto,
+  FileShareLinkUnavailableReasonDto,
+  FileShareLinkUrlResponseDto,
+  FileShareLinksRequestDto,
+  FileShareLinksResponseDto,
   QueryFileEmbedsRequestDto,
   QueryFileEmbedsResponseDto,
   FileTreeMutationResponseDto,
@@ -81,6 +90,10 @@ export const FACETS_FILES_COMMANDS = {
   exportFile: "facets_files_export",
   deleteFilePermanently: "facets_files_delete_permanently",
   withdrawUpload: "facets_files_withdraw_upload",
+  createShareLink: "facets_files_create_share_link",
+  shareLinks: "facets_files_share_links",
+  copyShareLink: "facets_files_copy_share_link",
+  revokeShareLink: "facets_files_revoke_share_link",
 } as const;
 
 export const FACETS_ENCRYPTED_FILE_FRAME_CAP_BYTES = 8 * 1024 * 1024;

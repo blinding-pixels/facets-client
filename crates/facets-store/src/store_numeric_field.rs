@@ -1451,4 +1451,7 @@ crate::store_failure_details::store_codes!(StoreNumericField, {
     SyncOpaqueUpdateWriterIdsUnchangedYdocHeadReadStoredAt => "store-range-sync-opaque-update-writer-unchanged-ydoc-head-read-stored-at",
     SyncOpaqueUpdateWriterIdsUnchangedYdocHeadReadClientId => "store-range-sync-opaque-update-writer-unchanged-ydoc-head-read-client-id",
     InvitesSpaceClosedBeforeJoinWriteNow => "store-range-invite-space-closed-before-join-write-now",
+    FileShareLinksReadNow => "store-range-file-share-links-read-now",
+    FileShareLinksWriteNextRetry => "store-range-file-share-links-write-next-retry",
+    FileShareLinksWriteFirstRetry => "store-range-file-share-links-write-first-retry",
 });

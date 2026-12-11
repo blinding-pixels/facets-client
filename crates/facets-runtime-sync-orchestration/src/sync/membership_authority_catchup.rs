@@ -2,6 +2,7 @@ use facets_sync::{
     AsyncRelayTransport, RelayClientError, ReplayApplicationReport, ReplayApplyConfig,
 };
 
+use crate::openmls_replay_fallback_guard_for_current_authority;
 use crate::openmls_replay_fallback_guard_for_pending_authority_transition;
 use crate::runtime_foundation::command_status::LocalRuntimeState;
 use crate::runtime_foundation::space_grant_contracts::SpaceSyncGrant;
@@ -359,21 +360,62 @@ impl<'a, H: crate::sync::SyncAuthorityProgressionHost>
                 ));
             }
         }
-        let step = budget
-            .step(async {
-                runtime
-                    .host
-                    .next_received_epoch_transition_async(
-                        &grant.scope_id,
-                        &grant.stream_id,
-                        &grant.device_id,
-                        transport,
-                        live_generation,
-                    )
-                    .await
-                    .map_err(MembershipAuthorityCatchupError::ArtifactReceive)
-            })
-            .await?;
+        let mut replay = None;
+        let step = loop {
+            let step = budget
+                .step(async {
+                    runtime
+                        .host
+                        .next_received_epoch_transition_async(
+                            &grant.scope_id,
+                            &grant.stream_id,
+                            &grant.device_id,
+                            transport,
+                            live_generation,
+                        )
+                        .await
+                        .map_err(MembershipAuthorityCatchupError::ArtifactReceive)
+                })
+                .await?;
+            if replay.is_some()
+                || !matches!(
+                    step,
+                    Some(TransitionStep::WaitingFor(
+                        TransitionWait::ReplayBehindControl
+                    ))
+                )
+            {
+                break step;
+            }
+            let context = Self::lifecycle_replay_context_for_grant(runtime, grant.clone(), false)
+                .map_err(|error| {
+                MembershipAuthorityCatchupError::Cycle(RuntimeSyncCycleError::Start(error))
+            })?;
+            let Some(settled) = budget
+                .step(async {
+                    runtime
+                        .host
+                        .replay_remote_updates_after_mls_keying_catchup_async(
+                            transport,
+                            context.config,
+                            context.authority,
+                            live_generation,
+                            None,
+                        )
+                        .await
+                        .map_err(|error| {
+                            MembershipAuthorityCatchupError::Cycle(RuntimeSyncCycleError::Replay(
+                                error,
+                            ))
+                        })
+                })
+                .await?
+            else {
+                break step;
+            };
+            replay = Some(settled);
+        };
+        let replay = replay.unwrap_or_default();
         let Some(step) = step else {
             return Ok(AuthorityFrontierStepProgress::ArtifactPending);
         };
@@ -385,7 +427,7 @@ impl<'a, H: crate::sync::SyncAuthorityProgressionHost>
                     "applied",
                 );
                 Ok(AuthorityFrontierStepProgress::Applied {
-                    replay: ReplayApplicationReport::default(),
+                    replay,
                     follow_up_required: true,
                 })
             }
@@ -398,9 +440,7 @@ impl<'a, H: crate::sync::SyncAuthorityProgressionHost>
                     crate::RuntimeDiagnosticStage::AUTHORITY_CONTROL_REPLAY,
                     "waiting",
                 );
-                Ok(AuthorityFrontierStepProgress::AuthorityControlPending {
-                    replay: ReplayApplicationReport::default(),
-                })
+                Ok(AuthorityFrontierStepProgress::AuthorityControlPending { replay })
             }
             TransitionStep::Refused(refusal) => {
                 report_membership_authority_recovery(
@@ -606,13 +646,21 @@ impl<'a, H: crate::sync::SyncAuthorityProgressionHost>
         runtime: &Self,
         grant: SpaceSyncGrant,
     ) -> Result<MembershipAuthorityCatchupContext, RuntimeSyncStartError> {
+        Self::lifecycle_replay_context_for_grant(runtime, grant, true)
+    }
+
+    fn lifecycle_replay_context_for_grant(
+        runtime: &Self,
+        grant: SpaceSyncGrant,
+        next_keying_installed: bool,
+    ) -> Result<MembershipAuthorityCatchupContext, RuntimeSyncStartError> {
         runtime.ensure_membership_lifecycle_sync_gates(
             &grant.scope_id,
             &grant.stream_id,
             grant.accepted_epoch,
         )?;
 
-        let (authority, next_keying_epoch) = {
+        let (authority, keying_epoch) = {
             let mut store = runtime.store.main_store_handle_lock().map_err(|error| {
                 runtime
                     .diagnostics
@@ -635,15 +683,15 @@ impl<'a, H: crate::sync::SyncAuthorityProgressionHost>
                     authority: authority.accepted_epoch,
                 });
             }
-            let next_epoch = grant
+            let keyed_epoch = grant
                 .accepted_epoch
-                .checked_add(1)
+                .checked_add(u64::from(next_keying_installed))
                 .ok_or(RuntimeSyncStartError::SyncKeyingStateMismatch)?;
             let stored_epoch = store
                 .load_latest_sync_keying_epoch(&grant.scope_id, &grant.stream_id)
                 .map_err(|error| sync_store_error_to_start_error(runtime.diagnostics, error))?
                 .ok_or(RuntimeSyncStartError::SyncKeyingStateMismatch)?;
-            if stored_epoch.epoch.epoch != next_epoch {
+            if stored_epoch.epoch.epoch != keyed_epoch {
                 return Err(RuntimeSyncStartError::SyncKeyingStateMismatch);
             }
             (authority, stored_epoch.epoch)
@@ -669,12 +717,21 @@ impl<'a, H: crate::sync::SyncAuthorityProgressionHost>
                 error
             })?;
 
-        openmls_replay_fallback_guard_for_pending_authority_transition(
-            runtime.diagnostics,
-            next_keying_epoch,
-            &authority,
-            &grant.participant_id,
-        )
+        if next_keying_installed {
+            openmls_replay_fallback_guard_for_pending_authority_transition(
+                runtime.diagnostics,
+                keying_epoch,
+                &authority,
+                &grant.participant_id,
+            )
+        } else {
+            openmls_replay_fallback_guard_for_current_authority(
+                runtime.diagnostics,
+                keying_epoch,
+                &authority,
+                &grant.participant_id,
+            )
+        }
         .inspect_err(|error| {
             report_membership_authority_failure(
                 runtime,

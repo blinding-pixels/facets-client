@@ -1219,7 +1219,7 @@ impl FilesIndexEntryV1 {
             declared_media_type: self.declared_media_type.clone(),
             extension_hint: self.extension_hint.clone(),
             plaintext_size_bytes: self.plaintext_size_bytes,
-            encryption_frame_count: crate::files::file_encryption_frame_count(
+            encryption_frame_count: facets_crypto::file_encryption_record_count(
                 self.plaintext_size_bytes,
             )?,
             manifest_generation: self.manifest_generation,

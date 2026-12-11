@@ -648,17 +648,14 @@ impl FacetsHost {
         .await
     }
 
-    pub async fn facets_documents_export_markdown_to_native_file(
+    pub async fn facets_documents_export_to_native_file(
         &self,
-        request: facets_ipc::ExportDocumentMarkdownRequestDto,
-    ) -> Result<facets_ipc::ExportDocumentMarkdownResponseDto, NativeBridgeError> {
+        request: facets_ipc::ExportDocumentRequestDto,
+    ) -> Result<facets_ipc::ExportDocumentResponseDto, NativeBridgeError> {
         self.run_async(
-            "facets_documents_export_markdown_to_native_file",
+            "facets_documents_export_to_native_file",
             move |host| async move {
-                Ok(
-                    facets_host::facets_documents_export_markdown_to_native_file(&host, request)
-                        .await,
-                )
+                Ok(facets_host::facets_documents_export_to_native_file(&host, request).await)
             },
         )
         .await
@@ -987,6 +984,46 @@ impl FacetsHost {
         .await
     }
 
+    pub async fn facets_files_create_share_link(
+        &self,
+        request: facets_ipc::CreateFileShareLinkRequestDto,
+    ) -> Result<facets_ipc::FileShareLinkUrlResponseDto, NativeBridgeError> {
+        self.run_async("facets_files_create_share_link", move |host| async move {
+            Ok(facets_host::facets_files_create_share_link(&host, request).await)
+        })
+        .await
+    }
+
+    pub async fn facets_files_share_links(
+        &self,
+        request: facets_ipc::FileShareLinksRequestDto,
+    ) -> Result<facets_ipc::FileShareLinksResponseDto, NativeBridgeError> {
+        self.run_async("facets_files_share_links", move |host| async move {
+            Ok(facets_host::facets_files_share_links(&host, request).await)
+        })
+        .await
+    }
+
+    pub async fn facets_files_copy_share_link(
+        &self,
+        request: facets_ipc::FileShareLinkRequestDto,
+    ) -> Result<facets_ipc::FileShareLinkUrlResponseDto, NativeBridgeError> {
+        self.run("facets_files_copy_share_link", move |host| {
+            Ok(facets_host::facets_files_copy_share_link(&host, request))
+        })
+        .await
+    }
+
+    pub async fn facets_files_revoke_share_link(
+        &self,
+        request: facets_ipc::FileShareLinkRequestDto,
+    ) -> Result<facets_ipc::FileShareLinkRevokeResponseDto, NativeBridgeError> {
+        self.run("facets_files_revoke_share_link", move |host| {
+            Ok(facets_host::facets_files_revoke_share_link(&host, request))
+        })
+        .await
+    }
+
     pub async fn facets_home_read_model_query(
         &self,
         request: facets_ipc::QueryHomeReadModelRequestDto,
@@ -1279,7 +1316,7 @@ crate::scenario_host::scenario_commands! {
         facets_shell_dismiss_quick_thought,
         facets_spaces_query_storage,
         facets_documents_list_project_documents,
-        facets_documents_export_markdown_to_native_file,
+        facets_documents_export_to_native_file,
         facets_documents_query_file_embeds,
         facets_documents_embed_file,
         facets_documents_embed_native_files,
@@ -1309,6 +1346,10 @@ crate::scenario_host::scenario_commands! {
         facets_files_prepare_delete,
         facets_files_delete_permanently,
         facets_files_withdraw_upload,
+        facets_files_create_share_link,
+        facets_files_share_links,
+        facets_files_copy_share_link,
+        facets_files_revoke_share_link,
         facets_home_read_model_query,
         facets_space_detail_query,
         facets_spaces_pending_invites_query,

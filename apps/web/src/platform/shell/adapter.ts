@@ -31,6 +31,7 @@ export interface ShellAdapter {
   subscribeMenuShortcut?: (handler: (shortcut: MenuShortcut) => void) => Promise<() => void>;
   subscribeNotificationRoute?: (handler: (routePath: string) => void) => Promise<() => void>;
   setMenuShortcuts?: (enabled: MenuShortcut[]) => Promise<void>;
+  installUpdate?: () => Promise<void>;
   warmCaptureParser?: () => Promise<void>;
 }
 
@@ -71,6 +72,7 @@ export const createShellAdapter = (ipc: FacetsIpcTransport): ShellAdapter => ({
     });
   },
   setMenuShortcuts: (enabled) => ipc.send(FACETS_SHELL_COMMANDS.setMenuShortcuts, { request: { enabled } }),
+  installUpdate: () => ipc.send(FACETS_SHELL_COMMANDS.installUpdate, undefined),
   subscribeMenuShortcut: async (handler) => ipc.subscribe ? ipc.subscribe(FACETS_SHELL_EVENTS.menuShortcut, handler) : () => undefined,
   subscribeNotificationRoute: async (handler) =>
     ipc.subscribe ? ipc.subscribe(FACETS_SHELL_EVENTS.backgroundNotificationRoute, (event) => handler(event.routePath)) : () => undefined,

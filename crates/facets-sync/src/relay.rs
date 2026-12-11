@@ -1,4 +1,5 @@
 pub(crate) mod client;
+pub(crate) mod client_protocol_notice;
 pub(crate) mod composite;
 pub(crate) mod configured_base_url;
 pub(crate) mod error;

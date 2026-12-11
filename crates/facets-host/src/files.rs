@@ -245,6 +245,54 @@ pub fn facets_files_delete_permanently(
     after_file_mutation(host, facets_ipc::delete_file(host.runtime(), request))
 }
 
+pub async fn facets_files_create_share_link(
+    host: &impl CommandHost,
+    request: facets_ipc::CreateFileShareLinkRequestDto,
+) -> facets_ipc::FileShareLinkUrlResponseDto {
+    host.run_blocking(
+        "file-share-link-create",
+        facets_runtime::TaskFailureSite::FileShareLinkCreateTask,
+        move |host| facets_ipc::create_file_share_link(host.runtime(), request),
+    )
+    .await
+    .unwrap_or_else(|_recorded| facets_ipc::FileShareLinkUrlResponseDto {
+        share_id: None,
+        url: None,
+        expires_at_epoch_seconds: None,
+        unavailable_reason: Some(facets_ipc::FileShareLinkUnavailableReasonDto::Unavailable),
+    })
+}
+
+pub async fn facets_files_share_links(
+    host: &impl CommandHost,
+    request: facets_ipc::FileShareLinksRequestDto,
+) -> facets_ipc::FileShareLinksResponseDto {
+    host.run_blocking(
+        "file-share-link-list",
+        facets_runtime::TaskFailureSite::FileShareLinkListTask,
+        move |host| facets_ipc::file_share_links(host.runtime(), request),
+    )
+    .await
+    .unwrap_or_else(|_recorded| facets_ipc::FileShareLinksResponseDto {
+        links: None,
+        unavailable_reason: Some(facets_ipc::FileShareLinkUnavailableReasonDto::Unavailable),
+    })
+}
+
+pub fn facets_files_copy_share_link(
+    host: &impl CommandHost,
+    request: facets_ipc::FileShareLinkRequestDto,
+) -> facets_ipc::FileShareLinkUrlResponseDto {
+    facets_ipc::copy_file_share_link(host.runtime(), request)
+}
+
+pub fn facets_files_revoke_share_link(
+    host: &impl CommandHost,
+    request: facets_ipc::FileShareLinkRequestDto,
+) -> facets_ipc::FileShareLinkRevokeResponseDto {
+    facets_ipc::revoke_file_share_link(host.runtime(), request)
+}
+
 pub fn facets_files_withdraw_upload(
     host: &impl CommandHost,
     request: facets_ipc::FilesWithdrawUploadRequestDto,

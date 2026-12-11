@@ -1,3 +1,4 @@
+import { devicePlatform } from "../../../platform/shell";
 import { FacetsIcon } from "../../../ui/primitives/FacetsIcon";
 import type { ShellContextKind } from "../types";
 
@@ -35,13 +36,13 @@ export const SidebarPrimaryNav = ({
       aria-controls="shell-search-overlay"
       aria-expanded={searchExpanded}
       aria-haspopup="dialog"
-      aria-keyshortcuts="Meta+K"
+      aria-keyshortcuts={devicePlatform.ariaShortcut("K")}
       data-shell-search-trigger="true"
       onClick={onOpenSearch}
     >
       <FacetsIcon name="search" />
       <span>Search</span>
-      <kbd aria-hidden="true">⌘K</kbd>
+      <kbd aria-hidden="true">{devicePlatform.shortcut("K")}</kbd>
     </button>
     <button
       type="button"

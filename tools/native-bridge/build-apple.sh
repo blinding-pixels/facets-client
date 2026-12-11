@@ -18,14 +18,16 @@ slice() {
 
 profile=release
 targets=(aarch64-apple-ios aarch64-apple-ios-sim)
-[[ "${2:-}" == "--debug-simulator" ]] && profile=debug && targets=(aarch64-apple-ios-sim)
+mode="${2:-}"
+[[ "$mode" == "--debug-simulator" ]] && profile=debug && targets=(aarch64-apple-ios-sim)
+[[ "$mode" == "--release-ios" ]] && profile=release && targets=(aarch64-apple-ios)
 release=()
 [[ "$profile" == release ]] && release=(--release)
 cargo build ${release[@]+"${release[@]}"} --locked -p facets-native-bridge --features bindgen --bin uniffi-bindgen
 cargo rustc ${release[@]+"${release[@]}"} --locked -p facets-native-bridge --features bindgen --lib --crate-type staticlib
-[[ "$profile" == release ]] && slice macos "$work/$profile/$library"
+[[ "$profile" == release && "$mode" != "--release-ios" ]] && slice macos "$work/$profile/$library"
 "$work/$profile/uniffi-bindgen" generate --library "$work/$profile/$library" --language swift --out-dir "$output/swift"
-[[ "$profile" == release ]] && "$work/release/uniffi-bindgen" generate --library "$work/$profile/$library" --language kotlin --out-dir "$output/kotlin" --no-format
+[[ "$profile" == release && "$mode" != "--release-ios" ]] && "$work/release/uniffi-bindgen" generate --library "$work/$profile/$library" --language kotlin --out-dir "$output/kotlin" --no-format
 for target in "${targets[@]}"; do
   ORT_LIB_LOCATION="$repository/crates/facets-capture-parser/onnxruntime/$target" \
     cargo rustc ${release[@]+"${release[@]}"} --locked -p facets-native-bridge --lib --crate-type staticlib --target "$target"
@@ -35,7 +37,7 @@ done
 cp "$repository/apps/desktop/native/macos/platform-unlock-key/FacetsPlatformUnlockKey.swift" "$repository/tools/native-bridge/swift/SecureEnclavePlatformUnlockKey.swift" "$output/swift/"
 cp "$output"/swift/*FFI.h "$output/headers/"
 cat "$output"/swift/*FFI.modulemap > "$output/headers/module.modulemap"
-[[ "$profile" == debug ]] && exit 0
+[[ "$profile" == debug || "$mode" == "--release-ios" ]] && exit 0
 xcodebuild -create-xcframework \
   -library "$output/lib/aarch64-apple-ios/$library" -headers "$output/headers" \
   -library "$output/lib/aarch64-apple-ios-sim/$library" -headers "$output/headers" \

@@ -15,6 +15,7 @@ pub struct FileAuthorityContext {
     grant: SpaceSyncGrant,
     can_publish: bool,
     can_permanently_delete_files: bool,
+    can_manage_roster: bool,
     closed_space_read_only: bool,
 }
 
@@ -25,6 +26,7 @@ impl FileAuthorityContext {
         grant: SpaceSyncGrant,
         can_publish: bool,
         can_permanently_delete_files: bool,
+        can_manage_roster: bool,
     ) -> Self {
         Self {
             binding,
@@ -32,6 +34,7 @@ impl FileAuthorityContext {
             grant,
             can_publish,
             can_permanently_delete_files,
+            can_manage_roster,
             closed_space_read_only: false,
         }
     }
@@ -47,6 +50,7 @@ impl FileAuthorityContext {
             grant,
             can_publish: false,
             can_permanently_delete_files: false,
+            can_manage_roster: false,
             closed_space_read_only: true,
         }
     }
@@ -101,6 +105,10 @@ impl FileAuthorityContext {
 
     pub fn can_permanently_delete_files(&self) -> bool {
         self.can_permanently_delete_files
+    }
+
+    pub fn can_revoke_any_share_link(&self) -> bool {
+        self.can_manage_roster
     }
 }
 

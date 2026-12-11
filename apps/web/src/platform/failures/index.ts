@@ -11,7 +11,7 @@ export { inviteDiscoveryFailure } from "./inviteDiscoveryFailure";
 export { inviteVerificationFailure } from "./inviteVerificationFailure";
 export { accountSettingFailure } from "./accountSettingFailure";
 export { syncLinkFailure } from "./syncLinkFailure";
-export { documentMarkdownFailure } from "./documentMarkdownFailure";
+export { documentFileFailure, type DocumentFileFormat } from "./documentFileFailure";
 export { profileLockFailure } from "./profileLockFailure";
 export { profileAvatarFailure, profileAvatarCommandFailure, profileAvatarCropRequiredFailure } from "./profileAvatarFailure";
 export { manualVerificationFailure } from "./manualVerificationFailure";

@@ -1,6 +1,7 @@
 import type { HomeDailyBriefBacklogItem } from "../../../../domains/home-dashboard";
 import { ReminderTimeActions, type SharedReminderSurfaceState } from "../../../shared-surfaces";
-import { DailyBriefItemTitle, DailyBriefMovableRow } from "./DailyBriefMovableRow";
+import { dailyBriefWhen, type DailyBriefRowActions } from "./DailyBriefItemActions";
+import { DailyBriefItemTitle, DailyBriefMovableRow, DailyBriefOpenRow } from "./DailyBriefMovableRow";
 import { isMovable, type DailyBriefDrag, type DailyBriefMovable } from "./dailyBriefMove";
 
 interface DailyBriefBacklogListProps {
@@ -9,11 +10,12 @@ interface DailyBriefBacklogListProps {
   canMove: boolean;
   drag: DailyBriefDrag;
   onPickUp: (item: DailyBriefMovable) => void;
+  actions: DailyBriefRowActions;
 }
 
 const ROW = "grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-sm rounded-control px-sm py-xs";
 
-export const DailyBriefBacklogList = ({ items, reminders, canMove, drag, onPickUp }: DailyBriefBacklogListProps) => (
+export const DailyBriefBacklogList = ({ items, reminders, canMove, drag, onPickUp, actions }: DailyBriefBacklogListProps) => (
   <section className="grid gap-xs" aria-labelledby="daily-brief-backlog-heading">
     <div className="flex items-center justify-between gap-md">
       <h3 id="daily-brief-backlog-heading" className="m-0 text-body-sm">
@@ -26,21 +28,25 @@ export const DailyBriefBacklogList = ({ items, reminders, canMove, drag, onPickU
     {items.length > 0 ? (
       <ol className="m-0 grid gap-xs p-0" aria-label="Daily Brief backlog">
         {items.map((item) => {
+          const label = [item.title, item.spaceName, dailyBriefWhen(item)].filter(Boolean).join(", ");
           const row = (
             <>
               <DailyBriefItemTitle title={item.title} spaceName={item.spaceName} />
-              <span className="justify-self-end text-label-sm text-text-secondary">{reasonLabel(item.reason)}</span>
+              <span className="justify-self-end text-label-sm text-text-secondary">{dailyBriefWhen(item)}</span>
             </>
           );
           return (
-            <li key={item.id} className="rounded-control border border-border-muted bg-surface">
+            <li key={item.id} className="relative rounded-control border border-border-muted bg-surface">
               {canMove && isMovable(item) ? (
-                <DailyBriefMovableRow item={item} label={[item.title, item.spaceName, reasonLabel(item.reason)].filter(Boolean).join(", ")} className={ROW} drag={drag} onPickUp={onPickUp}>
+                <DailyBriefMovableRow item={item} label={label} className={ROW} drag={drag} onPickUp={onPickUp} actions={actions}>
                   {row}
                 </DailyBriefMovableRow>
               ) : (
-                <div className={ROW}>{row}</div>
+                <DailyBriefOpenRow item={item} label={label} className={ROW} actions={actions}>
+                  {row}
+                </DailyBriefOpenRow>
               )}
+              {actions.menu(item)}
               {item.reminder && reminders?.kind === "available" ? (
                 <BacklogReminderActions title={item.title} reminder={item.reminder} reminders={reminders} />
               ) : null}
@@ -55,13 +61,6 @@ export const DailyBriefBacklogList = ({ items, reminders, canMove, drag, onPickU
     )}
   </section>
 );
-
-const reasonLabel = (reason: HomeDailyBriefBacklogItem["reason"]): string => {
-  if (reason === "untimed-today") {
-    return "Anytime today";
-  }
-  return "Overdue";
-};
 
 const BacklogReminderActions = ({
   title,

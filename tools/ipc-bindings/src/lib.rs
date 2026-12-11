@@ -4,9 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use facets_ipc::{
-    DataBackupUnavailableReasonDto, DocumentMarkdownUnavailableReasonDto, IpcWireFormat,
-};
+use facets_ipc::{DataBackupUnavailableReasonDto, DocumentFileUnavailableReasonDto, IpcWireFormat};
 
 use facets_ipc::{
     AcceptSpaceInviteRequestDto, AcceptSpaceInviteResponseDto, AcceptSpaceInviteStatusDto,
@@ -233,9 +231,9 @@ fn host_refusal_dispositions() -> String {
             "openSpaceBillingUnavailableReasonDispositions",
             "OpenSpaceBillingUnavailableReasonDto",
         ),
-        disposition_table::<DocumentMarkdownUnavailableReasonDto>(
-            "documentMarkdownUnavailableReasonDispositions",
-            "DocumentMarkdownUnavailableReasonDto",
+        disposition_table::<DocumentFileUnavailableReasonDto>(
+            "documentFileUnavailableReasonDispositions",
+            "DocumentFileUnavailableReasonDto",
         ),
     ]
     .concat()
@@ -261,7 +259,7 @@ fn register_host_refusals(types: &mut Types) {
         .register_mut::<SyncLinkUnavailableReasonDto>()
         .register_mut::<AccountSettingDeniedReasonDto>()
         .register_mut::<OpenSpaceBillingUnavailableReasonDto>()
-        .register_mut::<DocumentMarkdownUnavailableReasonDto>();
+        .register_mut::<DocumentFileUnavailableReasonDto>();
 }
 
 fn register_documents(types: &mut Types) {
@@ -283,6 +281,15 @@ fn register_documents(types: &mut Types) {
 
 fn register_files(types: &mut Types) {
     types
+        .register_mut::<facets_ipc::FileShareAccessDto>()
+        .register_mut::<facets_ipc::FileShareLinkUnavailableReasonDto>()
+        .register_mut::<facets_ipc::CreateFileShareLinkRequestDto>()
+        .register_mut::<facets_ipc::FileShareLinkUrlResponseDto>()
+        .register_mut::<facets_ipc::FileShareLinksRequestDto>()
+        .register_mut::<facets_ipc::FileShareLinkDto>()
+        .register_mut::<facets_ipc::FileShareLinksResponseDto>()
+        .register_mut::<facets_ipc::FileShareLinkRequestDto>()
+        .register_mut::<facets_ipc::FileShareLinkRevokeResponseDto>()
         .register_mut::<FilesFileIdentityDto>()
         .register_mut::<QueryProjectFilesRequestDto>()
         .register_mut::<QuerySpaceFilesRequestDto>()

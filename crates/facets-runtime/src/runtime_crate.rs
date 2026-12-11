@@ -71,10 +71,14 @@ pub use runtime_fixture_authority::ScriptedPlatformUnlockKey;
 
 pub use background::BackgroundDenial;
 pub use background::{
+    Activity, AlertChoice, AlertClock, AlertKind, Group, InviteNotice, MemberNotice, Notice,
+    Notification, Presentation, Timed,
+};
+pub use background::{
     BackgroundContinuityState, BackgroundKernelMode, BackgroundNotificationAuthorization,
     BackgroundNotificationHandoff, BackgroundNotificationPresentation,
-    BackgroundNotificationShowRequest, BackgroundPlatformAction, BackgroundReminderScheduleRequest,
-    LocalReminderState, SpaceReminderIntent, UpcomingReminder, REMINDER_NOTIFICATION_PREFIX,
+    BackgroundNotificationShowRequest, BackgroundPlatformAction, BackgroundReminderDeliveryRequest,
+    BackgroundReminderScheduleRequest, LocalReminderState, SpaceReminderIntent, UpcomingReminder,
 };
 pub use backup_artifact::{DataBackupArtifactWriteRequest, DataBackupFailureReason};
 pub use backup_cloud::{DataBackupCloudCompletion, DataBackupCloudError, DataBackupCloudRestore};
@@ -91,9 +95,7 @@ pub use bootstrap::{
     AccountDeletionProgress, AccountDeletionRequestError, AccountDeletionRequestOutcome,
     AccountDeletionStillBilling,
 };
-pub use bootstrap::{
-    OperationalMutationFailure, OperationalMutationOutcome, SpaceAssignees, TASK_ALERT_PREFIX,
-};
+pub use bootstrap::{OperationalMutationFailure, OperationalMutationOutcome, SpaceAssignees};
 pub(crate) use cloud_session::CloudSessionAuthority;
 pub(crate) use cloud_session::CloudSessionFencedSyncTransport;
 pub(crate) use cloud_session::CloudSessionFencedTransport;
@@ -153,6 +155,7 @@ pub use facets_runtime_foundation::runtime_foundation::spaces_read_model_query_v
     SpaceBillingManagementUnavailable, SpaceInviteDelivery, SpacesReadModelInvitePolicy,
     SpacesReadModelMember, SpacesReadModelOpenInvite, SpacesReadModelProject, SpacesReadModelSpace,
 };
+pub use facets_runtime_foundation::FileShareLinkRefusal;
 pub(crate) use facets_runtime_foundation::RuntimeJoinBundleSendActivity;
 pub use facets_runtime_foundation::{AccountDeviceState, FREE_ACCOUNT_DEVICES};
 pub(crate) use facets_runtime_security_engine::{
@@ -168,20 +171,21 @@ pub use facets_sync::{
     RelayClientError, RelayErrorCode, RelayErrorResponse, RelayPayloadLimits,
     SafeRelayResponseCoordinates,
 };
-pub(crate) use files::FilesAuthorityError;
+pub use files::FilesAuthorityError;
 pub use files::{
-    AssociateFileWithProjectRequest, CreateFileFolderRequest, CreateProjectFileRequest,
-    CreateProjectFileSource, CreateSpaceFileRequest, DeleteFilePermanentlyRequest,
-    DocumentFileUsage, EmbedFileInDocumentRequest, EmbedFileSource, FileAction, FileActionReport,
-    FileActionStatus, FileDownloadRequest, FileEmbedAvailability, FileEmbedBytes, FileEmbedDisplay,
+    AssociateFileWithProjectRequest, CreateFileFolderRequest, CreateFileShareLinkRequest,
+    CreateProjectFileRequest, CreateProjectFileSource, CreateSpaceFileRequest,
+    CreatedFileShareLink, DeleteFilePermanentlyRequest, DocumentFileUsage,
+    EmbedFileInDocumentRequest, EmbedFileSource, FileAction, FileActionReport, FileActionStatus,
+    FileDownloadRequest, FileEmbedAvailability, FileEmbedBytes, FileEmbedDisplay,
     FileEmbedLocalImage, FileEmbedOpenAction, FileEmbedRendition, FileEmbedSummary,
-    FileManifestSummary, FilePreviewDecision, FilePreviewDisposition, FileTransferCompletionKind,
-    FileTreeMutationSummary, FileTreeNodeSummary, FileTreeProjection, FileUploadChange,
-    FileUploadDurabilityState, FilesFolderLinkV1, FilesOpenFlowError, FilesPreviewPolicyError,
-    FilesRuntimeError, MoveFileNodeRequest, MoveFileNodeToTrashRequest, PrepareDeleteRequest,
-    QueryFileTreeRequest, QueryProjectFilesRequest, QuerySpaceFilesRequest,
-    RemoveFileFromProjectRequest, RenameFileNodeRequest, RestoreFileNodeFromTrashRequest,
-    WithdrawFileUploadRequest,
+    FileManifestSummary, FilePreviewDecision, FilePreviewDisposition, FileShareAccess,
+    FileShareLinkSummary, FileTransferCompletionKind, FileTreeMutationSummary, FileTreeNodeSummary,
+    FileTreeProjection, FileUploadChange, FileUploadDurabilityState, FilesFolderLinkV1,
+    FilesOpenFlowError, FilesPreviewPolicyError, FilesRuntimeError, MoveFileNodeRequest,
+    MoveFileNodeToTrashRequest, PrepareDeleteRequest, QueryFileTreeRequest,
+    QueryProjectFilesRequest, QuerySpaceFilesRequest, RemoveFileFromProjectRequest,
+    RenameFileNodeRequest, RestoreFileNodeFromTrashRequest, WithdrawFileUploadRequest,
 };
 pub(crate) use identity::HttpIdentityAssertionPublicationClient;
 pub(crate) use identity::IdentityAssertionPublicationTransport;
@@ -193,7 +197,11 @@ pub use identity::{
 
 pub use facets_runtime_foundation::uri_component::encode_uri_component;
 pub use iso_timestamp::unix_ms_to_iso;
-pub use platform::{append_private_file, quarantine_marking_supported, set_external_file_opener};
+pub use platform::{
+    append_private_file, platform_notification_sound_dir, platform_runtime_state_root,
+    quarantine_marking_supported, set_android_device_name, set_android_keychain_bridge,
+    set_android_state_root, set_external_file_opener, AndroidKeychainBridge,
+};
 pub use profile_avatar::{
     RuntimeProfileAvatarCrop, RuntimeProfileAvatarEditReport, RuntimeProfileAvatarEditStatus,
     RuntimeProfileAvatarState, RuntimeProfileAvatarStatus,
@@ -254,7 +262,10 @@ pub(crate) use runtime_authority::RuntimeSyncEnrollment;
 pub(crate) use sync::space_membership_mls_artifact_transport::AuthenticatedTerminalSelfRemovalCommit;
 
 pub use bootstrap::NativeHostHandoffLease;
-pub use facets_crypto::{Zeroize, Zeroizing, RECOVERY_PHRASE_WORD_COUNT};
+pub use facets_crypto::{
+    platform_notification_tag_sha256_hex, windows_hello_gesture_message_sha256, Zeroize, Zeroizing,
+    RECOVERY_PHRASE_WORD_COUNT,
+};
 
 pub use runtime_capabilities::RuntimeYdocMaintenanceAccess;
 

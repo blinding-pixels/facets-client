@@ -12,6 +12,7 @@ import {
   SharedCalendarSurface,
   SharedRemindersSurface,
   SharedTasksSurface,
+  type SharedSurfaceItemRef,
   type SharedSurfaceRuntime
 } from "../../shared-surfaces";
 
@@ -26,6 +27,7 @@ interface HomeScreenProps {
   onCreateSpace: () => void;
   onOpenQuickThoughts: () => void;
   onSelectSpace: (spaceId: string) => void;
+  onOpenItem: (item: SharedSurfaceItemRef) => void;
   runtime: HomeRuntime;
   sharedSurfaceRuntime: SharedSurfaceRuntime;
   operationalSurfaceStatus: HomeOperationalSurfaceStatus;
@@ -41,6 +43,7 @@ export const HomeScreen = ({
   onCreateSpace,
   onOpenQuickThoughts,
   onSelectSpace,
+  onOpenItem,
   runtime,
   sharedSurfaceRuntime,
   operationalSurfaceStatus,
@@ -69,7 +72,8 @@ export const HomeScreen = ({
           surfaceStatus={operationalSurfaceStatus}
           viewModel={runtime.dailyBrief}
           reminders={sharedSurfaceRuntime.reminders}
-          onMoveToTime={sharedSurfaceRuntime.moveToTime}
+          changeItem={sharedSurfaceRuntime.changeItem}
+          onOpenItem={onOpenItem}
         />
         <HomeHubPanel
           onCreateSpace={onCreateSpace}

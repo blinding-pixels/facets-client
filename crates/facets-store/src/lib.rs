@@ -200,9 +200,18 @@ pub(crate) use files::{
     validate_file_metadata, validate_revision_id, validate_stored_file_journal,
     validate_stored_file_metadata,
 };
+pub(crate) use files::{
+    enqueue_file_share_revocation_in_connection, file_share_links_due_at, file_share_work_due_at,
+    forget_expired_made_share_links_in_connection, insert_file_share_link_in_connection,
+    list_due_file_share_work_from_connection, list_file_share_link_ids_from_connection,
+    list_file_share_revocation_targets_from_connection,
+    load_file_share_link_secret_from_connection, settle_file_share_create_in_connection,
+    settle_file_share_work_in_connection,
+};
 pub use files::{
     file_ingest_staging_id, recovery_disposition, validate_file_tree_operation,
-    FileRecoveryDisposition,
+    FileRecoveryDisposition, FileShareRevocationTarget, FileShareWork, NewFileShareLink,
+    StoredFileShareLinkSecret,
 };
 pub use invite_admission_validation::find_active_member_for_account;
 pub use invite_admission_validation::{

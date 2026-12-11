@@ -221,24 +221,37 @@ fn platform_key_source(
     metadata: &VaultWrapMetadata,
 ) -> Result<(String, Vec<u8>), VaultProviderFailure> {
     let view = parse_public_metadata(metadata)?;
-    match (
-        view.platform_unlock_key_id,
-        view.ephemeral_public_key_base64.as_deref().map(|value| {
-            super::PlatformUnlockPublicKey::from_wrap_metadata_base64(value)
-                .map(|key| key.sec1_bytes().to_vec())
-        }),
-    ) {
-        (Some(key_id), Some(Ok(ephemeral_public_key))) => Ok((key_id, ephemeral_public_key)),
-        (None, _) => Err(VaultProviderFailure::new(
+    let Some(key_id) = view.platform_unlock_key_id else {
+        return Err(VaultProviderFailure::new(
             VaultDenialCategory::ProviderUnavailable,
             crate::VaultProviderDiagnosticClass::WrapPlatformKeyIdMissing,
-        )),
-        (Some(_), None) => Err(VaultProviderFailure::new(
-            VaultDenialCategory::ProviderUnavailable,
-            crate::VaultProviderDiagnosticClass::WrapPlatformEphemeralKeyMissing,
-        )),
-        (Some(_), Some(Err(failure))) => Err(failure),
+        ));
+    };
+    if let Some(ephemeral) = view.ephemeral_public_key_base64.as_deref() {
+        let ephemeral_public_key =
+            super::PlatformUnlockPublicKey::from_wrap_metadata_base64(ephemeral)?
+                .sec1_bytes()
+                .to_vec();
+        return Ok((key_id, ephemeral_public_key));
     }
+    if let (Some(signing_key), Some(iv), Some(ciphertext)) = (
+        view.android_signing_public_key_base64.as_deref(),
+        view.android_wrapped_key_iv_base64.as_deref(),
+        view.android_wrapped_key_ciphertext_base64.as_deref(),
+    ) {
+        let mut binding = super::PlatformUnlockPublicKey::from_wrap_metadata_base64(signing_key)?
+            .sec1_bytes()
+            .to_vec();
+        binding.push(0);
+        binding.extend_from_slice(iv.as_bytes());
+        binding.push(0);
+        binding.extend_from_slice(ciphertext.as_bytes());
+        return Ok((key_id, binding));
+    }
+    Err(VaultProviderFailure::new(
+        VaultDenialCategory::ProviderUnavailable,
+        crate::VaultProviderDiagnosticClass::WrapPlatformEphemeralKeyMissing,
+    ))
 }
 
 #[derive(Deserialize)]
@@ -252,6 +265,14 @@ struct PublicMetadataView {
     platform_unlock_key_id: Option<String>,
     #[serde(default)]
     ephemeral_public_key_base64: Option<String>,
+    #[serde(default)]
+    platform_unlock_mode: Option<String>,
+    #[serde(default)]
+    android_wrapped_key_iv_base64: Option<String>,
+    #[serde(default)]
+    android_wrapped_key_ciphertext_base64: Option<String>,
+    #[serde(default)]
+    android_signing_public_key_base64: Option<String>,
 }
 
 fn parse_public_metadata(
@@ -318,6 +339,12 @@ pub(super) fn canonical_wrap_context(
     for platform_field in [
         public_metadata.platform_unlock_key_id.as_deref(),
         public_metadata.ephemeral_public_key_base64.as_deref(),
+        public_metadata.platform_unlock_mode.as_deref(),
+        public_metadata.android_wrapped_key_iv_base64.as_deref(),
+        public_metadata
+            .android_wrapped_key_ciphertext_base64
+            .as_deref(),
+        public_metadata.android_signing_public_key_base64.as_deref(),
     ]
     .into_iter()
     .flatten()

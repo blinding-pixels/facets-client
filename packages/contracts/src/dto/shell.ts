@@ -28,7 +28,8 @@ export const FACETS_SHELL_COMMANDS = {
   queryProfile: "facets_shell_query_profile",
   markNotificationRead: "facets_shell_mark_notification_read",
   dismissQuickThought: "facets_shell_dismiss_quick_thought",
-  setMenuShortcuts: "facets_window_set_menu_shortcuts"
+  setMenuShortcuts: "facets_window_set_menu_shortcuts",
+  installUpdate: "facets_app_install_update"
 } as const;
 
 export const FACETS_SHELL_EVENTS = {
@@ -52,6 +53,9 @@ export type MenuShortcut =
   | "capture"
   | "new-document"
   | "upload-file"
+  | "export-markdown"
+  | "export-pdf"
+  | "export-word"
   | "home"
   | "search"
   | "notifications"

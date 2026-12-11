@@ -23,10 +23,10 @@ pub trait BackgroundAuthorityStore: Send {
         intents: Vec<NewBackgroundReminderIntent>,
     ) -> Result<Vec<StoredBackgroundReminderIntent>, StoreError>;
 
-    fn background_reminder_intent_is_current(
+    fn current_background_reminder_time(
         &mut self,
         notification_id: &str,
-    ) -> Result<bool, StoreError>;
+    ) -> Result<Option<(String, bool)>, StoreError>;
 
     fn list_all_background_reminder_intents(
         &mut self,

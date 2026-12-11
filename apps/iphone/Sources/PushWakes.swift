@@ -9,7 +9,7 @@ final class PushWakes: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        ReminderNotifications.install(acting: { request, title in await Self.session?.reminderAlertAction(request, title: title) },
+        ReminderNotifications.install(answering: { alert, actionId, title in await Self.session?.answer(alert, actionId: actionId, title: title) },
                                       openingPendingInvites: { Self.session?.showingPendingInvites = true })
         return true
     }

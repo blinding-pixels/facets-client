@@ -3,11 +3,12 @@ import {
   type ProfileAvatarUnavailableReasonDto,
 } from "@facets/contracts";
 import { unreasonedFailure, type FailureFix, type FailureMeaning } from "./failureMeaning";
+import { devicePlatform } from "../shell";
 
 const profileAvatarWords = {
   "local-store-locked": "Unlock Facets to change your profile picture.",
   "local-store-not-open": "Your profile picture will be available when Facets finishes opening.",
-  "account-binding-required": "Your profile isn't available on this Mac.",
+  "account-binding-required": `Your profile isn't available on ${devicePlatform.thisDevice}.`,
   "avatar-file-unavailable": "This picture couldn't be read. Choose another picture.",
   "avatar-file-too-large": "This picture is too large. Choose one under 2 MB.",
   "avatar-file-invalid": "This file couldn't be used as a picture. Choose another picture.",
@@ -16,7 +17,7 @@ const profileAvatarWords = {
   "avatar-edit-expired": "This picture edit ended. Choose the picture again.",
   "avatar-crop-invalid": "This crop couldn't be saved. Choose the picture again.",
   "avatar-normalization-failed": "Facets couldn't prepare this profile picture.",
-  "store-unavailable": "Facets couldn't change your profile picture on this Mac.",
+  "store-unavailable": `Facets couldn't change your profile picture on ${devicePlatform.thisDevice}.`,
   "avatar-unavailable": "Your profile picture couldn't be changed.",
 } satisfies Record<ProfileAvatarUnavailableReasonDto, string>;
 

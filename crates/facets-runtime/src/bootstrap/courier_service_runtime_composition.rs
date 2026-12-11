@@ -529,7 +529,7 @@ impl CourierServiceRuntimeHost for crate::FacetsRuntime {
             .await;
         if installed.is_ok() {
             crate::runtime_capabilities::RuntimeReceivedSpaceUpdates::refresh_space_derived_records(
-                self, space_id,
+                self, space_id, None,
             );
         }
         installed

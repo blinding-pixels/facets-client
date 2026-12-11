@@ -86,6 +86,7 @@ export const AppRouteView = ({
     case "home":
       routeContent = (
         <HomeRouteView
+          navigate={navigate}
           onCreateSpace={shellProps.onCreateSpace}
           onLikelySpaceChange={onLikelySpaceChange}
           onSelectSpace={shellProps.onSelectSpace}

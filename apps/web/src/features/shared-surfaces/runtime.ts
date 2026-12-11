@@ -19,7 +19,8 @@ import type {
   SharedSurfaceContext,
   SharedSurfaceRuntime,
   SharedSurfaceRecordRef,
-  SharedSurfaceTimeMove,
+  SharedSurfaceItemChange,
+  SharedSurfaceItemRef,
   SharedTaskSource,
   SharedTaskSurfaceState
 } from "./types";
@@ -140,7 +141,7 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     () =>
       selectedEventId
         ? context.calendarSource.events.some((event) => event.id === selectedEventId)
-          ? "Selected event restored from search."
+          ? "Showing the selected event."
           : "The requested event is missing or inaccessible. Select another event from the calendar."
         : null,
     [context.calendarSource.events, selectedEventId]
@@ -345,12 +346,13 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     [context.calendarSource.events, mutate, runMutation]
   );
 
-  const moveToTime = useCallback(
-    async ({ type, recordId, spaceId, sourceProjectId, occurrence }: SharedSurfaceTimeMove, at: string) =>
-      (await (type === "tasks"
-        ? runMutation(taskMutation, () => mutate(spaceId, { kind: "rescheduleTask", itemId: recordId, sourceProjectId, at, occurrence }))
-        : runMutation(reminderMutation, () =>
-          mutate(spaceId, { kind: "snoozeReminder", reminderId: recordId, sourceProjectId, until: { kind: "at", at }, occurrence })))).status === "applied",
+  const changeItem = useCallback(
+    async (item: SharedSurfaceItemRef, change: SharedSurfaceItemChange) => {
+      const mutation = { tasks: taskMutation, reminders: reminderMutation, calendar: calendarMutation }[item.type];
+      const outcome = await runMutation(mutation, () => mutate(item.spaceId, itemMutation(item, change)));
+      if (outcome.status === "applied" && change.kind === "done") facetsSounds.play("done");
+      return outcome.status === "applied";
+    },
     [mutate, runMutation]
   );
 
@@ -435,8 +437,32 @@ export const useSharedSurfaceRuntime = (context: SharedSurfaceContext, calendarS
     reminders,
     scope,
     setScope,
-    moveToTime
+    changeItem
   };
+};
+
+const itemMutation = (
+  { type, recordId, sourceProjectId, occurrence = null }: SharedSurfaceItemRef,
+  change: SharedSurfaceItemChange
+): SpaceOperationalMutationDto => {
+  const one = change.kind === "delete" && !change.onlyThisOne ? null : occurrence;
+  switch (change.kind) {
+    case "done":
+      return type === "reminders"
+        ? { kind: "dismissReminder", reminderId: recordId, sourceProjectId, occurrence }
+        : { kind: "completeTask", itemId: recordId, sourceProjectId, occurrence };
+    case "snooze":
+      return { kind: "snoozeReminder", reminderId: recordId, sourceProjectId, until: change.until, occurrence };
+    case "move":
+      return type === "tasks"
+        ? { kind: "rescheduleTask", itemId: recordId, sourceProjectId, at: change.at, occurrence }
+        : { kind: "snoozeReminder", reminderId: recordId, sourceProjectId, until: { kind: "at", at: change.at }, occurrence };
+    case "delete":
+      if (type === "reminders") return { kind: "deleteReminder", reminderId: recordId, sourceProjectId, occurrence: one };
+      return type === "tasks"
+        ? { kind: "deleteTask", itemId: recordId, sourceProjectId, occurrence: one }
+        : { kind: "deleteEvent", itemId: recordId, sourceProjectId, occurrence: one };
+  }
 };
 
 const buildTaskSurfaceState = (
@@ -460,7 +486,7 @@ const buildTaskSurfaceState = (
   const selectedTaskId = context.selectedItem?.kind === "task" ? context.selectedItem.id : null;
   const selectedTaskStatus = selectedTaskId
     ? source.records.some((record) => record.id === selectedTaskId)
-      ? "Selected task restored from search."
+      ? "Showing the selected task."
       : "The requested task is missing or inaccessible. Select another task from the list."
     : null;
 
@@ -504,7 +530,7 @@ const buildReminderSurfaceState = (
   const selectedReminderId = context.selectedItem?.kind === "reminder" ? context.selectedItem.id : null;
   const selectedReminderStatus = selectedReminderId
     ? source.records.some((record) => record.id === selectedReminderId)
-      ? "Selected reminder restored from search."
+      ? "Showing the selected reminder."
       : "The requested reminder is missing or inaccessible. Select another reminder from the list."
     : null;
 

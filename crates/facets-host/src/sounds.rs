@@ -10,11 +10,8 @@ pub fn notification_sound() -> Option<&'static str> {
 }
 
 fn notification_sound_path() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|home| {
-        PathBuf::from(home)
-            .join("Library/Sounds")
-            .join(NOTIFICATION_SOUND_FILE)
-    })
+    facets_runtime::platform_notification_sound_dir()
+        .map(|folder| folder.join(NOTIFICATION_SOUND_FILE))
 }
 
 pub fn facets_notification_sound_save(

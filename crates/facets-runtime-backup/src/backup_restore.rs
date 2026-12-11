@@ -418,7 +418,7 @@ impl<H: BackupRuntimeHost + ?Sized> RuntimeBackup<'_, H> {
             (Ok(summary), Ok(())) => {
                 for space in &summary.spaces {
                     self.host
-                        .refresh_space_derived_records(&space.restored_space_id);
+                        .refresh_space_derived_records(&space.restored_space_id, None);
                 }
                 Ok(summary)
             }

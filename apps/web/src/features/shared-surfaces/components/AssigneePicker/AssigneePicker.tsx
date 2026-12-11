@@ -12,7 +12,7 @@ interface AssigneePickerProps {
 
 const names = new Intl.ListFormat("en", { type: "conjunction" });
 
-const assigneeLabel = (assignees: readonly SpaceOperationalAssigneeDto[]): string =>
+export const assigneeLabel = (assignees: readonly SpaceOperationalAssigneeDto[]): string =>
   assignees.length === 0
     ? "For anyone in the Space"
     : `For ${names.format(assignees.map((assignee) => (assignee.isMe ? "you" : assignee.name)))}`;

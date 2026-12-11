@@ -43,6 +43,17 @@ final class PhonePlatform: NativePlatform, @unchecked Sendable {
         FileHandoff.chooseSaveDestination(suggestedName: suggestedFileName)
     }
 
+    func renderDocumentPdf() -> Data? {
+        let rendered = DispatchSemaphore(value: 0)
+        var pdf: Data?
+        DispatchQueue.main.async {
+            pdf = MainActor.assumeIsolated { self.session?.documentEditor.renderPDF() }
+            rendered.signal()
+        }
+        rendered.wait()
+        return pdf
+    }
+
     func nativeFilePaths(source: EmbedNativeFilesSourceDto) -> [String] { [] }
 
     func remindersChanged() {
@@ -53,9 +64,9 @@ final class PhonePlatform: NativePlatform, @unchecked Sendable {
         Task { @MainActor in await self.session?.notifications.withdrawAll() }
     }
 
-    func showNotification(notificationId: String, title: String, body: String, opensPendingInvites: Bool) {
+    func showNotification(notificationId: String, words: NoticeWords, opensPendingInvites: Bool, alert: NoticeAlert?) {
         Task { @MainActor in
-            await self.session?.showNotice(notificationId, title: title, body: body, opensPendingInvites: opensPendingInvites)
+            await self.session?.showNotice(notificationId, words: words, opensPendingInvites: opensPendingInvites, alert: alert)
         }
     }
 }
@@ -65,7 +76,7 @@ final class PhoneVerificationWordsScreen: NativeVerificationWordsScreen, @unchec
 }
 
 @MainActor
-func openPhoneSession() -> PhoneSession {
+func openPhoneSession(unlockKey: (String) -> NativePlatformUnlockKey = phoneUnlockKey) -> PhoneSession {
     let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Facets")
     let protection: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
@@ -80,7 +91,7 @@ func openPhoneSession() -> PhoneSession {
     let screen = PhoneRecoveryPhraseScreen()
     let linkScreen = PhoneDeviceLinkScreen()
     let opener = HostOpener(directory: directory.path, platform: platform,
-                            unlockKey: phoneUnlockKey(directory.path), screen: screen,
+                            unlockKey: unlockKey(directory.path), screen: screen,
                             linkScreen: linkScreen, wordsScreen: PhoneVerificationWordsScreen())
     let session = PhoneSession(host: opener.open(), lockTimer: LockTimer())
     session.opener = opener
@@ -106,6 +117,7 @@ struct PhoneRoot: View {
     @ObservedObject var session: PhoneSession
     @Environment(\.scenePhase) private var scenePhase
     @State private var stayAwake = UIBackgroundTaskIdentifier.invalid
+    @State private var leavingTask: Task<Void, Never>?
 
     var body: some View {
         ZStack {
@@ -137,7 +149,7 @@ struct PhoneRoot: View {
                 case .background:
                     session.leftApp()
                     BackgroundRefresh.schedule()
-                    stayAwake = UIApplication.shared.beginBackgroundTask { endBackgroundTime() }
+                    beginBackgroundLeave()
                 case .active:
                     endBackgroundTime()
                     Task { await session.returned() }
@@ -154,7 +166,25 @@ struct PhoneRoot: View {
             }
     }
 
+    private func beginBackgroundLeave() {
+        endBackgroundTime()
+        let taskId = UIApplication.shared.beginBackgroundTask(withName: "facets.leave") {
+            endBackgroundTime()
+        }
+        stayAwake = taskId
+        leavingTask = Task {
+            defer {
+                if stayAwake == taskId {
+                    endBackgroundTime()
+                }
+            }
+            await session.finishLeaving()
+        }
+    }
+
     private func endBackgroundTime() {
+        leavingTask?.cancel()
+        leavingTask = nil
         guard stayAwake != .invalid else { return }
         UIApplication.shared.endBackgroundTask(stayAwake)
         stayAwake = .invalid

@@ -5,9 +5,7 @@ use crate::{
     validate_stored_file_encryption_frame, FileRevisionRendition, NewFileEncryptionFrame,
     StoreError, StoredFileEncryptionFrame,
 };
-use facets_sync::relay::transport::object_broker::{
-    file_encryption_record_layout, FULL_FILE_ENCRYPTION_RECORD_BYTES,
-};
+use facets_crypto::{file_encryption_record_layout, FULL_FILE_ENCRYPTION_RECORD_BYTES};
 
 const MAX_FILE_CIPHERTEXT_RANGE_BYTES: u64 = 8 * 1024 * 1024;
 

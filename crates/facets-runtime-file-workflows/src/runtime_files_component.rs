@@ -11,10 +11,11 @@ mod delegation;
 #[path = "files/document_file_embeds.rs"]
 mod document_file_embeds;
 pub use delegation::report_files_failure;
-pub use delegation::{DocumentFileUsage, EmbedFileInDocumentRequest, EmbedFileSource};
+pub use delegation::{
+    CreateFileShareLinkRequest, CreatedFileShareLink, DocumentFileUsage,
+    EmbedFileInDocumentRequest, EmbedFileSource, FileShareAccess, FileShareLinkSummary,
+};
 pub use runtime::{FileUploadChange, FileUploadObserver};
-#[path = "files/encryption_frame_padding.rs"]
-mod encryption_frame_padding;
 #[path = "files/files_runtime_errors.rs"]
 mod errors;
 #[path = "files/file_content_decrypt.rs"]
@@ -97,7 +98,6 @@ use errors::files_runtime_error_from_cloud_relay_config_error;
 pub use errors::{
     files_runtime_error_to_store_access, FilesRuntimeError, RemoteFileMaterializationStage,
 };
-pub(crate) use ingest_pipeline::encryption_frame_aad;
 pub(crate) use ingest_pipeline::FileIngestAuthority;
 pub use object_broker_transport::{
     BeginDataBackupUploadRequest, CompleteDataBackupUploadRequest, DataBackupManifest,
@@ -170,9 +170,7 @@ mod files_courier_registration;
 pub use files_courier_registration::register_files_courier_receiver;
 pub use files_courier_registration::FilesCourierReceiveHost;
 
-pub(crate) use encryption_frame_padding::{
-    estimated_encrypted_file_size, file_encryption_frame_count, file_encryption_frame_layout,
-    file_fits_cloud_revision_limit, pad_plaintext_frame, unpadded_plaintext_frame,
-    FILE_ENCRYPTION_FRAME_AEAD_TAG_BYTES, FILE_ENCRYPTION_FRAME_NONCE_BYTES,
-    FILE_ENCRYPTION_FRAME_PLAINTEXT_BYTES,
+pub(crate) use revision_limits::{
+    file_fits_cloud_revision_limit, FILE_ENCRYPTION_FRAME_AEAD_TAG_BYTES,
+    FILE_ENCRYPTION_FRAME_NONCE_BYTES, FILE_ENCRYPTION_FRAME_PLAINTEXT_BYTES,
 };

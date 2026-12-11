@@ -34,6 +34,7 @@ export type {
   SyncStatusDto,
   SyncWaitDto,
   UnsentWorkCountsDto,
+  UpdateDeadlineDto,
 } from "@facets/contracts";
 export type { DiagnosticsStatusDto } from "@facets/contracts/generated/command-registry";
 

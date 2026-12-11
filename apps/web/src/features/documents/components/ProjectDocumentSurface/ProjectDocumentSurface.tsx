@@ -6,6 +6,7 @@ import { DocumentCommentComposer } from "../DocumentCommentComposer";
 import { DocumentCommentsRail } from "../DocumentCommentsRail";
 import { DocumentEditor } from "../DocumentEditor";
 import { DocumentToolbar } from "../DocumentToolbar";
+import { ExportImagesPrompt } from "../ExportImagesPrompt";
 import { FileEmbedViewer } from "../FileEmbedViewer";
 import { RemovedFileEmbedPrompt } from "../RemovedFileEmbedPrompt";
 import {
@@ -109,13 +110,12 @@ export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runti
                 formattingState={runtime.formattingState}
                 formattingStatus={runtime.formattingStatus}
                 linkEditor={runtime.linkEditor}
-                markdownBusy={runtime.markdownBusy}
-                markdownStatus={runtime.markdownStatus}
+                fileBusy={runtime.fileBusy}
                 onAddComment={runtime.openCommentComposer}
                 onApplyLink={runtime.applyLink}
                 onCancelLinkEditing={runtime.cancelLinkEditing}
                 onDismiss={hideToolbar}
-                onExportMarkdown={runtime.exportMarkdown}
+                onExport={runtime.exportDocument}
                 onFormattingCommand={runtime.runFormattingCommand}
                 onImportMarkdown={runtime.importMarkdown}
                 onLinkHrefChange={runtime.setLinkHref}
@@ -133,6 +133,13 @@ export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runti
             className={saveStatusMessage ? "m-0 justify-self-end text-label-sm text-text-secondary" : "sr-only"}
           >
             {saveStatusMessage ?? DOCUMENT_SAVE_CONFIRMED_MESSAGE}
+          </p>
+          <p
+            id="document-file-status"
+            role="status"
+            className={runtime.fileStatus ? "m-0 justify-self-end text-label-sm text-text-secondary" : "sr-only"}
+          >
+            {runtime.fileStatus ?? ""}
           </p>
           <p
             id="document-character-limit-status"
@@ -198,6 +205,9 @@ export const ProjectDocumentSurface = ({ closed = false, readOnly = false, runti
           onKeep={runtime.keepRemovedEmbedInFiles}
           onDelete={runtime.deleteRemovedEmbed}
         />
+      ) : null}
+      {runtime.exportImagesPrompt ? (
+        <ExportImagesPrompt prompt={runtime.exportImagesPrompt} onAnswer={runtime.answerExportImagesPrompt} />
       ) : null}
       {runtime.viewedEmbed ? (
         <FileEmbedViewer

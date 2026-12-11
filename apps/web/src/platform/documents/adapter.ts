@@ -7,8 +7,8 @@ import type {
   EmbedFileResponseDto,
   EmbedNativeFilesRequestDto,
   EmbedNativeFilesResponseDto,
-  ExportDocumentMarkdownRequestDto,
-  ExportDocumentMarkdownResponseDto,
+  ExportDocumentRequestDto,
+  ExportDocumentResponseDto,
   FilesDroppedEventDto,
   ImportDocumentMarkdownResponseDto,
   QueryFileEmbedsRequestDto,
@@ -40,7 +40,7 @@ export interface FacetsDocumentsAdapter {
   saveDocumentUpdate: (request: SaveDocumentUpdateRequestDto) => Promise<DocumentMutationResultDto>;
   deleteProjectDocument: (request: DeleteProjectDocumentRequestDto) => Promise<DocumentMutationResultDto>;
   importMarkdown: () => Promise<ImportDocumentMarkdownResponseDto>;
-  exportMarkdown: (request: ExportDocumentMarkdownRequestDto) => Promise<ExportDocumentMarkdownResponseDto>;
+  exportDocument: (request: ExportDocumentRequestDto) => Promise<ExportDocumentResponseDto>;
   queryFileEmbeds: (request: QueryFileEmbedsRequestDto) => Promise<QueryFileEmbedsResponseDto>;
   embedFile: (request: EmbedFileRequestDto) => Promise<EmbedFileResponseDto>;
   embedNativeFiles: (request: EmbedNativeFilesRequestDto) => Promise<EmbedNativeFilesResponseDto>;
@@ -69,7 +69,7 @@ export const createFacetsDocumentsAdapter = (ipc: FacetsIpcTransport, { pastesFr
   saveDocumentUpdate: (request) => ipc.send(FACETS_DOCUMENTS_COMMANDS.saveDocumentUpdate, { request }),
   deleteProjectDocument: (request) => ipc.send(FACETS_DOCUMENTS_COMMANDS.deleteProjectDocument, { request }),
   importMarkdown: () => ipc.send(FACETS_DOCUMENTS_COMMANDS.importMarkdown, undefined),
-  exportMarkdown: (request) => ipc.send(FACETS_DOCUMENTS_COMMANDS.exportMarkdown, { request }),
+  exportDocument: (request) => ipc.send(FACETS_DOCUMENTS_COMMANDS.exportDocument, { request }),
   queryFileEmbeds: (request) => ipc.send(FACETS_DOCUMENTS_COMMANDS.queryFileEmbeds, { request }),
   embedFile: (request) => ipc.send(FACETS_DOCUMENTS_COMMANDS.embedFile, { request }),
   embedNativeFiles: (request) => ipc.send(FACETS_DOCUMENTS_COMMANDS.embedNativeFiles, { request }),

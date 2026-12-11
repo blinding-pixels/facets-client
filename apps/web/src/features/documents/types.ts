@@ -14,6 +14,7 @@ import type {
   DocumentFormattingCommandId,
   DocumentFormattingState,
 } from "./runtime/formatting";
+import type { DocumentFileFormat } from "../../platform/failures";
 
 export type {
   DocumentFormattingCommandId,
@@ -24,6 +25,16 @@ export type ProjectDocumentsSurfaceTarget = ProjectDocumentsSurfaceTargetDto;
 export type ProjectDocumentSurfaceTarget = ProjectDocumentSurfaceTargetDto & {
   initialContentState?: "host-confirmed-new-empty";
 };
+
+export type { DocumentFileFormat };
+
+export interface DocumentExportImagesPrompt {
+  format: DocumentFileFormat;
+  count: number;
+  downloadFailed: boolean;
+}
+
+export type DocumentExportImagesAnswer = "download" | "continue" | "cancel";
 
 export interface RemovedFileEmbed {
   fileId: string;
@@ -71,8 +82,8 @@ export interface ProjectDocumentRuntime {
   selectionAnchor: DocumentCommentAnchor | null;
   selectionAnchorLabel: string;
   canAddComment: boolean;
-  markdownBusy: boolean;
-  markdownStatus: string | null;
+  fileBusy: boolean;
+  fileStatus: string | null;
   formattingState: DocumentFormattingState;
   formattingStatus: string | null;
   linkEditor: DocumentLinkEditorState;
@@ -80,7 +91,9 @@ export interface ProjectDocumentRuntime {
   applyLink: () => void;
   cancelLinkEditing: () => void;
   importMarkdown: () => void;
-  exportMarkdown: () => void;
+  exportDocument: (format: DocumentFileFormat) => void;
+  exportImagesPrompt: DocumentExportImagesPrompt | null;
+  answerExportImagesPrompt: (answer: DocumentExportImagesAnswer) => void;
   runFormattingCommand: (commandId: DocumentFormattingCommandId) => void;
   setLinkHref: (value: string) => void;
   focusCommentAnchor: (commentId: string) => void;

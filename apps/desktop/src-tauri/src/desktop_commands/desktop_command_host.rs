@@ -137,6 +137,23 @@ impl facets_host::CommandHost for DesktopCommandHost {
             .map(|chosen| chosen.path().to_path_buf())
     }
 
+    async fn print_document_pdf(
+        &self,
+        handoff: &facets_runtime::NativeHostHandoffLease<'_>,
+        destination: PathBuf,
+    ) -> bool {
+        let window = self
+            .window_label
+            .as_deref()
+            .and_then(|label| self.app.get_webview_window(label));
+        match window {
+            Some(window) if handoff.still_live() => {
+                crate::native::print_webview_to_pdf(&self.app, window, destination).await
+            }
+            Some(_) | None => false,
+        }
+    }
+
     fn native_file_sources(
         &self,
         source: facets_ipc::EmbedNativeFilesSourceDto,
@@ -348,6 +365,8 @@ fn dialog_filter(
     match kind {
         facets_host::PickedFileKind::Any | facets_host::PickedFileKind::Backup => None,
         facets_host::PickedFileKind::Markdown => Some(("Markdown", &["md", "markdown"])),
+        facets_host::PickedFileKind::Pdf => Some(("PDF", &["pdf"])),
+        facets_host::PickedFileKind::Word => Some(("Word document", &["docx"])),
         facets_host::PickedFileKind::Image => Some(("Images", &["jpg", "jpeg", "png", "webp"])),
     }
 }

@@ -3,6 +3,7 @@ export { SpaceMembersSource } from "./runtime/spaceMembers";
 export * from "./components/SharedCalendarSurface";
 export * from "./components/SharedDeferredSurface";
 export * from "./components/ReminderTimeActions/ReminderTimeActions";
+export * from "./components/RepeatDeleteDialog/RepeatDeleteDialog";
 export * from "./components/SharedRemindersSurface";
 export * from "./components/SharedTasksSurface";
 export * from "./runtime";

@@ -1,6 +1,7 @@
 import { isSpaceForgetTarget, isSpaceCleanupInProgress } from "../../runtime/useSpaceDeleteMenu";
 import { useId, useRef } from "react";
 import { ModalDialog } from "../../../../ui/ModalDialog";
+import { devicePlatform } from "../../../../platform/shell";
 import type {
   SpaceBillingFreezeReasonDto,
   SpaceBillingStateDto,
@@ -71,7 +72,7 @@ export const DeleteSpaceConfirmationDialog = ({
             {closed ? "Remove from this device" : forget ? "Forget this Space?" : `Delete ${target.name}?`}
           </h2>
           <p id={descriptionId} className="m-0 text-body-sm text-text-secondary">
-            {closed ? "This Space was closed by its owner. Removing it deletes the local copy from this device only." : forget ? "You no longer have access. This removes the local copy from this device. It does not affect other members." : "This permanently closes this Space for everyone and ends all member access. Confirm with Touch ID or your password. Cloud files are deleted asynchronously after closure. The Closed Space stays on this device until you remove it. This cannot be undone."}
+            {closed ? "This Space was closed by its owner. Removing it deletes the local copy from this device only." : forget ? "You no longer have access. This removes the local copy from this device. It does not affect other members." : `This permanently closes this Space for everyone and ends all member access. Confirm with ${devicePlatform.unlockMethod}. Cloud files are deleted asynchronously after closure. The Closed Space stays on this device until you remove it. This cannot be undone.`}
           </p>
           {showBillingInfo ? (
             <p id={billingInfoId} className="m-0 text-body-sm text-text-secondary">

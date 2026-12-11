@@ -84,3 +84,19 @@ extension TimePicker {
                   parts: .hourAndMinute, zone: .gmt)
     }
 }
+
+struct DayStrip {
+    let day: ClosedRange<Date>
+    private static let step: TimeInterval = 5 * 60
+
+    var marks: [Date] { (0..<4).map { day.lowerBound.addingTimeInterval(Double($0) * 6 * 3600) } }
+
+    func share(of date: Date) -> Double {
+        min(max(date.timeIntervalSince(day.lowerBound) / day.upperBound.timeIntervalSince(day.lowerBound), 0), 1)
+    }
+
+    func at(_ share: Double) -> Date {
+        let span = day.upperBound.timeIntervalSince(day.lowerBound)
+        return day.lowerBound.addingTimeInterval(min((min(max(share, 0), 1) * span / Self.step).rounded() * Self.step, span - Self.step))
+    }
+}

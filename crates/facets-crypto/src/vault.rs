@@ -1,4 +1,5 @@
 pub(crate) mod account_sealed_record;
+pub(crate) mod android_platform_unlock_key;
 pub(crate) mod background_open_key;
 pub(crate) mod backup_envelope;
 pub(crate) mod device_link;
@@ -13,10 +14,13 @@ pub(crate) mod secrets;
 pub(crate) mod wrap_cipher;
 
 #[cfg(test)]
+mod android_platform_unlock_key_properties;
+#[cfg(test)]
 mod background_open_key_properties;
 #[cfg(test)]
 mod platform_unlock_key_properties;
 
+pub use android_platform_unlock_key::AndroidUnlockWrapEnvelope;
 pub use background_open_key::{
     unwrap_local_root_with_background_open_key, wrap_local_root_for_background_open_key,
     BackgroundOpenKey, BackgroundOpenVaultProvider,

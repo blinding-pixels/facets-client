@@ -54,12 +54,13 @@ pub(super) async fn facets_documents_import_markdown_from_native_file(
 
 #[tauri::command]
 #[specta::specta]
-pub(super) async fn facets_documents_export_markdown_to_native_file(
+pub(super) async fn facets_documents_export_to_native_file(
     app: tauri::AppHandle<Wry>,
-    request: facets_ipc::ExportDocumentMarkdownRequestDto,
-) -> facets_ipc::ExportDocumentMarkdownResponseDto {
-    facets_host::facets_documents_export_markdown_to_native_file(
-        &DesktopCommandHost::new(&app),
+    window: tauri::WebviewWindow<Wry>,
+    request: facets_ipc::ExportDocumentRequestDto,
+) -> facets_ipc::ExportDocumentResponseDto {
+    facets_host::facets_documents_export_to_native_file(
+        &DesktopCommandHost::for_window(&app, &window),
         request,
     )
     .await

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { AccountDeviceRefusalDto } from "@facets/contracts";
 import { FirstSpaceStep, OnboardingScreen } from "../../features/onboarding";
 import { useCreateSpace } from "../../features/spaces";
@@ -6,6 +6,7 @@ import { unreasonedFailure } from "../../platform/failures";
 import { useFailureReport } from "../../ui/error-slip/useFailureReport";
 import { AppStatusToast } from "../bootstrap/AppStatusToast";
 import { stillSyncingLine } from "../../platform/runtime";
+import { devicePlatform } from "../../platform/shell";
 import { useAccountStatus } from "../providers/AccountStatusProvider";
 import { formatAccountUnavailableReason } from "../providers/accountUnavailableReason";
 import { useRuntimeStatus } from "../providers/RuntimeStatusProvider";
@@ -78,7 +79,7 @@ const unlockStatusMessageFromError = (error: unknown): string => {
     error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
 
   if (reason.includes("account-mismatch")) {
-    return "This Mac's unlock key belongs to a different Facets account. The existing local data was not changed.";
+    return `${devicePlatform.ThisDevice}'s unlock key belongs to a different Facets account. The existing local data was not changed.`;
   }
   if (reason.includes("device-mismatch")) {
     return "This local data is bound to another device. Use recovery on this device before unlocking.";
@@ -87,19 +88,19 @@ const unlockStatusMessageFromError = (error: unknown): string => {
     return "This copied data needs recovery before it can unlock on this device.";
   }
   if (reason.includes("secure-enclave-unavailable")) {
-    return "Facets needs a Mac with Apple silicon or Touch ID. This Mac can't protect the key that opens your data, so Facets won't open here.";
+    return devicePlatform.hardwareRequirement;
   }
   if (reason.includes("platform-unlock-key-not-found") || reason.includes("wrap-decryption-failed")) {
-    return "This Mac doesn't hold the unlock key for this data. Use your recovery phrase to open it here.";
+    return `${devicePlatform.ThisDevice} doesn't hold the unlock key for this data. Use your recovery phrase to open it here.`;
   }
   if (reason.includes("timeout")) {
     return "The unlock prompt timed out. Try again.";
   }
   if (reason.includes("platform-unlock-cancelled") || reason.includes("authorization-failed")) {
-    return "Touch ID or your password wasn't confirmed. Try again.";
+    return `${devicePlatform.unlockMethod} wasn't confirmed. Try again.`;
   }
   if (reason.includes("platform-unlock-unavailable")) {
-    return "Unlocking on this Mac isn't available right now. Try again.";
+    return `Unlocking on ${devicePlatform.thisDevice} isn't available right now. Try again.`;
   }
   if (reason.includes("provider-unavailable")) {
     return "Unlocking is unavailable right now. Try again.";
@@ -112,28 +113,61 @@ const unlockStatusMessageFromError = (error: unknown): string => {
 };
 
 const linkThisDeviceRefusalText: Record<AccountDeviceRefusalDto, string> = {
-  "device-limit-reached": "Your account already uses Facets on five devices. Remove one, then link this Mac.",
+  "device-limit-reached": `Your account already uses Facets on five devices. Remove one, then link ${devicePlatform.thisDevice}.`,
   "code-invalid": "That isn't the code your other device shows. Check it and try again.",
   "code-expired": "That code expired. Show a new code on your other device and try again.",
   "code-used": "That code was already used. Show a new code on your other device and try again.",
-  cancelled: "Linking this Mac was cancelled. Nothing changed.",
+  cancelled: `Linking ${devicePlatform.thisDevice} was cancelled. Nothing changed.`,
   "other-account": "That code is for a different Facets account than the one you signed in with.",
   "message-refused": "Your other device's answer couldn't be read. Show a new code and try again.",
   locked: "Unlock Facets on your other device, then try again.",
   "connection-required": "Linking needs the internet. Try again when you're online.",
   "not-one-of-your-devices": "Your other device isn't on your account any more. Link from one that is.",
-  "this-device": "This Mac is already linked.",
+  "this-device": `${devicePlatform.ThisDevice} is already linked.`,
   "removal-pending": "Your other device is being removed. Link from another device.",
-  unavailable: "Linking this Mac didn't finish. Try again.",
+  unavailable: `Linking ${devicePlatform.thisDevice} didn't finish. Try again.`,
 };
 
-export const AppRouterRuntimeGate = ({ children, feedbackDialogs }: {
+export interface RuntimeGateViews {
+  readonly frame: (content: ReactNode, focusKey: string, blossom: BlossomTarget) => ReactNode;
+  readonly opening: (heading: string) => ReactNode;
+  readonly unavailable: (props: ComponentProps<typeof UnavailableShellState>) => ReactNode;
+  readonly keptVault: (props: ComponentProps<typeof KeptVaultShellState>) => ReactNode;
+  readonly moveHere: (props: ComponentProps<typeof MoveToThisMacShellState>) => ReactNode;
+  readonly locked: (props: ComponentProps<typeof LockedShellState>) => ReactNode;
+  readonly grantRevoked: (props: ComponentProps<typeof GrantRevokedShellState>) => ReactNode;
+  readonly onboarding: (props: ComponentProps<typeof OnboardingScreen>) => ReactNode;
+  readonly firstSpace: (props: { onFinish: () => Promise<unknown> }) => ReactNode;
+  readonly notifications: ((props: { errorMessage: string | null; onFinish: () => Promise<unknown> }) => ReactNode) | null;
+}
+
+const desktopGateViews: RuntimeGateViews = {
+  frame: (content, focusKey, blossom) => (
+    <>
+      <BlossomStage target={blossom} />
+      <PreAuthRouteFrame focusKey={focusKey} onDesk={blossom === "closed"}>{content}</PreAuthRouteFrame>
+      <AppStatusToast />
+    </>
+  ),
+  opening: (heading) => <DeferredRouteState heading={heading} />,
+  unavailable: (props) => <UnavailableShellState {...props} />,
+  keptVault: (props) => <KeptVaultShellState {...props} />,
+  moveHere: (props) => <MoveToThisMacShellState {...props} />,
+  locked: (props) => <LockedShellState {...props} />,
+  grantRevoked: (props) => <GrantRevokedShellState {...props} />,
+  onboarding: (props) => <OnboardingScreen {...props} />,
+  firstSpace: ({ onFinish }) => <FirstSpaceRoute onFinish={onFinish} />,
+  notifications: null,
+};
+
+export const AppRouterRuntimeGate = ({ children, feedbackDialogs, views }: {
   children: ReactNode;
   feedbackDialogs?: ReactNode;
+  views?: Partial<RuntimeGateViews>;
 }) => {
   const { runtimeStatus } = useRuntimeStatus();
   return <>
-    <RuntimeGatedRoutes>{children}</RuntimeGatedRoutes>
+    <RuntimeGatedRoutes views={{ ...desktopGateViews, ...views }}>{children}</RuntimeGatedRoutes>
     <Fragment key={runtimeStatus?.authorityGeneration}>{feedbackDialogs}</Fragment>
   </>;
 };
@@ -142,7 +176,7 @@ const FirstSpaceRoute = ({ onFinish }: { onFinish: () => Promise<unknown> }) => 
   <FirstSpaceStep onCreateSpace={useCreateSpace()} onFinish={onFinish} />
 );
 
-const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
+const RuntimeGatedRoutes = ({ children, views }: { children: ReactNode; views: RuntimeGateViews }) => {
   const {
     accountStatus,
     errorMessage: accountErrorMessage,
@@ -267,34 +301,32 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
 
   const firstRunStep = accountStatus?.firstRunStep ?? null;
   const askNotificationPermission = () => finishFirstRunStep("notifications").catch(() => undefined);
+  const asksForNotifications = views.notifications === null;
   useEffect(() => {
-    if (firstRunStep === "notifications") {
+    if (firstRunStep === "notifications" && asksForNotifications) {
       void askNotificationPermission();
     }
-  }, [firstRunStep]);
+  }, [firstRunStep, asksForNotifications]);
 
-  const onboardingScreen = (
-    <OnboardingScreen
-      errorMessage={accountErrorMessage}
-      onBeginBootstrap={(request) => beginBootstrap(request)}
-      onCreateUnlockKey={() => createUnlockKey()}
-      onRefreshStatus={accountRefreshStatus}
-      onRevealRecoveryPhrase={() => revealRecoveryPhrase()}
-      onLinkThisDevice={linkThisDevice}
-      recovery={{
-        feedback: vaultActionFeedback,
-        isRecovering: isRecoveringBootstrap,
-        onRecover: () => {
-          void recoverBootstrap();
-        },
-      }}
-      onStartSyncLinkFlow={startSyncLinkFlow}
-      onCompleteOnboardingProfile={(request, options) =>
-        completeOnboardingProfile(request, options)
-      }
-      status={accountStatus}
-    />
-  );
+  const onboardingScreen = views.onboarding({
+    errorMessage: accountErrorMessage,
+    onBeginBootstrap: (request) => beginBootstrap(request),
+    onCreateUnlockKey: () => createUnlockKey(),
+    onRefreshStatus: accountRefreshStatus,
+    onRevealRecoveryPhrase: () => revealRecoveryPhrase(),
+    onLinkThisDevice: linkThisDevice,
+    recovery: {
+      feedback: vaultActionFeedback,
+      isRecovering: isRecoveringBootstrap,
+      onRecover: () => {
+        void recoverBootstrap();
+      },
+    },
+    onStartSyncLinkFlow: startSyncLinkFlow,
+    onCompleteOnboardingProfile: (request, options) =>
+      completeOnboardingProfile(request, options),
+    status: accountStatus,
+  });
 
   const unlockLockedRuntime = async () => {
     if (unlockRequestInFlightRef.current) {
@@ -324,61 +356,50 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const renderPreAuthState = (content: ReactNode, focusKey: string, blossom: BlossomTarget = null) => (
-    <>
-      <BlossomStage target={blossom} />
-      <PreAuthRouteFrame focusKey={focusKey} onDesk={blossom === "closed"}>{content}</PreAuthRouteFrame>
-      <AppStatusToast />
-    </>
-  );
+  const renderPreAuthState = (content: ReactNode, focusKey: string, blossom: BlossomTarget = null) =>
+    views.frame(content, focusKey, blossom);
 
   if (runtimeIsLoading) {
     return renderPreAuthState(
-      <DeferredRouteState
-        heading="Opening Facets"
-      />,
+      views.opening("Opening Facets"),
       "runtime-loading",
     );
   }
 
   if (!runtimeStatus && !runtimeErrorMessage) {
     return renderPreAuthState(
-      <DeferredRouteState
-        heading="Opening Facets"
-      />,
+      views.opening("Opening Facets"),
       "runtime-opening",
     );
   }
 
   if (localVaultKeptHere(runtimeStatus?.unsupportedReason)) {
     return renderPreAuthState(
-      <KeptVaultShellState
-        description={formatAccountUnavailableReason(runtimeStatus?.unsupportedReason)}
-        isSettingAside={isSettingAside}
-        isMovingHere={isMovingHere}
-        onMoveHere={() => {
+      views.keptVault({
+        description: formatAccountUnavailableReason(runtimeStatus?.unsupportedReason),
+        isSettingAside,
+        isMovingHere,
+        onMoveHere: () => {
           void moveAccountHere();
-        }}
-        onSetUpThisMac={() => {
+        },
+        onSetUpThisMac: () => {
           void setUpThisMac();
-        }}
-      />,
+        },
+      }),
       `kept-vault:${runtimeStatus?.unsupportedReason}`,
     );
   }
 
   if (!runtimeStatus || runtimeStatus.unsupportedReason) {
     return renderPreAuthState(
-      <UnavailableShellState
-        description={
-          runtimeStatus?.unsupportedReason
-            ? formatAccountUnavailableReason(runtimeStatus.unsupportedReason)
-            : (runtimeErrorMessage ?? "The desktop runtime is unavailable in this environment.")
-        }
-        onRetry={() => {
+      views.unavailable({
+        description: runtimeStatus?.unsupportedReason
+          ? formatAccountUnavailableReason(runtimeStatus.unsupportedReason)
+          : (runtimeErrorMessage ?? "The desktop runtime is unavailable in this environment."),
+        onRetry: () => {
           void runtimeRefreshStatus();
-        }}
-      />,
+        },
+      }),
       `runtime-unavailable:${runtimeStatus?.unsupportedReason ?? runtimeErrorMessage ?? "missing"}`,
     );
   }
@@ -386,34 +407,32 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
   if (runtimeStatus.locked) {
     if (lockedBootstrapIsLoading && !lockedBootstrapStatus) {
       return renderPreAuthState(
-        <DeferredRouteState
-          heading="Opening your account"
-        />,
+        views.opening("Opening your account"),
         "locked:account-loading",
       );
     }
 
     if (lockedBootstrapErrorMessage && !lockedBootstrapStatus) {
       return renderPreAuthState(
-        <UnavailableShellState
-          description={lockedBootstrapErrorMessage}
-          onRetry={() => {
+        views.unavailable({
+          description: lockedBootstrapErrorMessage,
+          onRetry: () => {
             void refreshLockedBootstrapStatus();
-          }}
-        />,
+          },
+        }),
         `locked-bootstrap-unavailable:${lockedBootstrapErrorMessage}`,
       );
     }
 
     if (lockedBootstrapStatus?.localBootstrapState === "transfer-pending") {
       return renderPreAuthState(
-        <MoveToThisMacShellState
-          feedback={vaultActionFeedback}
-          isOpening={isRecoveringBootstrap}
-          onOpenWithRecoveryPhrase={() => {
+        views.moveHere({
+          feedback: vaultActionFeedback,
+          isOpening: isRecoveringBootstrap,
+          onOpenWithRecoveryPhrase: () => {
             void recoverBootstrap();
-          }}
-        />,
+          },
+        }),
         "move-to-this-mac",
       );
     }
@@ -433,24 +452,22 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
     }
 
     return renderPreAuthState(
-      <LockedShellState
-        recoveryAvailable={
+      views.locked({
+        recoveryAvailable:
           lockedBootstrapStatus.recoveryAvailable &&
-          runtimeStatus.localStore.state !== "open"
-        }
-        stillSyncing={
-          runtimeStatus.localStore.state === "open" ? stillSyncingLine(runtimeStatus.sync.unsentWork) : null
-        }
-        feedback={vaultActionFeedback}
-        isRecovering={isRecoveringBootstrap}
-        isUnlocking={isUnlocking}
-        onRecover={() => {
+          runtimeStatus.localStore.state !== "open",
+        stillSyncing:
+          runtimeStatus.localStore.state === "open" ? stillSyncingLine(runtimeStatus.sync.unsentWork) : null,
+        feedback: vaultActionFeedback,
+        isRecovering: isRecoveringBootstrap,
+        isUnlocking,
+        onRecover: () => {
           void recoverBootstrap();
-        }}
-        onUnlock={() => {
+        },
+        onUnlock: () => {
           void unlockLockedRuntime();
-        }}
-      />,
+        },
+      }),
       "locked",
       "closed",
     );
@@ -458,20 +475,18 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
 
   if (runtimeStatus.workspaceGrantRevoked) {
     return renderPreAuthState(
-      <GrantRevokedShellState
-        onRetry={() => {
+      views.grantRevoked({
+        onRetry: () => {
           void runtimeRefreshStatus();
-        }}
-      />,
+        },
+      }),
       "workspace-grant-revoked",
     );
   }
 
   if (accountIsLoading && !accountStatus) {
     return renderPreAuthState(
-      <DeferredRouteState
-        heading="Opening your account"
-      />,
+      views.opening("Opening your account"),
       "unlocked:account-loading",
       "open",
     );
@@ -479,12 +494,12 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
 
   if (accountErrorMessage && !accountStatus) {
     return renderPreAuthState(
-      <UnavailableShellState
-        description={accountErrorMessage}
-        onRetry={() => {
+      views.unavailable({
+        description: accountErrorMessage,
+        onRetry: () => {
           void accountRefreshStatus();
-        }}
-      />,
+        },
+      }),
       `account-unavailable:${accountErrorMessage}`,
     );
   }
@@ -498,16 +513,18 @@ const RuntimeGatedRoutes = ({ children }: { children: ReactNode }) => {
 
   if (firstRunStep === "first-space") {
     return renderPreAuthState(
-      <FirstSpaceRoute onFinish={() => finishFirstRunStep("first-space")} />,
+      views.firstSpace({ onFinish: () => finishFirstRunStep("first-space") }),
       "first-run:first-space",
     );
   }
 
   if (firstRunStep === "notifications") {
     return renderPreAuthState(
-      accountErrorMessage ? (
-        <UnavailableShellState description={accountErrorMessage} onRetry={() => void askNotificationPermission()} />
-      ) : null,
+      views.notifications
+        ? views.notifications({ errorMessage: accountErrorMessage, onFinish: () => finishFirstRunStep("notifications") })
+        : accountErrorMessage
+          ? views.unavailable({ description: accountErrorMessage, onRetry: () => void askNotificationPermission() })
+          : null,
       "first-run:notifications",
     );
   }

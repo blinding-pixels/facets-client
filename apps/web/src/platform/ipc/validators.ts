@@ -4,7 +4,8 @@ import type { FacetsIpcCommandName, FacetsIpcResponse } from "./types";
 const forbiddenSecretFieldPattern = /secret|password|phrase|privateKey|wrapSecret|exporter/i;
 
 const allowedSecretFieldPaths: Partial<Record<FacetsIpcCommandName, ReadonlySet<string>>> = {
-  facets_account_query_status: new Set(["recoveryPhrase"])
+  facets_account_query_status: new Set(["recoveryPhrase"]),
+  facets_files_share_links: new Set(["links.*.hasPassword"])
 };
 
 export class IpcResponseValidationError extends Error {
@@ -51,7 +52,7 @@ const countForbiddenSecretFields = (
   let count = 0;
   for (const [key, nested] of Object.entries(value)) {
     const keyPath = [...path, key];
-    if (forbiddenSecretFieldPattern.test(key) && !allowedPaths.has(keyPath.join("."))) {
+    if (forbiddenSecretFieldPattern.test(key) && !allowedPaths.has(keyPath.map((part) => (/^\d+$/.test(part) ? "*" : part)).join("."))) {
       count += 1;
     }
     count += countForbiddenSecretFields(nested, allowedPaths, keyPath);

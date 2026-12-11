@@ -534,7 +534,7 @@
       "controls": [
         {
           "name": "aad-without-frame-index",
-          "removes": "the frame AAD omits the frame index (encryption_frame_aad, used by FilesRuntime::encrypt_file_frames and decrypt_file_frames_to_writer)",
+          "removes": "the frame AAD omits the frame index (facets_crypto::FileFrameLabel, used by FilesRuntime::encrypt_file_frames and decrypt_file_frames_to_writer)",
           "edits": [
             [
               "free frame1: bitstring.",

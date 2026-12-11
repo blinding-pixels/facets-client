@@ -22,11 +22,13 @@ fn main() {
     }
     #[cfg(feature = "test-support")]
     hosts::exit_if_cli_invocation();
+    native::acquire_single_instance_or_forward_and_exit();
 
-    let app = hosts::register(desktop_commands::register_commands(
-        shell::register_file_embed_scheme(tauri::Builder::default())
-            .plugin(tauri_plugin_updater::Builder::new().build()),
-    ))
+    let app = native::with_updater(native::with_deep_links(hosts::register(
+        desktop_commands::register_commands(shell::register_file_embed_scheme(
+            tauri::Builder::default(),
+        )),
+    )))
     .menu(shell::build)
     .on_menu_event(shell::handle_event)
     .build(tauri::generate_context!())

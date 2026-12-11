@@ -11,7 +11,7 @@ export type HomeReadModelNotificationDto = {
 	createdAt: string,
 };
 
-export type HomeReadModelNotificationReasonDto = "space-invite-received" | "space-invite-accepted" | "space-invite-processed" | "space-invite-expired" | "space-invite-revoked" | "space-invite-denied" | "membership-action-not-applied" | "sync-conflicting-carrier" | "file-deleted-before-attach" | "membership-removal-stuck" | "space-invite-not-sent" | "account-recovered";
+export type HomeReadModelNotificationReasonDto = "space-invite-received" | "space-invite-accepted" | "space-invite-processed" | "space-invite-expired" | "space-invite-revoked" | "space-invite-denied" | "membership-action-not-applied" | "sync-conflicting-carrier" | "file-deleted-before-attach" | "membership-removal-stuck" | "space-invite-not-sent" | "account-recovered" | "teammate-activity";
 
 export type HomeReadModelNotificationScopeDto = "local" | "network";
 
@@ -26,6 +26,8 @@ export type HomeReadModelNotificationSummaryDto = {
 export type HomeReadModelNotificationTargetDto = {
 	spaceId: string,
 	sourceProjectId: string | null,
+	surface: string | null,
+	itemId: string | null,
 };
 
 export type QueryHomeReadModelRequestDto = Record<string, never>;

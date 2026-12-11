@@ -27,7 +27,8 @@ export const buildHomeDailyBrief = (
         spaceId: item.spaceId,
         spaceName: spaceNames.get(item.spaceId) ?? null,
         sourceProjectId: item.sourceProjectId,
-        occurrence: item.occurrence
+        occurrence: item.occurrence,
+        details: item
       };
       const at = item.at ?? day.startsAt;
       if (item.kind === "event") {

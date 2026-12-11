@@ -4,12 +4,13 @@ import {
   type FilesUnavailableReasonDto,
 } from "@facets/contracts";
 import type { FailureFix, FailureMeaning } from "./failureMeaning";
+import { devicePlatform } from "../shell";
 
 const filesFailureWords = {
   locked: "Unlock Facets to access files.",
   deferred: "Files will appear once Facets finishes setting up this Space.",
   "picker-dismissed": "No file was chosen.",
-  "materialization-required": "Download this file to this Mac to open it.",
+  "materialization-required": `Download this file to ${devicePlatform.thisDevice} to open it.`,
   "too-large": "This file is too large to add.",
   "quota-denied": "This Space is out of file storage. Uploads wait and finish once there is room.",
   "upload-denied": "This upload was not allowed.",
@@ -19,7 +20,7 @@ const filesFailureWords = {
   "cloud-unavailable": "Cloud storage isn't available right now.",
   "original-uploading":
     "The original is still uploading from the device that added it. It will open once the upload finishes.",
-  "space-closed": "This Space is closed, so only files already on this Mac can be opened.",
+  "space-closed": `This Space is closed, so only files already on ${devicePlatform.thisDevice} can be opened.`,
   unavailable: "Files aren't available right now.",
 } satisfies Record<FilesUnavailableReasonDto, string>;
 

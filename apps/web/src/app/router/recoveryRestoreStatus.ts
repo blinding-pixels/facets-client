@@ -1,5 +1,6 @@
 import type { RecoveryRestoreStatusDto } from "@facets/contracts";
 import type { BackendCommandDto } from "../../platform/runtime";
+import { devicePlatform } from "../../platform/shell";
 
 export const restoreStatusFromCommand = (
   command: BackendCommandDto
@@ -37,7 +38,7 @@ export const recoveryRestoreStatusMessage = (
     case "restore-confirmed":
       return "Access restored. Opening Facets…";
     case "restore-relink-required":
-      return "Link your account to finish opening Facets on this Mac.";
+      return `Link your account to finish opening Facets on ${devicePlatform.thisDevice}.`;
     case "restore-failed":
       return recoveryRestoreFailureMessage(status.failureReason);
     case "restore-unavailable":
@@ -129,19 +130,19 @@ const recoveryRestoreFailureMessage = (
     case "recovery-phrase-rate-limited":
       return "Recovery is paused on this account for now. Try again in a few minutes.";
     case "restore-main-store-missing":
-      return "Facets can't find your data on this Mac. Restore from a backup or set up Facets again.";
+      return `Facets can't find your data on ${devicePlatform.thisDevice}. Restore from a backup or set up Facets again.`;
     case "restore-store-unavailable":
       return "Your data isn't available right now. Try again.";
     case "restore-native-unavailable":
       return "Recovery didn't finish. Try recovery again.";
     case "restore-unlock-key-unavailable":
-      return "Touch ID or your password wasn't confirmed. Try recovery again.";
+      return `${devicePlatform.unlockMethod} wasn't confirmed. Try recovery again.`;
     case "restore-vault-authority-invalid":
-      return "Facets found a problem with this Mac's recovery details. Unlock Facets, then try recovery again.";
+      return `Facets found a problem with ${devicePlatform.thisDevice}'s recovery details. Unlock Facets, then try recovery again.`;
     case "restore-dismissed":
       return "Recovery was dismissed. No changes were made.";
     case "restore-account-link-required":
-      return "Link your account to finish opening Facets on this Mac.";
+      return `Link your account to finish opening Facets on ${devicePlatform.thisDevice}.`;
     case "restore-provider-unavailable":
     default:
       return "Recovery isn't available right now. Try recovery again.";

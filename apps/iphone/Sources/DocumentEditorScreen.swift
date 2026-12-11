@@ -19,6 +19,13 @@ struct DocumentEditorScreen: View {
         .navigationTitle(project.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if space.isActive {
+                Menu("Export", systemImage: "square.and.arrow.up") {
+                    Button("Markdown") { session.documentEditor.export("markdown") }
+                    Button("PDF") { session.documentEditor.export("pdf") }
+                    Button("Word document") { session.documentEditor.export("word") }
+                }
+            }
             if space.editable {
                 Button("Formatting", systemImage: "textformat") { session.documentEditor.format("palette") }
             }
@@ -124,6 +131,27 @@ final class DocumentEditorHost: NSObject, WKScriptMessageHandlerWithReply, WKURL
         call("window.__facetsFormatting && window.__facetsFormatting(command)", ["command": command])
     }
 
+    func export(_ format: String) {
+        call("window.__facetsExport && window.__facetsExport(format)", ["format": format])
+    }
+
+    func renderPDF() -> Data? {
+        guard let webView, holdsDocument else { return nil }
+        let pages = DocumentPDFPages(paper: Locale.current.measurementSystem == .us
+            ? CGRect(x: 0, y: 0, width: 612, height: 792)
+            : CGRect(x: 0, y: 0, width: 595.28, height: 841.89))
+        pages.addPrintFormatter(webView.viewPrintFormatter(), startingAtPageAt: 0)
+        let pdf = NSMutableData()
+        UIGraphicsBeginPDFContextToData(pdf, pages.paperRect, nil)
+        pages.prepare(forDrawingPages: NSRange(location: 0, length: pages.numberOfPages))
+        for page in 0..<pages.numberOfPages {
+            UIGraphicsBeginPDFPage()
+            pages.drawPage(at: page, in: UIGraphicsGetPDFContextBounds())
+        }
+        UIGraphicsEndPDFContext()
+        return pages.numberOfPages > 0 ? pdf as Data : nil
+    }
+
     private static let formatting = [("Heading 1", "heading1"), ("Heading 2", "heading2"), ("Heading 3", "heading3"),
                                      ("Plain text", "paragraph"), ("Bulleted list", "bulletList"), ("Numbered list", "orderedList"),
                                      ("Quote", "blockquote"), ("Code", "inlineCode"), ("Code block", "codeBlock"), ("Link", "link"),
@@ -210,6 +238,18 @@ final class DocumentEditorHost: NSObject, WKScriptMessageHandlerWithReply, WKURL
         task.didReceive(HTTPURLResponse(url: task.request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!)
         task.didFinish()
     }
+}
+
+private final class DocumentPDFPages: UIPrintPageRenderer {
+    private let paper: CGRect
+
+    init(paper: CGRect) {
+        self.paper = paper
+        super.init()
+    }
+
+    override var paperRect: CGRect { paper }
+    override var printableRect: CGRect { paper.insetBy(dx: 54, dy: 54) }
 }
 
 final class DocumentWebView: WKWebView {

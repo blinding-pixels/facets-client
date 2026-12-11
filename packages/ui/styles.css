@@ -111,3 +111,110 @@ textarea {
     animation-duration: 1ms;
   }
 }
+
+#facets-document-print {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  body > :not(#facets-document-print) {
+    display: none !important;
+  }
+
+  #facets-document-print {
+    display: block !important;
+    color: #000;
+    font: 11pt/1.5 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+
+  #facets-document-print * {
+    color: inherit;
+    background: transparent;
+  }
+
+  #facets-document-print h1,
+  #facets-document-print h2,
+  #facets-document-print h3,
+  #facets-document-print h4,
+  #facets-document-print h5,
+  #facets-document-print h6 {
+    break-after: avoid;
+    font-weight: 700;
+    line-height: 1.25;
+    margin: 1.2em 0 0.4em;
+  }
+
+  #facets-document-print h1 { font-size: 20pt; }
+  #facets-document-print h2 { font-size: 16pt; }
+  #facets-document-print h3 { font-size: 13pt; }
+  #facets-document-print h4,
+  #facets-document-print h5,
+  #facets-document-print h6 { font-size: 11pt; }
+
+  #facets-document-print p {
+    margin: 0 0 0.6em;
+  }
+
+  #facets-document-print ul,
+  #facets-document-print ol {
+    margin: 0 0 0.6em;
+    padding-left: 1.5em;
+  }
+
+  #facets-document-print ul { list-style: disc; }
+  #facets-document-print ol { list-style: decimal; }
+  #facets-document-print li > p { margin: 0 0 0.2em; }
+
+  #facets-document-print blockquote {
+    border-left: 3px solid #bbb;
+    color: #444;
+    margin: 0 0 0.6em;
+    padding-left: 12px;
+  }
+
+  #facets-document-print pre {
+    background: #f2f2f2;
+    border-radius: 4px;
+    break-inside: avoid;
+    font: 9.5pt/1.4 Menlo, Consolas, monospace;
+    padding: 8px 10px;
+    white-space: pre-wrap;
+  }
+
+  #facets-document-print code {
+    font-family: Menlo, Consolas, monospace;
+  }
+
+  #facets-document-print a {
+    color: #0563c1;
+    text-decoration: underline;
+  }
+
+  #facets-document-print img {
+    break-inside: avoid;
+    display: block;
+    height: auto;
+    margin: 0.4em 0;
+    max-width: 100%;
+  }
+
+  #facets-document-print .facets-print-missing {
+    border: 1px solid #999;
+    color: #555;
+    font-style: italic;
+    padding: 12px;
+  }
+
+  #facets-document-print .facets-print-file {
+    font-style: italic;
+  }
+}

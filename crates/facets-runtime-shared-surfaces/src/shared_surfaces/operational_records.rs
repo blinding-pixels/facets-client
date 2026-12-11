@@ -65,7 +65,7 @@ const REMINDER_FIELDS: [&str; 8] = [
     "lifecycle",
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OperationalItemKind {
     Task,
     Event,
@@ -398,6 +398,92 @@ pub fn operational_mutation_alerts_members(
         | OperationalMutation::SnoozeReminder { .. }
         | OperationalMutation::DeleteReminder { .. } => None,
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OperationalActivityVerb {
+    Added,
+    AssignedYou,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OperationalActivity {
+    pub verb: OperationalActivityVerb,
+    pub kind: OperationalItemKind,
+    pub item_id: String,
+    pub source_project_id: Option<String>,
+    pub title: String,
+}
+
+pub fn operational_activity_alerting(
+    before: &OperationalRecords,
+    after: &OperationalRecords,
+    account_subject: &str,
+) -> Vec<OperationalActivity> {
+    let assigned = |ids: &[String]| ids.iter().any(|id| id == account_subject);
+    let before = activity_items(before)
+        .map(|(kind, id, _, _, assignees)| ((kind, id), assignees))
+        .collect::<std::collections::HashMap<_, _>>();
+    activity_items(after)
+        .filter_map(|(kind, id, project, title, assignees)| {
+            let verb = match before.get(&(kind, id)) {
+                None if operational_item_alerts_account(assignees, account_subject) => {
+                    OperationalActivityVerb::Added
+                }
+                Some(was) if !assigned(was) && assigned(assignees) => {
+                    OperationalActivityVerb::AssignedYou
+                }
+                _ => return None,
+            };
+            Some(OperationalActivity {
+                verb,
+                kind,
+                item_id: id.clone(),
+                source_project_id: project.clone(),
+                title: title.clone(),
+            })
+        })
+        .collect()
+}
+
+type ActivityItem<'a> = (
+    OperationalItemKind,
+    &'a String,
+    &'a Option<String>,
+    &'a String,
+    &'a Vec<String>,
+);
+
+fn activity_items(records: &OperationalRecords) -> impl Iterator<Item = ActivityItem<'_>> {
+    use OperationalItemKind::{Event, Reminder, Task};
+    let tasks = records.tasks.iter().map(|item| {
+        (
+            Task,
+            &item.id,
+            &item.source_project_id,
+            &item.title,
+            &item.assignee_ids,
+        )
+    });
+    let events = records.events.iter().map(|item| {
+        (
+            Event,
+            &item.id,
+            &item.source_project_id,
+            &item.title,
+            &item.assignee_ids,
+        )
+    });
+    let reminders = records.reminders.iter().map(|item| {
+        (
+            Reminder,
+            &item.id,
+            &item.source_project_id,
+            &item.title,
+            &item.assignee_ids,
+        )
+    });
+    tasks.chain(events).chain(reminders)
 }
 
 pub fn project_operational_records(state: Option<&[u8]>) -> OperationalRecords {

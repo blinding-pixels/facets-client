@@ -179,14 +179,14 @@ impl FilesRuntime {
                 },
             ));
         }
-        let encrypted_size_bytes =
-            super::estimated_encrypted_file_size(projection.plaintext_size_bytes).ok_or({
-                FilesRuntimeError::Store(
-                    facets_store::StoreError::InvalidFileMaterializationState {
-                        cause: facets_store::StoreFileMaterializationCause::Direct,
-                    },
-                )
-            })?;
+        let encrypted_size_bytes = facets_crypto::encrypted_file_revision_size(
+            projection.plaintext_size_bytes,
+        )
+        .ok_or({
+            FilesRuntimeError::Store(facets_store::StoreError::InvalidFileMaterializationState {
+                cause: facets_store::StoreFileMaterializationCause::Direct,
+            })
+        })?;
         Ok(AuthorizedPermanentDeleteCandidate {
             manifest,
             encrypted_size_bytes,

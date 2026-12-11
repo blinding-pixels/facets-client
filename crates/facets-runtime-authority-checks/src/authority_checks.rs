@@ -78,9 +78,7 @@ pub trait AuthorityChecksRuntimeHost:
         notification_id: String,
         space_id: Option<facets_sync::SpaceId>,
         route_path: Option<String>,
-        title: String,
-        body: String,
-        invite_details: Option<crate::InviteHomeNotificationDetails>,
+        notice: crate::Notice,
     ) -> Result<(), crate::BackgroundDenial>;
     fn authority_checks_member_presentation(
         &self,
@@ -147,14 +145,9 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
         invite_id: &str,
         space_id: &facets_sync::SpaceId,
     ) {
-        self.background_enqueue_recipient_invite_notification(
-            invite_id,
-            space_id,
-            "Invite accepted",
-            |display_space_name| {
-                format!("{display_space_name} is waiting for Space authority processing.")
-            },
-        );
+        self.background_enqueue_recipient_invite_notification(invite_id, space_id, |space| {
+            crate::InviteNotice::Accepted { space }
+        });
     }
 
     pub fn background_enqueue_invite_received_notification(&self, invite_id: &str) {
@@ -188,14 +181,9 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
             format!("space-invite-received:{invite_id}"),
             None,
             Some("/spaces".to_string()),
-            inviter.as_ref().map_or_else(
-                || "You have a new invite".to_string(),
-                |inviter| format!("{inviter} invited you to a Space"),
-            ),
-            "Open Facets to accept or decline.".to_string(),
-            Some(InviteHomeNotificationDetails {
-                display_space_name,
-                member_name: inviter,
+            crate::Notice::Invite(crate::InviteNotice::Received {
+                inviter,
+                space: display_space_name,
             }),
         ) {
             self.diagnostics.record_runtime_local_failure(
@@ -212,20 +200,16 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
         invite_id: &str,
         space_id: &facets_sync::SpaceId,
     ) {
-        self.background_enqueue_recipient_invite_notification(
-            invite_id,
-            space_id,
-            "Space closed",
-            |display_space_name| format!("{display_space_name} was closed before you joined."),
-        );
+        self.background_enqueue_recipient_invite_notification(invite_id, space_id, |space| {
+            crate::InviteNotice::SpaceClosed { space }
+        });
     }
 
     fn background_enqueue_recipient_invite_notification(
         &self,
         invite_id: &str,
         space_id: &facets_sync::SpaceId,
-        title: &str,
-        body: impl FnOnce(&str) -> String,
+        notice: impl FnOnce(String) -> crate::InviteNotice,
     ) {
         let Ok(mut store) = self
             .store
@@ -246,12 +230,7 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
             format!("space-invite-accepted:{invite_id}"),
             None,
             Some("/spaces".to_string()),
-            title.to_string(),
-            body(&display_space_name),
-            Some(InviteHomeNotificationDetails {
-                display_space_name: Some(display_space_name),
-                member_name: None,
-            }),
+            crate::Notice::Invite(notice(display_space_name)),
         ) {
             self.diagnostics.record_runtime_local_failure(
                 "invite-recipient-acceptance",
@@ -321,7 +300,7 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
             Ok(None) => return,
             Err(error) => return self.record_invite_processed_notification_store_error(&error),
         };
-        let display_space_name = invite_notification_space_name(
+        let joined_space = invite_notification_space_name(
             self.diagnostics,
             store.as_mut(),
             invite_id,
@@ -332,11 +311,9 @@ impl<H: AuthorityChecksRuntimeHost + ?Sized> RuntimeAuthorityChecks<'_, H> {
             format!("space-invite-processed:{invite_id}"),
             Some(invite.space_id.clone()),
             Some(format!("/spaces/{}/overview", invite.space_id)),
-            "New member added".to_string(),
-            format!("{member_name} can now access {display_space_name}."),
-            Some(InviteHomeNotificationDetails {
-                display_space_name: Some(display_space_name),
-                member_name: Some(member_name),
+            crate::Notice::Member(crate::MemberNotice::Joined {
+                member: member_name,
+                space: joined_space,
             }),
         ) {
             self.record_invite_processed_notification_failure(denial.diagnostic_class());
@@ -409,4 +386,3 @@ fn invite_notification_space_name(
         })
         .unwrap_or_else(|| "Shared Space".to_string())
 }
-use crate::InviteHomeNotificationDetails;

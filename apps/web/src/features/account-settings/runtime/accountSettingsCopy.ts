@@ -8,6 +8,7 @@ import type {
   AccountWeekdayDto,
   DeleteAccountResponseDto,
 } from "@facets/contracts";
+import { devicePlatform } from "../../../platform/shell";
 
 interface SettingCopy {
   label: string;
@@ -96,7 +97,7 @@ export const accountSettingCopy: Record<AccountSettingKeyDto, SettingCopy> = {
   "delete-account": {
     label: "Delete account",
     description:
-      "Deletes your Facets account and backups, and signs out all your devices. What’s on this Mac stays readable here until you start over.",
+      `Deletes your Facets account and backups, and signs out all your devices. What’s on ${devicePlatform.thisDevice} stays readable here until you start over.`,
   },
 };
 
@@ -110,9 +111,9 @@ export const deviceRetiredNoticeCopy: Partial<Record<DeviceRetirementReasonDto, 
 };
 
 export const startOverCopy = {
-  action: "Start over on this Mac",
-  title: "Start over on this Mac?",
-  body: "Facets moves what’s on this Mac aside and opens the welcome screen. There you can create a new account, link to a phone or Mac you already use, or use a recovery phrase. Facets can’t open the moved data again. Nothing changes for anyone else.",
+  action: `Start over on ${devicePlatform.thisDevice}`,
+  title: `Start over on ${devicePlatform.thisDevice}?`,
+  body: `Facets moves what’s on ${devicePlatform.thisDevice} aside and opens the welcome screen. There you can create a new account, link to ${devicePlatform.deviceOrPhone} you already use, or use a recovery phrase. Facets can’t open the moved data again. Nothing changes for anyone else.`,
   confirm: "Start over",
   cancel: "Cancel",
   starting: "Starting over…",
@@ -120,7 +121,7 @@ export const startOverCopy = {
 } as const;
 
 export const accountDeletionStatusCopy: Record<AccountDeletionStatusDto, string | null> = {
-  "not-linked": "This Mac isn’t linked to an account.",
+  "not-linked": `${devicePlatform.ThisDevice} isn’t linked to an account.`,
   available: null,
   blocked: null,
   deleting: "Deleting your account. This finishes on its own, even if you quit Facets.",
@@ -141,17 +142,17 @@ export const accountDeletionDeleteSpaceActionCopy = "Delete Space";
 export const accountDeletionAskOwnerCopy = "Ask the owner to remove you.";
 
 export const accountDeletionUnseenSharedSpaceCopy =
-  "You own a shared Space that isn’t on this Mac. A member needs to let you back in before you can delete it.";
+  `You own a shared Space that isn’t on ${devicePlatform.thisDevice}. A member needs to let you back in before you can delete it.`;
 
 export const accountDeletionDialogCopy = {
   title: "Delete your account?",
   lines: [
     "Your account and backups are removed from Facets’ servers.",
     "All your devices are signed out. Changes that haven’t synced yet won’t sync.",
-    "Everything on this Mac stays, read-only, until you start over.",
+    `Everything on ${devicePlatform.thisDevice} stays, read-only, until you start over.`,
     "This can’t be undone.",
   ],
-  touchId: "Delete with Touch ID",
+  touchId: `Delete with ${devicePlatform.unlockMethodShort}`,
   recoveryPhrase: "Use recovery phrase instead",
   cancel: "Cancel",
   deleting: "Deleting your account…",
@@ -188,11 +189,11 @@ export const accountDeletionRefusalCopy = (response: DeleteAccountResponseDto): 
   if (response.status === "denied") {
     switch (response.denialReason) {
       case "vault-key-required":
-        return "Confirm with Touch ID or your recovery phrase to delete your account. Nothing was deleted.";
+        return `Confirm with ${devicePlatform.unlockMethodShort} or your recovery phrase to delete your account. Nothing was deleted.`;
       case "spaces-remain":
         return "Some Spaces still need you. They’re listed under Delete account. Nothing was deleted.";
       case "not-linked":
-        return "This Mac isn’t linked to an account, so there’s nothing on Facets’ servers to delete.";
+        return `${devicePlatform.ThisDevice} isn’t linked to an account, so there’s nothing on Facets’ servers to delete.`;
       case null:
         break;
     }

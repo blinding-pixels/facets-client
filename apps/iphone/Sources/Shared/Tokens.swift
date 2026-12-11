@@ -62,6 +62,7 @@ enum Tokens {
         static let text = paired(light: Palette.colorText, dark: Palette.inkPaper)
         static let secondary = paired(light: Palette.colorTextSecondary, dark: Palette.inkSecondary)
         static let primary = paired(light: Palette.colorPrimary, dark: Palette.inkPomegranate)
+        static let selected = paired(light: Palette.colorPrimary, dark: Palette.inkPaper)
         static let primaryContainer = paired(light: Palette.colorPrimaryContainer, dark: Palette.colorPrimary)
         static let primaryFold = paired(light: Palette.colorPrimaryFold, dark: Palette.colorPrimary)
         static let onPrimary = paired(light: Palette.colorOnPrimary, dark: Palette.inkPaper)

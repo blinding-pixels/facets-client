@@ -5,7 +5,7 @@ import "@facets/ui/styles.css";
 import { RootErrorBoundary } from "../app/bootstrap/RootErrorBoundary";
 import { FacetsQueryProvider } from "../app/providers/query";
 import { RuntimeStatusProvider } from "../app/providers/RuntimeStatusProvider";
-import { documentsQueryKeys, ProjectDocumentSurface, useProjectDocumentRuntime, type DocumentFormattingCommandId, type ProjectDocumentSurfaceTarget } from "../features/documents";
+import { documentsQueryKeys, ProjectDocumentSurface, useProjectDocumentRuntime, type DocumentFileFormat, type DocumentFormattingCommandId, type ProjectDocumentSurfaceTarget } from "../features/documents";
 import { createFacetsAccountAdapter } from "../platform/account";
 import { createAppRuntimeAdapter } from "../platform/app-runtime";
 import { PlatformContext, type PlatformContextValue } from "../platform/context";
@@ -46,6 +46,7 @@ declare global {
     __facetsDocument?: (document: NativeDocumentBoot | null) => void;
     __facetsDocumentAuthority?: (authority: NativeDocumentAuthority) => void;
     __facetsFormatting?: (command: DocumentFormattingCommandId | "palette" | "comment") => void;
+    __facetsExport?: (format: DocumentFileFormat) => void;
   }
 }
 
@@ -106,8 +107,12 @@ const NativeDocumentEditor = () => {
   useEffect(() => {
     window.__facetsFormatting = (command) =>
       command === "palette" ? setPaletteOpen((open) => !open) : command === "comment" ? runtime.openCommentComposer() : runtime.runFormattingCommand(command);
+    window.__facetsExport = (format) => {
+      if (runtime.status === "ready" && !(boot?.closed ?? true)) runtime.exportDocument(format);
+    };
     return () => {
       delete window.__facetsFormatting;
+      delete window.__facetsExport;
     };
   });
   return (

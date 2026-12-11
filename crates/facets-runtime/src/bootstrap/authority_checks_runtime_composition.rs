@@ -75,17 +75,14 @@ impl AuthorityChecksRuntimeHost for FacetsRuntime {
         notification_id: String,
         space_id: Option<facets_sync::SpaceId>,
         route_path: Option<String>,
-        title: String,
-        body: String,
-        invite_details: Option<crate::background::InviteHomeNotificationDetails>,
+        notice: crate::Notice,
     ) -> Result<(), crate::BackgroundDenial> {
         self.background().background_enqueue_product_notification(
             notification_id,
             space_id,
             route_path,
-            title,
-            body,
-            invite_details,
+            notice,
+            true,
         )
     }
     fn authority_checks_member_presentation(

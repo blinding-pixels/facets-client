@@ -11,7 +11,9 @@ struct NotificationWords {
         let fields = notification.summary
         let text = { (value: String?) in value?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
         let space = text(fields.displaySpaceName) ?? "this Space"
-        destination = notification.target.map { Destination(spaceId: $0.spaceId, projectId: $0.sourceProjectId) }
+        destination = notification.target.map {
+            Destination(spaceId: $0.spaceId, projectId: $0.sourceProjectId, surface: $0.surface ?? "hub", itemId: $0.itemId)
+        }
         projectId = notification.target?.sourceProjectId
         switch notification.reason {
         case .membershipActionNotApplied:
@@ -32,7 +34,8 @@ struct NotificationWords {
             (title, summary) = ("Space invite revoked", "The invite for \(space) is no longer available.")
         case .spaceInviteDenied:
             (title, summary) = ("Space invite unavailable", "Open the invite inbox for the latest status.")
-        case .syncConflictingCarrier, .fileDeletedBeforeAttach, .membershipRemovalStuck, .spaceInviteNotSent, .accountRecovered:
+        case .syncConflictingCarrier, .fileDeletedBeforeAttach, .membershipRemovalStuck, .spaceInviteNotSent, .accountRecovered,
+             .teammateActivity:
             if let heading = text(fields.title), let body = text(fields.body) {
                 (title, summary) = (heading, body)
             } else {

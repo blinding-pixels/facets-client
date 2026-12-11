@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { markLockedScreen } from "../../../platform/observability/performanceMeasurements";
+import { devicePlatform } from "../../../platform/shell";
 import { ShellStateFrame } from "./ShellStateFrame";
 import { BusyButton } from "../../../ui/BusyButton";
 
@@ -52,7 +53,7 @@ export const LockedShellState = ({
               </BusyButton>
             ) : null}
           </div>
-          <span id="unlock-hint" hidden>Uses Touch ID or your password.</span>
+          <span id="unlock-hint" hidden>Uses {devicePlatform.unlockMethod}.</span>
           {stillSyncing ? <p className="m-0 text-body-sm text-text-secondary">{stillSyncing}</p> : null}
           <p
             className={`m-0 text-label-sm ${feedback ? "text-text-secondary" : "sr-only"}`}

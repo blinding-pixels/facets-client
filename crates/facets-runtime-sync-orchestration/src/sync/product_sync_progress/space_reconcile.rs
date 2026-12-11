@@ -747,7 +747,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
             .runtime
             .document_dependency_catchup_awaits_native(&document.scope_id, &document.stream_id)
         {
-            self.schedule_document_dependency_catchup_replay(
+            self.schedule_waiting_lane_replay(
                 &document.scope_id,
                 [document.stream_id.as_str(), membership.stream_id.as_str()],
                 now_unix_ms,
@@ -929,13 +929,19 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                     })
                 };
                 if pulled {
-                    let follow_up = self.settle_lane_pull(&context.config, &cycle, now_unix_ms);
+                    let catch_up_pull_again =
+                        caught_up_an_epoch && cycle.replay.authority_catchup_required;
+                    let follow_up = self.settle_lane_pull(
+                        &context.config,
+                        &cycle,
+                        catch_up_waiting,
+                        catch_up_pull_again,
+                        now_unix_ms,
+                    );
                     if catch_up_waiting {
-                        self.schedule_waiting_lane_replay(scope_id, [stream_id], now_unix_ms);
                         report.wait_for_wake(step, facets_sync::Wake::RelayData);
                     }
-                    if caught_up_an_epoch && cycle.replay.authority_catchup_required {
-                        self.set_periodic_pull_deadline(&context.config, now_unix_ms);
+                    if catch_up_pull_again {
                         self.runtime
                             .diagnostics
                             .record_runtime_operation_transition(
@@ -955,8 +961,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                             },
                         );
                     }
-                    report.follow_up |= follow_up
-                        || (caught_up_an_epoch && cycle.replay.authority_catchup_required);
+                    report.follow_up |= follow_up;
                 }
                 report.progressed |= cycle.drain.claimed > 0 || cycle.replay.settlement_progressed;
                 report.lanes.push(LaneExchangeReport {
@@ -1048,6 +1053,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
             ),
         };
         self.settle_lane_exchange_attempt(lane, attempt, relay_retry_after_ms, now_unix_ms);
+        self.clear_lane_wait_wake(lane.0, lane.1);
         report.ran.push(step);
         report.global_retry |= handoff == SyncProgressExecutorHandoff::GlobalRetry;
     }

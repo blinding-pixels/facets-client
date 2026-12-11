@@ -1,9 +1,10 @@
 import SwiftUI
 
 struct OperationalItem: Identifiable, Hashable {
-    typealias Kind = TodayItem.Kind
+    typealias Kind = SpaceOperationalDayItemKindDto
 
     let id: String
+    let key: String
     let kind: Kind
     let title: String
     let spaceId: String
@@ -11,10 +12,12 @@ struct OperationalItem: Identifiable, Hashable {
     let place: String
     let day: SpaceOperationalDateDto?
     let at: String?
+    let endsAt: String?
     let state: SpaceOperationalItemStateDto
     let open: Bool
     let upcoming: Bool
     let overdue: Bool
+    let backlog: Bool
     let priority: String?
     let location: String?
     let repeats: String?
@@ -24,6 +27,7 @@ struct OperationalItem: Identifiable, Hashable {
 
     init(_ record: SpaceOperationalDayItemDto, place: String, on day: SpaceOperationalDateDto?) {
         id = record.recordId
+        key = record.id
         kind = record.kind
         title = record.title
         spaceId = record.spaceId
@@ -31,10 +35,12 @@ struct OperationalItem: Identifiable, Hashable {
         self.place = place
         self.day = day
         at = record.at
+        endsAt = record.endsAt
         state = record.state
         open = record.open
         upcoming = record.upcoming
         overdue = record.overdue
+        backlog = record.backlog
         priority = record.priority
         location = record.location
         repeats = record.repeats
@@ -42,14 +48,57 @@ struct OperationalItem: Identifiable, Hashable {
         assignees = record.assignees
         forMe = record.forMe
     }
+
+    var name: String { title.isEmpty ? "Untitled \(kind.word)" : title }
+
+    var asksWhichRepeat: Bool { occurrence != nil && !(kind == .reminder && repeats == nil) }
+
+    var destination: Destination {
+        Destination(spaceId: spaceId, projectId: projectId, surface: kind.surface.rawValue, itemId: id)
+    }
+
+    func todayLabel(_ times: Times) -> String {
+        overdue ? "Overdue" : backlog ? "Anytime today" : times.span(at, endsAt) ?? "All day"
+    }
 }
 
-extension TodayItem.Kind {
+struct RecordPlaces {
+    private let spaces: [String: String]
+    private let projects: [[String]: String]
+
+    init(_ model: QuerySpacesReadModelResponseDto?) {
+        spaces = Dictionary((model?.spaces ?? []).map { ($0.spaceId, $0.name) }, uniquingKeysWith: { first, _ in first })
+        projects = Dictionary((model?.projects ?? []).map { ([$0.spaceId, $0.sourceProjectId], $0.name) },
+                              uniquingKeysWith: { first, _ in first })
+    }
+
+    func callAsFunction(_ record: SpaceOperationalDayItemDto) -> String {
+        record.sourceProjectId.flatMap { projects[[record.spaceId, $0]] } ?? spaces[record.spaceId] ?? ""
+    }
+}
+
+extension OperationalItem.Kind {
     var word: String {
         switch self {
         case .task: "task"
         case .event: "event"
         case .reminder: "reminder"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .event: "calendar"
+        case .task: "checkmark.circle"
+        case .reminder: "bell"
+        }
+    }
+
+    var surface: OperationalKind {
+        switch self {
+        case .event: .calendar
+        case .task: .tasks
+        case .reminder: .reminders
         }
     }
 }
@@ -220,19 +269,7 @@ struct OperationalScreen: View {
                     .accessibilityLabel(scope.isEverySpace ? "Add \(kind.item.word)" : "Add \(kind.item.word) to \(scope.name)")
             }
         }
-        .safeAreaInset(edge: .top) {
-            if let pending = session.pendingDelete {
-                HStack {
-                    Text("Deleted \(name(pending.item)).")
-                    Spacer()
-                    Button("Undo") { session.pendingDelete = nil }.facetsButton()
-                }
-                .padding(Tokens.Spacing.regular)
-                .background(Tokens.Tint.card)
-            }
-        }
-        .accessibilityAnnouncement(session.pendingDelete.map { "Deleted \(name($0.item))." } ?? "")
-        .onDisappear { Task { await session.sendPendingDelete() } }
+        .undoesDeletes(session)
         .sheet(isPresented: Binding(get: { session.addSheetOpen && session.addInto == scope }, set: { _ in })) {
             AddSheet(session: session).platformPrompts(session)
         }
@@ -240,9 +277,9 @@ struct OperationalScreen: View {
             await session.hold(.records(spaceId: scope.spaceId))
             guard let selected, let records, records.unreadable == nil else { return }
             let item = records.items.first { $0.id == selected }
-            status = item != nil
-                ? "Selected \(kind.item.word) restored from search."
-                : "The requested \(kind.item.word) is missing or inaccessible. Select another \(kind.item.word) from the list."
+            opened = item?.id
+            status = item.map { "Showing \($0.name)." }
+                ?? "The requested \(kind.item.word) is missing or inaccessible. Select another \(kind.item.word) from the list."
             if !revealed, let day = item?.day {
                 revealed = true
                 await session.hold(.week(spaceId: scope.spaceId, of: day.date))
@@ -254,15 +291,7 @@ struct OperationalScreen: View {
             await session.hold(.week(spaceId: scope.spaceId, of: weekOf))
             for neighbour in [week?.previous, week?.next].compactMap({ $0 }) { await session.hold(.week(spaceId: scope.spaceId, of: neighbour)) }
         }
-        .confirmationDialog(deleting.map { "Delete \($0.title.isEmpty ? "this \($0.kind.word)" : $0.title)?" } ?? "",
-                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible, presenting: deleting) { item in
-            Button("Delete only this one", role: .destructive) { remove(item, .deleteOne) }
-            Button("Delete all repeats", role: .destructive) { remove(item, .delete) }
-            Button("Cancel", role: .cancel) {}
-        } message: { item in
-            Text("This \(item.kind.word) repeats\(item.repeats.map { ": \($0)" } ?? "").")
-        }
+        .asksWhichRepeat($deleting, remove: remove)
     }
 
     @ViewBuilder private func list(_ items: [OperationalItem]) -> some View {
@@ -278,8 +307,6 @@ struct OperationalScreen: View {
         }
     }
 
-    private func name(_ item: OperationalItem) -> String { item.title.isEmpty ? "Untitled \(item.kind.word)" : item.title }
-
     private func row(_ item: OperationalItem) -> some View {
         let expanded = opened == item.id
         return VStack(alignment: .leading, spacing: Tokens.Spacing.tight) {
@@ -290,13 +317,13 @@ struct OperationalScreen: View {
                         Image(systemName: item.open ? "circle" : "checkmark.circle.fill")
                             .font(Tokens.Typeface.emphasis).imageScale(.large).foregroundStyle(Tokens.Tint.primary)
                     }
-                    .accessibilityLabel("Complete \(name(item))")
+                    .accessibilityLabel("Complete \(item.name)")
                     .accessibilityValue(item.open ? "Not done" : "Done")
                     .disabled(readOnly(item.spaceId))
                 }
                 Button { opened = expanded ? nil : item.id } label: {
                     HStack {
-                        Text(name(item)).font(Tokens.Typeface.emphasis).strikethrough(!item.open)
+                        Text(item.name).font(Tokens.Typeface.emphasis).strikethrough(!item.open)
                         Spacer()
                         if item.day != nil { Text(WhenWords.moment(item, times)).font(Tokens.Typeface.status).foregroundStyle(Tokens.Tint.secondary) }
                     }
@@ -311,26 +338,13 @@ struct OperationalScreen: View {
     }
 
     @ViewBuilder private func details(_ item: OperationalItem) -> some View {
-        LabeledContent("In", value: item.place)
-        if let repeats = item.repeats { LabeledContent("Repeats", value: repeats) }
-        LabeledContent("State", value: item.overdue ? "\(item.state.words), overdue" : item.state.words)
-        if let priority = item.priority { LabeledContent("Priority", value: priority.capitalized) }
-        if let location = item.location, !location.isEmpty { LabeledContent("Location", value: location) }
-        assigned(item)
+        OperationalDetails(session: session, item: item, status: $status)
         if !readOnly(item.spaceId) {
             RowStack {
                 if item.kind == .reminder && item.open { Button("Dismiss") { Task { await change(item, .dismiss) } } }
                 Button("Delete", role: .destructive) { delete(item) }
             }
             .facetsButton()
-        }
-    }
-
-    @ViewBuilder private func assigned(_ item: OperationalItem) -> some View {
-        if readOnly(item.spaceId) {
-            AssigneeLine(assignees: item.assignees)
-        } else {
-            AssigneeMenu(session: session, item: item, status: $status)
         }
     }
 
@@ -385,7 +399,7 @@ struct OperationalScreen: View {
                             Text(event.title.isEmpty ? "Untitled event" : event.title).font(Tokens.Typeface.emphasis)
                             Text(event.place).foregroundStyle(Tokens.Tint.secondary)
                             if let location = event.location, !location.isEmpty { Text(location) }
-                            assigned(event)
+                            OperationalAssignees(session: session, item: event, status: $status)
                             if !readOnly(event.spaceId) {
                                 Button("Delete", role: .destructive) {
                                     var one = event
@@ -402,14 +416,14 @@ struct OperationalScreen: View {
         }
     }
 
-    private func readOnly(_ spaceId: String) -> Bool { session.today.spaces.first { $0.spaceId == spaceId }?.editable != true }
+    private func readOnly(_ spaceId: String) -> Bool { !session.editable(spaceId) }
 
     private func change(_ item: OperationalItem, _ change: OperationalChange) async {
         status = await session.change(item, change, in: item.spaceId)
     }
 
     private func delete(_ item: OperationalItem) {
-        if item.occurrence == nil || (item.kind == .reminder && item.repeats == nil) { remove(item, .delete) } else { deleting = item }
+        if item.asksWhichRepeat { deleting = item } else { remove(item, .delete) }
     }
 
     private func remove(_ item: OperationalItem, _ change: OperationalChange) {

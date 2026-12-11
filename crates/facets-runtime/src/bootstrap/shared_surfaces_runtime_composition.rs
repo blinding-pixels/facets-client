@@ -110,16 +110,20 @@ impl SharedSurfacesRuntimeHost for FacetsRuntime {
                 continue;
             };
             let text = |key: &str| summary[key].as_str().map(str::to_string);
-            let (Some(title), Some(body)) = (text("title"), text("body")) else {
+            let Some(arrived) = crate::Notice::arrived(
+                &notice.reason,
+                &text("title").unwrap_or_default(),
+                text("displaySpaceName"),
+                text("memberName"),
+            ) else {
                 continue;
             };
             if let Err(denial) = self.background().background_enqueue_product_notification(
                 notice.notification_id,
                 notice.space_id,
                 text("routePath"),
-                title,
-                body,
-                None,
+                arrived,
+                false,
             ) {
                 self.diagnostics.record_runtime_local_failure(
                     "notices-publication",

@@ -2,6 +2,7 @@ pub mod account_deletion;
 pub mod account_recovery;
 pub mod account_sealed_record;
 pub mod device_link;
+pub mod file_share_links;
 pub mod identity_assertions;
 pub mod invite_packages;
 pub mod link;

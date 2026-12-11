@@ -1,5 +1,6 @@
 import { formatDisplayTime } from "../../../../domains/date-time";
 import type { SyncLinkChallengeDto } from "@facets/contracts";
+import { devicePlatform } from "../../../../platform/shell";
 import { BusyButton } from "../../../../ui/BusyButton";
 
 export type CloudSyncStatus =
@@ -120,16 +121,16 @@ function syncHint(
   }
   if (linkMode === "account-link") {
     return linkedAccountStatuses.includes(status)
-      ? "This Mac is linked to your account."
-      : "Opens the Facets website so you can link this Mac to your account.";
+      ? `${devicePlatform.ThisDevice} is linked to your account.`
+      : `Opens the Facets website so you can link ${devicePlatform.thisDevice} to your account.`;
   }
   if (status === "sync-enabled") {
     return "Sync is on.";
   }
   if ((status === "sync-unavailable" || status === "sync-reconnecting") && canRetryUnavailable) {
-    return "Opens the Facets website so you can link this Mac to your account.";
+    return `Opens the Facets website so you can link ${devicePlatform.thisDevice} to your account.`;
   }
-  return "Opens the Facets website so you can turn on sync for this Mac.";
+  return `Opens the Facets website so you can turn on sync for ${devicePlatform.thisDevice}.`;
 }
 
 function formatChallengeExpiry(expiresAt: string): string {

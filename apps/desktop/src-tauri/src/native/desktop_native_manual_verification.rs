@@ -22,11 +22,17 @@ pub(crate) fn run_native_manual_verification_flow(
     platform::run(display, cancel_epoch, &diagnostics)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod platform {
     use std::ffi::{CStr, CString};
     use std::os::raw::c_char;
     use std::ptr::NonNull;
+
+    #[cfg(target_os = "windows")]
+    use crate::native::windows::recovery_phrase_window::{
+        facets_native_manual_verification_cancel_before, facets_native_manual_verification_show,
+        facets_native_recovery_phrase_free_string,
+    };
 
     use facets_runtime::ManualVerificationNativeDisplay;
     use zeroize::Zeroize;
@@ -165,6 +171,7 @@ mod platform {
         }
     }
 
+    #[cfg(target_os = "macos")]
     unsafe extern "C" {
         fn facets_native_manual_verification_show(
             request_json: *const c_char,
@@ -196,7 +203,7 @@ mod platform {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod platform {
     use facets_runtime::ManualVerificationNativeDisplay;
 

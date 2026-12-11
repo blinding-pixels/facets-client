@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { FileShareLinkDto } from "@facets/contracts";
 import { filesQueryKeys } from "./queryKeys";
 import { usePlatform } from "../../../platform/context";
 import type {
@@ -255,9 +256,18 @@ export const useProjectFilesRuntime = ({
     ? formatUploadAnnouncement(uploadAnnouncement)
     : actionStatusText;
 
+  const rememberedShareLinks = useRef(new Map<string, FileShareLinkDto[]>());
   return {
     status: unavailableReason ? "unavailable" : filesQuery.isPending ? "loading" : "ready",
     heading: normalizedTarget?.heading ?? "Project Files",
+    shareContext: normalizedTarget
+      ? {
+          spaceId: normalizedTarget.spaceId,
+          ownsSpace: normalizedTarget.ownsSpace,
+          billingFrozen: normalizedTarget.billingFrozen ?? false,
+          rememberedLinks: rememberedShareLinks.current
+        }
+      : null,
     unavailableReason,
     files,
     selectedFileId: selectedInternalFileId,

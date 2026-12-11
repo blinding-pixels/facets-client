@@ -29,6 +29,7 @@ impl LaneAttention {
             self.pull_deadline_unix_ms
                 .map_or(now_unix_ms, |due| due.min(now_unix_ms)),
         );
+        self.waiting_replay_attempts = 0;
     }
 }
 
@@ -47,8 +48,8 @@ fn space_step_key(step: super::space_reconcile::SpaceSyncStepKind, scope: &str) 
     format!("{step:?}/{scope}")
 }
 
-fn lane_wait_wake_key(scope_id: &facets_sync::ScopeId) -> String {
-    scope_id.as_str().to_string()
+fn lane_wait_wake_key(scope_id: &facets_sync::ScopeId, stream_id: &str) -> String {
+    format!("{}/{stream_id}", scope_id.as_str())
 }
 
 fn lane_key(scope_id: &facets_sync::ScopeId, stream_id: &str) -> RuntimeSyncCycleKey {
@@ -353,7 +354,7 @@ impl<H: crate::sync::CourierServiceRuntimeHost> crate::sync::RuntimeCourierServi
                 .filter(|catchup| catchup.requested_at <= native_replay_started_at)
             {
                 catchup.native_head_confirmed = true;
-                lane.pull_deadline_unix_ms = Some(0);
+                lane.request_pull(0);
             }
         });
     }
@@ -363,7 +364,8 @@ impl<H: crate::sync::CourierServiceRuntimeHost> crate::sync::RuntimeCourierServi
         scope_id: &facets_sync::ScopeId,
         progressed_stream_id: &str,
         now_unix_ms: u64,
-    ) {
+    ) -> Vec<String> {
+        let mut woken = Vec::new();
         for (key, lane) in self
             .sync
             .sync_progress_reconstructible_attention
@@ -377,8 +379,10 @@ impl<H: crate::sync::CourierServiceRuntimeHost> crate::sync::RuntimeCourierServi
                 && (lane.waiting_replay_attempts > 0 || lane.document_dependency_catchup.is_some())
             {
                 lane.request_pull(now_unix_ms);
+                woken.push(key.stream_id().to_string());
             }
         }
+        woken
     }
 
     pub fn settle_document_dependency_catchup_through_cursor(
@@ -698,10 +702,23 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
 
     pub fn periodic_pull_deadline(&self, config: &RuntimeSyncConfig, now_unix_ms: u64) -> u64 {
         let interval = LANE_FULL_CHECK_ATTENTION_MS;
-        let exchange_retry = self.stored_lane_next_exchange_attempt_unix_ms(
-            (&config.scope_id, &config.stream_id),
-            now_unix_ms,
-        );
+        let wait_key = lane_wait_wake_key(&config.scope_id, &config.stream_id);
+        let (exchange_retry, lane_wait) = self
+            .runtime
+            .with_lane_exchange_attempts(|store| {
+                let retry = store.load_sync_lane_next_exchange_attempt_unix_ms(
+                    &config.scope_id,
+                    &config.stream_id,
+                )?;
+                let wait = store
+                    .load_sync_step_retry(facets_store::SyncStepKind::LaneWait, &wait_key)?
+                    .and_then(|wake| wake.next_attempt_unix_ms);
+                Ok((retry, wait))
+            })
+            .unwrap_or((
+                Some(now_unix_ms.saturating_add(SYNC_PROGRESS_RETRY_ATTENTION_MS)),
+                None,
+            ));
         self.runtime
             .sync
             .sync_progress_reconstructible_attention
@@ -717,6 +734,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                     lane.pull_deadline_unix_ms,
                     adaptive,
                     lane.post_subscription_pull_unix_ms,
+                    lane_wait,
                 ]
                 .into_iter()
                 .flatten()
@@ -732,7 +750,7 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
     pub fn set_periodic_pull_deadline(&self, config: &RuntimeSyncConfig, deadline_unix_ms: u64) {
         self.runtime
             .update_lane_attention(&config.scope_id, &config.stream_id, |lane| {
-                lane.pull_deadline_unix_ms = Some(deadline_unix_ms);
+                lane.request_pull(deadline_unix_ms);
             });
     }
 
@@ -740,12 +758,41 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
         &self,
         config: &RuntimeSyncConfig,
         cycle: &RuntimeSyncCycleReport,
+        catch_up_waiting: bool,
+        catch_up_pull_again: bool,
         now_unix_ms: u64,
     ) -> bool {
-        if cycle.replay_continuation_required
+        let woken_peers = if cycle.replay.accepted > 0 {
+            self.runtime.request_waiting_lane_pulls(
+                &config.scope_id,
+                &config.stream_id,
+                now_unix_ms,
+            )
+        } else {
+            Vec::new()
+        };
+        for stream_id in &woken_peers {
+            self.save_lane_wait_wake(&config.scope_id, stream_id, now_unix_ms, now_unix_ms);
+        }
+        if catch_up_waiting {
+            self.schedule_waiting_lane_replay(
+                &config.scope_id,
+                [config.stream_id.as_str()],
+                now_unix_ms,
+            );
+            return !woken_peers.is_empty();
+        }
+        if catch_up_pull_again
+            || cycle.replay_continuation_required
             || (cycle.replay.accepted > 0 && cycle.replay.rejected > 0)
         {
             self.set_periodic_pull_deadline(config, now_unix_ms);
+            self.save_lane_wait_wake(
+                &config.scope_id,
+                &config.stream_id,
+                now_unix_ms,
+                now_unix_ms,
+            );
             return true;
         }
         let deadline = now_unix_ms.saturating_add(LANE_FULL_CHECK_ATTENTION_MS);
@@ -762,20 +809,8 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
                     .post_subscription_pull_unix_ms
                     .filter(|post_subscription| *post_subscription > now_unix_ms);
             });
-        self.runtime.with_lane_exchange_attempts(|store| {
-            store.clear_sync_step_retry(
-                facets_store::SyncStepKind::LaneWait,
-                &lane_wait_wake_key(&config.scope_id),
-            )
-        });
-        if cycle.replay.accepted > 0 {
-            self.runtime.request_waiting_lane_pulls(
-                &config.scope_id,
-                &config.stream_id,
-                now_unix_ms,
-            );
-        }
-        false
+        self.clear_lane_wait_wake(&config.scope_id, &config.stream_id);
+        !woken_peers.is_empty()
     }
 
     pub(super) fn schedule_waiting_lane_replay<'s>(
@@ -784,58 +819,71 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
         stream_ids: impl IntoIterator<Item = &'s str>,
         now_unix_ms: u64,
     ) -> u64 {
-        stream_ids
-            .into_iter()
-            .map(|stream_id| {
-                self.runtime
-                    .update_lane_attention(scope_id, stream_id, |lane| {
-                        lane.waiting_replay_attempts =
-                            lane.waiting_replay_attempts.saturating_add(1);
-                        let deadline = now_unix_ms.saturating_add(transient_retry_delay_ms(
-                            lane.waiting_replay_attempts,
-                            now_unix_ms,
-                        ));
-                        lane.pull_deadline_unix_ms = Some(deadline);
-                        deadline
-                    })
-            })
-            .min()
-            .inspect(|deadline| self.save_lane_wait_wake(scope_id, *deadline, now_unix_ms))
-            .unwrap_or(now_unix_ms)
-    }
-
-    pub(super) fn schedule_document_dependency_catchup_replay<'s>(
-        &self,
-        scope_id: &facets_sync::ScopeId,
-        stream_ids: impl IntoIterator<Item = &'s str>,
-        now_unix_ms: u64,
-    ) {
+        let stream_ids = stream_ids.into_iter().collect::<Vec<_>>();
+        let shared_attempts = {
+            let attention = self
+                .runtime
+                .sync
+                .sync_progress_reconstructible_attention
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            stream_ids
+                .iter()
+                .filter_map(|stream_id| attention.lanes.get(&lane_key(scope_id, stream_id)))
+                .map(|lane| lane.waiting_replay_attempts)
+                .max()
+                .unwrap_or(0)
+        };
+        let mut earliest = None::<u64>;
         for stream_id in stream_ids {
-            let retry_at = self
+            let deadline = self
                 .runtime
                 .update_lane_attention(scope_id, stream_id, |lane| {
-                    lane.waiting_replay_attempts = lane.waiting_replay_attempts.saturating_add(1);
-                    let retry_at = now_unix_ms.saturating_add(transient_retry_delay_ms(
-                        lane.waiting_replay_attempts,
-                        now_unix_ms,
-                    ));
-                    lane.pull_deadline_unix_ms = Some(
+                    if let Some(existing) = lane.pull_deadline_unix_ms {
+                        if (lane.waiting_replay_attempts == 0 && existing <= now_unix_ms)
+                            || (lane.waiting_replay_attempts > 0 && existing > now_unix_ms)
+                        {
+                            return existing;
+                        }
+                    }
+                    let next_attempts = lane
+                        .waiting_replay_attempts
+                        .max(shared_attempts)
+                        .saturating_add(1);
+                    lane.waiting_replay_attempts = next_attempts;
+                    let retry_at = now_unix_ms
+                        .saturating_add(transient_retry_delay_ms(next_attempts, now_unix_ms));
+                    let due = if next_attempts == 1 {
                         lane.pull_deadline_unix_ms
-                            .map_or(retry_at, |deadline| deadline.min(retry_at)),
-                    );
-                    retry_at
+                            .map_or(retry_at, |existing| existing.min(retry_at))
+                    } else {
+                        retry_at
+                    };
+                    lane.pull_deadline_unix_ms = Some(due);
+                    due
                 });
-            self.save_lane_wait_wake(scope_id, retry_at, now_unix_ms);
+            self.save_lane_wait_wake(scope_id, stream_id, deadline, now_unix_ms);
+            earliest = Some(earliest.map_or(deadline, |current| current.min(deadline)));
         }
+        earliest.unwrap_or(now_unix_ms)
+    }
+
+    pub(super) fn clear_lane_wait_wake(&self, scope_id: &facets_sync::ScopeId, stream_id: &str) {
+        let key = lane_wait_wake_key(scope_id, stream_id);
+        self.runtime.with_lane_exchange_attempts(|store| {
+            store.clear_sync_step_retry(facets_store::SyncStepKind::LaneWait, &key)?;
+            store.clear_sync_step_retry(facets_store::SyncStepKind::LaneWait, scope_id.as_str())
+        });
     }
 
     fn save_lane_wait_wake(
         &self,
         scope_id: &facets_sync::ScopeId,
+        stream_id: &str,
         wake_unix_ms: u64,
         now_unix_ms: u64,
     ) {
-        let key = lane_wait_wake_key(scope_id);
+        let key = lane_wait_wake_key(scope_id, stream_id);
         self.runtime.with_lane_exchange_attempts(|store| {
             let pending = store
                 .load_sync_step_retry(facets_store::SyncStepKind::LaneWait, &key)?
@@ -861,6 +909,15 @@ impl<'a, H: crate::sync::CourierServiceRuntimeHost> SyncProgressCoordinator<'a, 
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .lanes
             .retain(|key, _| scope_ids.contains(key.scope_id()));
+        self.runtime.with_lane_exchange_attempts(|store| {
+            for key in store.list_sync_step_retry_keys(facets_store::SyncStepKind::LaneWait)? {
+                let scope_id = key.split('/').next().unwrap_or(key.as_str());
+                if !scope_ids.iter().any(|active| active.as_str() == scope_id) {
+                    store.clear_sync_step_retry(facets_store::SyncStepKind::LaneWait, &key)?;
+                }
+            }
+            Ok(())
+        });
     }
 
     pub(super) fn remove_satisfied_push_hints(

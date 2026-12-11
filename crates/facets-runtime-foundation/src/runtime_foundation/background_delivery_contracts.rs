@@ -33,12 +33,6 @@ impl From<crate::BackgroundDenial> for crate::SyncGateRefusal {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct InviteHomeNotificationDetails {
-    pub display_space_name: Option<String>,
-    pub member_name: Option<String>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConflictingCarrierNotificationDetails {
     pub author_device_id: String,

@@ -31,6 +31,16 @@ pub struct RuntimeAdmissionTimingLease<'a> {
     invite_id: &'a str,
 }
 
+impl RuntimeAdmissionTimingLease<'_> {
+    pub fn discard(self) {
+        self.runtime
+            .admission_timing_states
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(self.invite_id);
+    }
+}
+
 impl Drop for RuntimeAdmissionTimingLease<'_> {
     fn drop(&mut self) {
         self.runtime.emit_runtime_admission_timing(

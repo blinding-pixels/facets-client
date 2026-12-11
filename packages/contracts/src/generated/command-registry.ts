@@ -31,6 +31,7 @@ import type {
   ConfirmManualVerificationRequestDto,
   ConfirmManualVerificationResponseDto,
   CreateFileFolderRequestDto,
+  CreateFileShareLinkRequestDto,
   CreateProjectDocumentResponseDto,
   CreateProjectRequestDto,
   CreateProjectResponseDto,
@@ -44,12 +45,17 @@ import type {
   DeleteProjectRequestDto,
   DeleteSpaceRequestDto,
   DismissShellQuickThoughtRequestDto,
-  DocumentMarkdownUnavailableReasonDto,
+  DocumentFileUnavailableReasonDto,
   DocumentMutationResultDto,
   EmbedFileRequestDto,
   EmbedFileResponseDto,
   EmbedNativeFilesRequestDto,
   EmbedNativeFilesResponseDto,
+  FileShareLinkRequestDto,
+  FileShareLinkRevokeResponseDto,
+  FileShareLinkUrlResponseDto,
+  FileShareLinksRequestDto,
+  FileShareLinksResponseDto,
   FileTreeMutationResponseDto,
   FilesActionResultDto,
   FilesDeleteRequestDto,
@@ -109,6 +115,7 @@ import type {
   RecordCaptureSpaceRequestDto,
   RecoveryPhraseFlowResultDto,
   RelayReadinessDto,
+  ReminderAlertActionDto,
   RemoveAccountDeviceRequestDto,
   RemoveSpaceMemberRequestDto,
   RenameFileNodeRequestDto,
@@ -135,6 +142,22 @@ import type {
   UpdateProfileNameRequestDto,
   UpdateSpaceMemberRoleRequestDto,
 } from "../index";
+
+export type AlertActionDto = {
+	id: string,
+	title: string,
+	opens: boolean,
+};
+
+export type AlertCategoryDto = {
+	id: string,
+	actions: AlertActionDto[],
+	placeholder: string,
+};
+
+export type AlertResponseDto = "Open" | { Act: {
+	action: ReminderAlertActionDto,
+} };
 
 export type CaptureApplyResultResponseDto = {
 	status: CaptureSubmitStatusDto,
@@ -202,24 +225,53 @@ export type DiagnosticsStatusDto = {
 	recentEventCount: number,
 };
 
-export type DocumentMarkdownFileStatusDto = "selected" | "written" | "cancelled" | "denied" | "unavailable";
+export type DocumentFileStatusDto = "selected" | "written" | "cancelled" | "denied" | "unavailable";
 
-export type ExportDocumentMarkdownAttachmentDto = {
+export type ExportDocumentAttachmentDto = {
 	spaceId: string,
 	fileId: string,
 	fileName: string,
+	rendition: ExportDocumentRenditionDto,
 };
 
-export type ExportDocumentMarkdownRequestDto = {
-	suggestedFileName: string,
-	markdown: string,
-	attachmentsFolderPlaceholder: string,
-	attachments: ExportDocumentMarkdownAttachmentDto[],
+export type ExportDocumentBlockDto = {
+	kind: ExportDocumentBlockKindDto,
+	quoteDepth: number,
+	list: ExportDocumentListPlaceDto | null,
+	runs: ExportDocumentRunDto[],
 };
 
-export type ExportDocumentMarkdownResponseDto = {
-	status: DocumentMarkdownFileStatusDto,
-	unavailableReason: DocumentMarkdownUnavailableReasonDto | null,
+export type ExportDocumentBlockKindDto = { kind: "paragraph" } | { kind: "heading"; level: number } | { kind: "code" } | { kind: "file"; fileId: string; label: string; image: boolean };
+
+export type ExportDocumentContentDto = { format: "markdown"; markdown: string; attachmentsFolderPlaceholder: string } | { format: "pdf" } | { format: "word"; blocks: ExportDocumentBlockDto[] };
+
+export type ExportDocumentListPlaceDto = {
+	list: number,
+	level: number,
+	ordered: boolean,
+	start: number,
+	marker: boolean,
+};
+
+export type ExportDocumentRenditionDto = "original" | "preview";
+
+export type ExportDocumentRequestDto = {
+	suggestedFileStem: string,
+	content: ExportDocumentContentDto,
+	attachments: ExportDocumentAttachmentDto[],
+};
+
+export type ExportDocumentResponseDto = {
+	status: DocumentFileStatusDto,
+	unavailableReason: DocumentFileUnavailableReasonDto | null,
+};
+
+export type ExportDocumentRunDto = {
+	text: string,
+	bold: boolean,
+	italic: boolean,
+	code: boolean,
+	link: string | null,
 };
 
 export type FeedbackKindDto = "feedback" | "problem";
@@ -234,9 +286,9 @@ export type FeedbackSendRequestDto = {
 export type FeedbackSendResultDto = { status: "sent"; id: string } | { status: "offline" } | { status: "too-large" } | { status: "rejected" } | { status: "unavailable" };
 
 export type ImportDocumentMarkdownResponseDto = {
-	status: DocumentMarkdownFileStatusDto,
+	status: DocumentFileStatusDto,
 	markdown: string | null,
-	unavailableReason: DocumentMarkdownUnavailableReasonDto | null,
+	unavailableReason: DocumentFileUnavailableReasonDto | null,
 };
 
 export type MenuShortcutsRequestDto = {
@@ -256,6 +308,7 @@ export type ProblemReportRequestDto = {
 
 export type QueryUpcomingRemindersResponseDto = {
 	reminders: UpcomingReminderDto[],
+	categories: AlertCategoryDto[],
 };
 
 export type RestoreCloudDataBackupRequestDto = {
@@ -333,6 +386,13 @@ export type UpcomingReminderDto = {
 	spaceName: string | null,
 	sourceProjectId: string | null,
 	title: string,
+	body: string,
+	category: string,
+	quietCategory: string,
+	hidden: string,
+	surface: string,
+	itemId: string,
+	occurrence: string,
 	remindAt: string,
 	firesInMs: number,
 };
@@ -529,6 +589,10 @@ export interface FacetsIpcCommandMap {
     request: { request: MenuShortcutsRequestDto };
     response: undefined;
   };
+  facets_app_install_update: {
+    request: undefined;
+    response: undefined;
+  };
   facets_sync_status: {
     request: undefined;
     response: SyncStatusDto;
@@ -617,9 +681,9 @@ export interface FacetsIpcCommandMap {
     request: undefined;
     response: ImportDocumentMarkdownResponseDto;
   };
-  facets_documents_export_markdown_to_native_file: {
-    request: { request: ExportDocumentMarkdownRequestDto };
-    response: ExportDocumentMarkdownResponseDto;
+  facets_documents_export_to_native_file: {
+    request: { request: ExportDocumentRequestDto };
+    response: ExportDocumentResponseDto;
   };
   facets_documents_query_file_embeds: {
     request: { request: QueryFileEmbedsRequestDto };
@@ -736,6 +800,22 @@ export interface FacetsIpcCommandMap {
   facets_files_withdraw_upload: {
     request: { request: FilesDeleteRequestDto };
     response: FilesActionResultDto;
+  };
+  facets_files_create_share_link: {
+    request: { request: CreateFileShareLinkRequestDto };
+    response: FileShareLinkUrlResponseDto;
+  };
+  facets_files_share_links: {
+    request: { request: FileShareLinksRequestDto };
+    response: FileShareLinksResponseDto;
+  };
+  facets_files_copy_share_link: {
+    request: { request: FileShareLinkRequestDto };
+    response: FileShareLinkUrlResponseDto;
+  };
+  facets_files_revoke_share_link: {
+    request: { request: FileShareLinkRequestDto };
+    response: FileShareLinkRevokeResponseDto;
   };
   facets_home_read_model_query: {
     request: { request: QueryHomeReadModelRequestDto };

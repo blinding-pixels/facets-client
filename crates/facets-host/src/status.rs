@@ -32,6 +32,8 @@ pub fn facets_app_runtime_generation_query(_host: &impl CommandHost) -> u64 {
 
 pub fn query_upcoming_reminders(
     host: &impl CommandHost,
+    device_time_zone: &str,
+    device_twenty_four_hour: bool,
 ) -> Result<facets_ipc::QueryUpcomingRemindersResponseDto, facets_ipc::OpaqueStoreErrorDto> {
-    facets_ipc::query_upcoming_reminders(host.runtime())
+    facets_ipc::query_upcoming_reminders(host.runtime(), device_time_zone, device_twenty_four_hour)
 }

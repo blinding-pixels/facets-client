@@ -246,6 +246,11 @@ struct FileDetailScreen: View {
                 .disabled(decision?.exportAllowed != true)
             }
             if !closed {
+                if file.uploadState == .durable {
+                    NavigationLink("Share link") {
+                        ShareLinkSheet(session: session, file: file)
+                    }
+                }
                 if let projectId = scope.projectId, file.permittedActions.contains(.removeFromProject) {
                     Button(busy == "remove" ? "Removing…" : "Remove from Project") { Task { await act("remove", "Removing \(file.displayName) from this Project.") {
                         await session.removeFile(file, fromProject: projectId)

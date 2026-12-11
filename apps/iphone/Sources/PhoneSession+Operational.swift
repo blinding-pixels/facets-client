@@ -13,12 +13,8 @@ extension PhoneSession {
         guard every || loaded.unreadableSpaces == 0 else {
             return OperationalRecords(unreadable: "This Space's tasks, events, and reminders can't be read right now.")
         }
-        let spaces = Dictionary(today.spaces.map { ($0.spaceId, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let projects = Dictionary((today.model?.projects ?? []).map { ([$0.spaceId, $0.sourceProjectId], $0.name) },
-                                  uniquingKeysWith: { first, _ in first })
-        let item = { (record: SpaceOperationalDayItemDto, day: SpaceOperationalDateDto?) in
-            OperationalItem(record, place: record.sourceProjectId.flatMap { projects[[record.spaceId, $0]] } ?? spaces[record.spaceId] ?? "", on: day)
-        }
+        let places = RecordPlaces(today.model)
+        let item = { (record: SpaceOperationalDayItemDto, day: SpaceOperationalDateDto?) in OperationalItem(record, place: places(record), on: day) }
         let dated = loaded.days.flatMap { day in day.items.map { item($0, day) } }
         return OperationalRecords(items: dated + loaded.undated.map { item($0, nil) }, unreadSpaces: Int(loaded.unreadableSpaces),
                                   relative: [loaded.today: .today, loaded.previous: .yesterday, loaded.next: .tomorrow])
@@ -93,14 +89,16 @@ extension PhoneSession {
                                 in: item.spaceId, clientMutationId: mutationId("operational-save"))
     }
 
-    func clearReminder(_ item: TodayItem) async -> String? {
-        await saveRecord(.dismissReminder(reminderId: item.recordId, sourceProjectId: item.projectId, occurrence: item.occurrence),
+    func editable(_ spaceId: String) -> Bool { today.spaces.first { $0.spaceId == spaceId }?.editable == true }
+
+    func snooze(_ item: OperationalItem, until: ReminderSnoozeDto) async -> String? {
+        await saveRecord(.snoozeReminder(reminderId: item.id, sourceProjectId: item.projectId, until: until, occurrence: item.occurrence),
                          in: item.spaceId, clientMutationId: mutationId("operational-save"))
     }
 
-    func snoozeReminder(_ item: TodayItem, until: ReminderSnoozeDto) async -> String? {
-        await saveRecord(.snoozeReminder(reminderId: item.recordId, sourceProjectId: item.projectId, until: until,
-                                         occurrence: item.occurrence),
-                         in: item.spaceId, clientMutationId: mutationId("operational-save"))
+    func reschedule(_ item: OperationalItem, to at: String) async -> String? {
+        guard item.kind == .task else { return await snooze(item, until: .at(at: at)) }
+        return await saveRecord(.rescheduleTask(itemId: item.id, sourceProjectId: item.projectId, at: at, occurrence: item.occurrence),
+                                in: item.spaceId, clientMutationId: mutationId("operational-save"))
     }
 }

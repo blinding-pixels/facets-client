@@ -138,7 +138,7 @@ export interface SharedSurfaceRuntime {
   reminders: SharedReminderSurfaceState;
   scope: TaskScope;
   setScope: (scope: TaskScope) => void;
-  moveToTime: (item: SharedSurfaceTimeMove, at: string) => Promise<boolean>;
+  changeItem: (item: SharedSurfaceItemRef, change: SharedSurfaceItemChange) => Promise<boolean>;
 }
 
 export interface SharedSurfaceRecordRef {
@@ -146,9 +146,15 @@ export interface SharedSurfaceRecordRef {
   recordId: string;
 }
 
-export interface SharedSurfaceTimeMove extends SharedSurfaceRecordRef {
-  type: "tasks" | "reminders";
+export interface SharedSurfaceItemRef extends SharedSurfaceRecordRef {
+  type: "calendar" | "tasks" | "reminders";
   spaceId: string;
   sourceProjectId: string | null;
   occurrence?: string | null;
 }
+
+export type SharedSurfaceItemChange =
+  | { kind: "done" }
+  | { kind: "snooze"; until: ReminderSnoozeDto }
+  | { kind: "move"; at: string }
+  | { kind: "delete"; onlyThisOne: boolean };

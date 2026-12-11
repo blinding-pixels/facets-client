@@ -200,9 +200,8 @@ impl From<crate::FilesRuntimeError> for FilesPreviewPolicyError {
             | crate::FilesRuntimeError::RemoteMaterializationUnavailable { .. }
             | crate::FilesRuntimeError::ObjectEdge { .. }
             | crate::FilesRuntimeError::ObjectBroker { .. }
-            | crate::FilesRuntimeError::MaterializationInProgress => {
-                Self::Unavailable(error.gate_failure())
-            }
+            | crate::FilesRuntimeError::MaterializationInProgress
+            | crate::FilesRuntimeError::ShareLink(_) => Self::Unavailable(error.gate_failure()),
             error @ (crate::FilesRuntimeError::InvalidVerifiedEncryptionFrameContract(_)
             | crate::FilesRuntimeError::Authority(_)) => {
                 let diagnostic = error.diagnostic_class();
@@ -410,6 +409,61 @@ pub(super) fn classify_from_signature(mime_type: &str, extension: &str) -> FileP
     }
 
     FilePreviewClass::Unknown
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ShareView {
+    Preview,
+    Original,
+}
+
+const SHARE_PDF_VIEW_MAX_BYTES: u64 = 100 * 1024 * 1024;
+const SHARE_TEXT_VIEW_MAX_BYTES: u64 = 1024 * 1024;
+
+pub(super) fn manifest_offers_share_view(manifest: &facets_store::StoredFileManifestRow) -> bool {
+    match serde_json::from_str::<super::tree_manifest_projection::FileContentFactsV1>(
+        &manifest.content_facts_json,
+    ) {
+        Ok(facts) => share_view(
+            &facts,
+            manifest.preview_relay_object_id.is_some(),
+            manifest.declared_media_type.as_deref(),
+            manifest.extension_hint.as_deref().unwrap_or_default(),
+            manifest.plaintext_size_bytes,
+        )
+        .is_some(),
+        Err(serde_json::Error { .. }) => false,
+    }
+}
+
+pub(super) fn share_view(
+    facts: &super::tree_manifest_projection::FileContentFactsV1,
+    preview_uploaded: bool,
+    declared_media_type: Option<&str>,
+    extension: &str,
+    plaintext_size_bytes: u64,
+) -> Option<ShareView> {
+    use super::tree_manifest_projection::FileContentFactsV1 as Facts;
+    let mime_type = declared_media_type.unwrap_or_default();
+    match facts {
+        Facts::Image { .. } => preview_uploaded.then_some(ShareView::Preview),
+        Facts::Pdf { .. } => {
+            (plaintext_size_bytes <= SHARE_PDF_VIEW_MAX_BYTES).then_some(ShareView::Original)
+        }
+        Facts::Other => (plaintext_size_bytes <= SHARE_TEXT_VIEW_MAX_BYTES
+            && !is_html(mime_type, extension)
+            && !is_svg(mime_type, extension)
+            && (mime_type.starts_with("text/")
+                || matches_normalized_extension(
+                    extension,
+                    &[
+                        "c", "cpp", "cs", "css", "csv", "go", "h", "hpp", "java", "js", "json",
+                        "kt", "log", "markdown", "md", "py", "rb", "rs", "sh", "sql", "swift",
+                        "toml", "ts", "tsv", "tsx", "txt", "xml", "yaml", "yml",
+                    ],
+                )))
+        .then_some(ShareView::Original),
+    }
 }
 
 pub(super) fn classify_from_metadata(

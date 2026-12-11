@@ -248,7 +248,7 @@ impl FilesRuntime {
                         file_id: deletion.file_id.clone(),
                         revision_id: deletion.revision_id.clone(),
                         scope_id,
-                        encrypted_size_bytes: super::estimated_encrypted_file_size(
+                        encrypted_size_bytes: facets_crypto::encrypted_file_revision_size(
                             deletion.plaintext_size_bytes,
                         )
                         .ok_or(
@@ -402,10 +402,13 @@ fn revision_delete_attempt_report(
             AttemptReport::NotPrepared(RetryReason::LocalPreparation),
             None,
         ),
+        FilesRuntimeError::ShareLink(_) => {
+            (AttemptReport::NotAllowed(RefusalReason::InvalidBody), None)
+        }
     }
 }
 
-fn settle_revision_delete_attempt(
+pub(super) fn settle_revision_delete_attempt(
     error: &FilesRuntimeError,
     retry_count: u32,
     now_unix_ms: u64,

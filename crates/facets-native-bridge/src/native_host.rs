@@ -13,7 +13,7 @@ use std::sync::Arc;
 pub(crate) struct NativeHost(Arc<NativeHostState>);
 
 struct NativeHostState {
-    runtime: FacetsRuntime,
+    runtime: Arc<FacetsRuntime>,
     platform: Arc<dyn NativePlatform>,
     capture_parser: facets_ipc::CapturePreviewHost,
     unlock: facets_host::UnlockOrchestrator,
@@ -41,7 +41,7 @@ impl NativeHost {
             runtime.runtime_diagnostics_recorder(),
         );
         Self(Arc::new(NativeHostState {
-            runtime,
+            runtime: Arc::new(runtime),
             platform,
             unlock,
             screens,
@@ -50,6 +50,10 @@ impl NativeHost {
             diagnostics,
             capture_parser,
         }))
+    }
+
+    pub(crate) fn shared_runtime(&self) -> Arc<FacetsRuntime> {
+        Arc::clone(&self.0.runtime)
     }
 
     #[cfg(test)]
@@ -184,9 +188,12 @@ impl facets_host::CommandHost for NativeHost {
                 |_| {
                     self.0.platform.show_notification(
                         request.notification_id.clone(),
-                        request.title.clone(),
-                        request.body.clone(),
+                        facets_ipc::NoticeWords::from(&request.words),
                         request.route_path.as_deref() == Some("/spaces"),
+                        facets_ipc::notice_alert(
+                            &request.notification_id,
+                            request.route_path.as_deref(),
+                        ),
                     )
                 },
             );
@@ -247,6 +254,20 @@ impl facets_host::CommandHost for NativeHost {
         .await
         .flatten()
         .map(PathBuf::from)
+    }
+
+    async fn print_document_pdf(
+        &self,
+        _handoff: &facets_runtime::NativeHostHandoffLease<'_>,
+        destination: PathBuf,
+    ) -> bool {
+        let Some(Some(pdf)) = self
+            .ask_platform(|platform| platform.render_document_pdf())
+            .await
+        else {
+            return false;
+        };
+        std::fs::write(destination, pdf).is_ok()
     }
 
     fn native_file_sources(

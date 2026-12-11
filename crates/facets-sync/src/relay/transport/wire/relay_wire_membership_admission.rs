@@ -193,7 +193,10 @@ pub const RELAY_DEVICE_ID_HEADER: &str = "x-facets-device-id";
 pub const RELAY_ACCOUNT_PUBLIC_KEY_HEADER: &str = "x-facets-account-public-key";
 
 pub const RELAY_CLIENT_PROTOCOL_HEADER: &str = "x-facets-client-protocol";
-pub const RELAY_CLIENT_PROTOCOL: u32 = 2;
+pub const RELAY_CLIENT_PROTOCOL: u32 = 3;
+pub const RELAY_OLDEST_SERVED_CLIENT_PROTOCOL: u32 = 3;
+pub const RELAY_MINIMUM_CLIENT_PROTOCOL_HEADER: &str = "x-facets-minimum-client-protocol";
+pub const RELAY_MINIMUM_CLIENT_PROTOCOL_FROM_HEADER: &str = "x-facets-minimum-client-protocol-from";
 
 pub fn relay_client_default_headers() -> reqwest::header::HeaderMap {
     reqwest::header::HeaderMap::from_iter([(

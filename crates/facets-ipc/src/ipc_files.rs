@@ -27,6 +27,8 @@ mod mapping;
 mod mutations;
 #[path = "files/ipc_files_queries.rs"]
 mod queries;
+#[path = "files/share_links.rs"]
+mod share_links;
 #[path = "files/tree_dtos.rs"]
 mod tree_dtos;
 
@@ -37,4 +39,5 @@ pub use embeds::*;
 pub use manifest_dtos::*;
 pub use mutations::*;
 pub use queries::*;
+pub use share_links::*;
 pub use tree_dtos::*;

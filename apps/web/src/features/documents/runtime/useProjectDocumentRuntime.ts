@@ -1,10 +1,12 @@
 import { formatDisplayDateTime } from "../../../domains/date-time";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { FileEmbedDto } from "@facets/contracts";
-import { fileEmbedsSettled, type DocumentFileEmbedsBinding } from "./fileEmbeds";
+import type { ExportDocumentResponseDto, FileEmbedDto } from "@facets/contracts";
+import { fileEmbedUrl, fileEmbedsSettled, type DocumentFileEmbedsBinding } from "./fileEmbeds";
+import { documentExportBlocks, mountDocumentPrint } from "./documentExport";
 import {
-  documentMarkdownFailure,
+  documentFileFailure,
+  type DocumentFileFormat,
   filesUnavailableMeaning,
   isSpaceRefusalReason,
   spaceRefusalFailure,
@@ -33,6 +35,8 @@ import type { FacetsDocumentsAdapter } from "../../../platform/documents/adapter
 import { documentsQueryKeys } from "./queryKeys";
 import type {
   DocumentCommentViewModel,
+  DocumentExportImagesAnswer,
+  DocumentExportImagesPrompt,
   DocumentLinkEditorState,
   ProjectDocumentRuntime,
   ProjectDocumentSurfaceTarget,
@@ -131,8 +135,11 @@ export const useProjectDocumentRuntime = ({
   useEffect(() => {
     composerOpenRef.current = composerOpen;
   }, [composerOpen]);
-  const [markdownBusy, setMarkdownBusy] = useState(false);
-  const [markdownStatus, setMarkdownStatus] = useState<string | null>(null);
+  const [fileBusy, setFileBusy] = useState(false);
+  const [fileStatus, setFileStatus] = useState<string | null>(null);
+  const [exportImagesPrompt, setExportImagesPrompt] = useState<DocumentExportImagesPrompt | null>(null);
+  const exportImagesAnswerRef = useRef<((answer: DocumentExportImagesAnswer) => void) | null>(null);
+  useEffect(() => () => exportImagesAnswerRef.current?.("cancel"), []);
   const [formattingState, setFormattingState] =
     useState<DocumentFormattingState>(() =>
       createUnavailableDocumentFormattingState(),
@@ -307,8 +314,8 @@ export const useProjectDocumentRuntime = ({
       setAnchorResolutions([]);
       setComposerOpen(false);
       setCommentDraft("");
-      setMarkdownBusy(false);
-      setMarkdownStatus(null);
+      setFileBusy(false);
+      setFileStatus(null);
       setFormattingState(createUnavailableDocumentFormattingState());
       setFormattingStatus(null);
       setLinkEditor(createClosedLinkEditorState());
@@ -326,8 +333,8 @@ export const useProjectDocumentRuntime = ({
     setAnchorResolutions([]);
     setComposerOpen(false);
     setCommentDraft("");
-    setMarkdownBusy(false);
-    setMarkdownStatus(null);
+    setFileBusy(false);
+    setFileStatus(null);
     setFormattingState(createUnavailableDocumentFormattingState());
     setFormattingStatus(null);
     setLinkEditor(createClosedLinkEditorState());
@@ -355,7 +362,7 @@ export const useProjectDocumentRuntime = ({
       setAnchorResolutions([]);
       setComposerOpen(false);
       setCommentDraft("");
-      setMarkdownBusy(false);
+      setFileBusy(false);
       setFormattingState(createUnavailableDocumentFormattingState());
       setFormattingStatus(null);
       setLinkEditor(createClosedLinkEditorState());
@@ -809,26 +816,26 @@ export const useProjectDocumentRuntime = ({
       }
     : null;
 
-  const reportMarkdownFailure = (failure: FailureMeaning, fixes?: FailureFixActions): void => {
-    setMarkdownStatus(report(failure, fixes));
+  const reportDocumentFileFailure = (failure: FailureMeaning, fixes?: FailureFixActions): void => {
+    setFileStatus(report(failure, fixes));
   };
 
   const importMarkdown = (): void => {
-    if (markdownBusy) {
+    if (fileBusy) {
       return;
     }
 
-    setMarkdownBusy(true);
-    setMarkdownStatus("Opening Markdown file picker.");
+    setFileBusy(true);
+    setFileStatus("Opening Markdown file picker.");
     void (async () => {
       const response = await adapter.importMarkdown();
       if (response.status === "cancelled") {
-        setMarkdownStatus(null);
+        setFileStatus(null);
         return;
       }
 
       if (response.unavailableReason) {
-        reportMarkdownFailure(documentMarkdownFailure(response.unavailableReason), {
+        reportDocumentFileFailure(documentFileFailure(response.unavailableReason), {
           retry: {
             label: response.unavailableReason === "authority-unavailable" ? "Try again" : "Choose another file",
             run: importMarkdown,
@@ -838,7 +845,7 @@ export const useProjectDocumentRuntime = ({
       }
 
       if (response.status !== "selected" || response.markdown === null) {
-        reportMarkdownFailure(unreasonedFailure("Facets couldn't import this Markdown file."), {
+        reportDocumentFileFailure(unreasonedFailure("Facets couldn't import this Markdown file."), {
           retry: { label: "Try again", run: importMarkdown },
         });
         return;
@@ -849,105 +856,207 @@ export const useProjectDocumentRuntime = ({
         unavailableReason: "The document editor is unavailable."
       };
       if (imported.status === "denied") {
-        reportMarkdownFailure(unreasonedFailure(imported.unavailableReason ?? "Facets couldn't import this Markdown file."), {
+        reportDocumentFileFailure(unreasonedFailure(imported.unavailableReason ?? "Facets couldn't import this Markdown file."), {
           retry: { label: "Choose another file", run: importMarkdown },
         });
         return;
       }
 
-      setMarkdownStatus("Markdown imported.");
+      setFileStatus("Markdown imported.");
       announcePolite("Markdown imported.");
     })()
       .catch(() => {
-        reportMarkdownFailure(unreasonedFailure("Facets couldn't import this Markdown file."), {
+        reportDocumentFileFailure(unreasonedFailure("Facets couldn't import this Markdown file."), {
           retry: { label: "Try again", run: importMarkdown },
         });
       })
       .finally(() => {
-        setMarkdownBusy(false);
+        setFileBusy(false);
       });
   };
 
-  const exportMarkdown = (): void => {
-    if (markdownBusy) {
+  const askAboutImages = (prompt: DocumentExportImagesPrompt): Promise<DocumentExportImagesAnswer> =>
+    new Promise((resolve) => {
+      exportImagesAnswerRef.current?.("cancel");
+      exportImagesAnswerRef.current = resolve;
+      setExportImagesPrompt(prompt);
+    });
+
+  const answerExportImagesPrompt = (answer: DocumentExportImagesAnswer): void => {
+    const resolve = exportImagesAnswerRef.current;
+    exportImagesAnswerRef.current = null;
+    setExportImagesPrompt(null);
+    resolve?.(answer);
+  };
+
+  const exportDocument = (format: DocumentFileFormat): void => {
+    if (fileBusy) {
       return;
     }
 
     const controller = editorControllerRef.current;
-    if (!controller || !target) {
-      reportMarkdownFailure(unreasonedFailure("Facets couldn't export this document."));
+    const exportTarget = target;
+    if (!controller || !exportTarget) {
+      reportDocumentFileFailure(unreasonedFailure("Facets couldn't export this document."));
       return;
     }
-    const stem = safeMarkdownFileStem(projection.title || targetHeading || "Facets document");
-    const attachmentsFolderPlaceholder = crypto.randomUUID();
-
-    setMarkdownBusy(true);
-    setMarkdownStatus("Opening Markdown export destination.");
-    void (async () => {
+    const spaceId = exportTarget.scope.spaceId;
+    const stem = safeExportFileStem(projection.title || targetHeading || "Facets document");
+    const retry = { label: "Try again", run: () => exportDocument(format) };
+    const queryEmbeds = async (): Promise<FileEmbedDto[]> => {
       const fileIds = controller.fileEmbedIds();
-      const embeds =
-        fileIds.length === 0
-          ? []
-          : (await adapter.queryFileEmbeds({ spaceId: target.scope.spaceId, fileIds })).embeds.filter(
-              (embed) => embed.availability === "live"
-            );
-      const usedNames = new Set<string>();
-      const attachments = embeds.map((embed) => {
-        const base = sanitizeMarkdownExportComponent(embed.displayName) || "Attached file";
-        let fileName = base;
-        for (let copy = 2; usedNames.has(fileName); copy += 1) fileName = `${copy} ${base}`;
-        usedNames.add(fileName);
-        return { fileId: embed.fileId, fileName, label: embed.displayName };
-      });
-      const links = new Map(
-        attachments.map((attachment) => [
-          attachment.fileId,
-          { label: attachment.label, href: markdownSideFileHref(attachmentsFolderPlaceholder, attachment.fileName) }
-        ])
-      );
-      const markdown = controller.exportMarkdown(links);
-      if (markdown === null) {
-        throw new Error("markdown-export-unavailable");
+      return fileIds.length === 0 ? [] : (await adapter.queryFileEmbeds({ spaceId, fileIds })).embeds;
+    };
+    const previewOnly = (embed: FileEmbedDto) =>
+      embed.availability === "live" && embed.display.kind === "image" && embed.display.local === "preview";
+
+    setFileBusy(true);
+    setFileStatus(`Preparing the ${exportFormatNames[format]} export.`);
+    void (async (): Promise<ExportDocumentResponseDto | null> => {
+      let embeds = await queryEmbeds();
+      const missing = embeds.filter(previewOnly);
+      if (missing.length > 0) {
+        const answer = await askAboutImages({ format, count: missing.length, downloadFailed: false });
+        if (answer === "cancel") {
+          return null;
+        }
+        if (answer === "download") {
+          setFileStatus(missing.length === 1 ? "Downloading 1 image." : `Downloading ${missing.length} images.`);
+          const downloaded = await Promise.all(
+            missing.map((embed) =>
+              filesAdapter
+                .materializeFile({ fileId: embed.fileId, spaceId, sourceProjectId: exportTarget.scope.sourceProjectId })
+                .then((response) => response.file !== null)
+                .catch(() => false)
+            )
+          );
+          const failed = downloaded.filter((ok) => !ok).length;
+          if (failed > 0 && (await askAboutImages({ format, count: failed, downloadFailed: true })) !== "continue") {
+            return null;
+          }
+          embeds = await queryEmbeds();
+        }
       }
-      return adapter.exportMarkdown({
-        suggestedFileName: `${stem}.md`,
-        markdown,
-        attachmentsFolderPlaceholder,
-        attachments: attachments.map(({ fileId, fileName }) => ({ spaceId: target.scope.spaceId, fileId, fileName }))
-      });
+      const doc = controller.currentDocument();
+      if (!doc) {
+        throw new Error("document-export-unavailable");
+      }
+      setFileStatus(`Choosing where to save the ${exportFormatNames[format]}.`);
+      const live = embeds.filter((embed) => embed.availability === "live");
+      const images = new Map(live.filter((embed) => embed.display.kind === "image").map((embed) => [embed.fileId, embed]));
+      const rendition = (embed: FileEmbedDto): "original" | "preview" =>
+        embed.display.kind === "image" && embed.display.local === "preview" ? "preview" : "original";
+      switch (format) {
+        case "markdown": {
+          const attachmentsFolderPlaceholder = crypto.randomUUID();
+          const usedNames = new Set<string>();
+          const attachments = live.map((embed) => {
+            const base = sanitizeMarkdownExportComponent(embed.displayName) || "Attached file";
+            let fileName = base;
+            for (let copy = 2; usedNames.has(fileName); copy += 1) fileName = `${copy} ${base}`;
+            usedNames.add(fileName);
+            return { embed, fileName };
+          });
+          const markdown = controller.exportMarkdown(
+            new Map(
+              attachments.map(({ embed, fileName }) => [
+                embed.fileId,
+                { label: embed.displayName, href: markdownSideFileHref(attachmentsFolderPlaceholder, fileName) }
+              ])
+            )
+          );
+          if (markdown === null) {
+            throw new Error("document-export-unavailable");
+          }
+          return adapter.exportDocument({
+            suggestedFileStem: stem,
+            content: { format: "markdown", markdown, attachmentsFolderPlaceholder },
+            attachments: attachments.map(({ embed, fileName }) => ({
+              spaceId,
+              fileId: embed.fileId,
+              fileName,
+              rendition: rendition(embed)
+            }))
+          });
+        }
+        case "word": {
+          const labels = new Map(embeds.map((embed) => [embed.fileId, embed.displayName]));
+          return adapter.exportDocument({
+            suggestedFileStem: stem,
+            content: {
+              format: "word",
+              blocks: documentExportBlocks(doc, (fileId, alt) => ({
+                label: alt || labels.get(fileId) || "Attached file",
+                image: images.has(fileId) || (labels.has(fileId) && !live.some((embed) => embed.fileId === fileId))
+              }))
+            },
+            attachments: [...images.values()].map((embed) => ({
+              spaceId,
+              fileId: embed.fileId,
+              fileName: embed.displayName,
+              rendition: rendition(embed)
+            }))
+          });
+        }
+        case "pdf": {
+          const printed = mountDocumentPrint(
+            doc,
+            new Map(
+              embeds
+                .filter((embed) => embed.availability !== "live" || embed.display.kind === "image")
+                .map((embed) => [
+                  embed.fileId,
+                  {
+                    label: embed.displayName || "Attached file",
+                    src: embed.availability === "live" ? fileEmbedUrl(spaceId, embed.fileId, rendition(embed)) : null
+                  }
+                ])
+            )
+          );
+          try {
+            await printed.ready;
+            return await adapter.exportDocument({ suggestedFileStem: stem, content: { format: "pdf" }, attachments: [] });
+          } finally {
+            printed.remove();
+          }
+        }
+      }
     })()
       .then((response) => {
+        if (response === null) {
+          setFileStatus(null);
+          return;
+        }
         if (response.unavailableReason) {
-          reportMarkdownFailure(documentMarkdownFailure(response.unavailableReason), {
+          reportDocumentFileFailure(documentFileFailure(response.unavailableReason, format), {
             retry: {
-              label: response.unavailableReason === "authority-unavailable" ? "Try again" : "Choose another folder",
-              run: exportMarkdown,
+              label: response.unavailableReason === "authority-unavailable" || response.unavailableReason === "print-failed"
+                ? "Try again"
+                : "Choose another folder",
+              run: () => exportDocument(format),
             },
           });
           return;
         }
         if (response.status === "written") {
-          setMarkdownStatus("Markdown exported.");
-          announcePolite("Markdown exported.");
+          const done = `${exportFormatTitles[format]} exported.`;
+          setFileStatus(done);
+          announcePolite(done);
           return;
         }
 
         if (response.status === "cancelled") {
-          setMarkdownStatus(null);
+          setFileStatus(null);
           return;
         }
 
-        reportMarkdownFailure(unreasonedFailure("Facets couldn't export this document."), {
-          retry: { label: "Try again", run: exportMarkdown },
-        });
+        reportDocumentFileFailure(unreasonedFailure("Facets couldn't export this document."), { retry });
       })
       .catch(() => {
-        reportMarkdownFailure(unreasonedFailure("Facets couldn't export this document."), {
-          retry: { label: "Try again", run: exportMarkdown },
-        });
+        reportDocumentFileFailure(unreasonedFailure("Facets couldn't export this document."), { retry });
       })
       .finally(() => {
-        setMarkdownBusy(false);
+        setFileBusy(false);
       });
   };
 
@@ -1001,15 +1110,17 @@ export const useProjectDocumentRuntime = ({
     selectionAnchorLabel,
     canAddComment: selectionAnchor !== null,
     bindEditorElement,
-    markdownBusy,
-    markdownStatus,
+    fileBusy,
+    fileStatus,
     formattingState,
     formattingStatus,
     linkEditor,
     applyLink,
     cancelLinkEditing,
     importMarkdown,
-    exportMarkdown,
+    exportDocument,
+    exportImagesPrompt,
+    answerExportImagesPrompt,
     runFormattingCommand,
     setLinkHref,
     focusCommentAnchor: (commentId) => {
@@ -1107,7 +1218,19 @@ export const useProjectDocumentRuntime = ({
   };
 };
 
-const safeMarkdownFileStem = (value: string): string => {
+const exportFormatNames: Record<DocumentFileFormat, string> = {
+  markdown: "Markdown file",
+  pdf: "PDF",
+  word: "Word document",
+};
+
+const exportFormatTitles: Record<DocumentFileFormat, string> = {
+  markdown: "Markdown",
+  pdf: "PDF",
+  word: "Word document",
+};
+
+const safeExportFileStem = (value: string): string => {
   const sanitized = value
     .replace(/[\\/:]/g, "-")
     .replace(/\s+/g, " ")

@@ -4,10 +4,12 @@ import LocalAuthentication
 
 final class SimulatorStandInUnlockKey: NativePlatformUnlockKey, @unchecked Sendable {
     private let directory: URL
+    private let asksIOS: Bool
     private let lock = NSLock()
     private var cancelBefore: UInt64 = 0
 
-    init(directory: String) {
+    init(directory: String, asksIOS: Bool = true) {
+        self.asksIOS = asksIOS
         self.directory = URL(fileURLWithPath: directory).deletingLastPathComponent().appendingPathComponent("probe-stand-in-keys")
         try? FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
     }
@@ -79,6 +81,7 @@ final class SimulatorStandInUnlockKey: NativePlatformUnlockKey, @unchecked Senda
     }
 
     private func confirmUserPresence(_ reason: String) -> Data? {
+        guard asksIOS else { return nil }
         let done = DispatchSemaphore(value: 0)
         var outcome: (Bool, Error?) = (false, nil)
         LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, error in

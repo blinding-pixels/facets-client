@@ -55,6 +55,31 @@ extension PhoneSession {
         }.value
     }
 
+    func createShareLink(_ file: FilesManifestSummaryDto, access: FileShareAccessDto, days: UInt32, password: String?) async -> FileShareLinkUrlResponseDto? {
+        await read(or: "Facets couldn't make the link.") {
+            try await host.facetsFilesCreateShareLink(request: .init(
+                spaceId: file.spaceId, fileId: file.fileId, access: access, expiresInDays: days, password: password))
+        }.value
+    }
+
+    func shareLinks(_ file: FilesManifestSummaryDto) async -> FileShareLinksResponseDto? {
+        await read(or: "Facets couldn't list this file's links.") {
+            try await host.facetsFilesShareLinks(request: .init(spaceId: file.spaceId, fileId: file.fileId))
+        }.value
+    }
+
+    func copyShareLink(spaceId: String, shareId: String) async -> FileShareLinkUrlResponseDto? {
+        await read(or: "Facets couldn't copy the link.") {
+            try await host.facetsFilesCopyShareLink(request: .init(spaceId: spaceId, shareId: shareId))
+        }.value
+    }
+
+    func revokeShareLink(spaceId: String, shareId: String) async -> FileShareLinkRevokeResponseDto? {
+        await read(or: "Facets couldn't revoke the link.") {
+            try await host.facetsFilesRevokeShareLink(request: .init(spaceId: spaceId, shareId: shareId))
+        }.value
+    }
+
     func withdrawUpload(_ file: FilesManifestSummaryDto) async -> FilesActionResultDto? {
         await read(or: "Facets could not withdraw the upload.", reloads: true) {
             try await host.facetsFilesWithdrawUpload(request: file.deletion("files-withdraw-upload"))

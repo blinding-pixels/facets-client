@@ -11,6 +11,7 @@ pub const FILE_CONTENT_KEY_BYTES: usize = 32;
 pub struct FileContentKey(Zeroizing<[u8; FILE_CONTENT_KEY_BYTES]>);
 
 impl FileContentKey {
+    #[cfg(feature = "device")]
     pub fn generate() -> Self {
         let mut bytes = Zeroizing::new([0_u8; FILE_CONTENT_KEY_BYTES]);
         facets_clock_entropy::fill_bytes(bytes.as_mut());
@@ -99,6 +100,22 @@ mod tests {
     }
 
     #[test]
+    fn the_preview_key_matches_the_hkdf_vector_for_a_fixed_key() {
+        let preview_key = FileContentKey::from_slice(&FILE_KEY)
+            .expect("a 32-byte key should load")
+            .derive_preview_key();
+        let hex: String = preview_key
+            .expose_bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(
+            hex,
+            "9f82bd638f5caca1b0d89291db52eb289318a714ba6d203bae4c6dc996eaee26"
+        );
+    }
+
+    #[test]
     fn commitment_is_bound_to_every_coordinate_and_unambiguous() {
         let baseline = commitment(FILE_KEY, "space-a", "revision-a").to_hex();
         for (space_id, revision_id) in [
@@ -123,6 +140,7 @@ mod tests {
         assert!(FileContentKey::from_slice(&[7; 33]).is_none());
         let key = FileContentKey::from_slice(&[0xab; 32]).expect("32 bytes should load");
         assert_eq!(key.expose_bytes(), &[0xab; 32]);
+        #[cfg(feature = "device")]
         assert_ne!(
             FileContentKey::generate().expose_bytes(),
             FileContentKey::generate().expose_bytes()

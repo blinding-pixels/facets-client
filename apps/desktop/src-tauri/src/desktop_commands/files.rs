@@ -264,6 +264,56 @@ pub(super) fn facets_files_delete_permanently(
 
 #[tauri::command]
 #[specta::specta]
+pub(super) async fn facets_files_create_share_link(
+    app: tauri::AppHandle<Wry>,
+    request: facets_ipc::CreateFileShareLinkRequestDto,
+) -> facets_ipc::FileShareLinkUrlResponseDto {
+    let mut created =
+        facets_host::facets_files_create_share_link(&DesktopCommandHost::new(&app), request).await;
+    created.url = None;
+    created
+}
+
+#[tauri::command]
+#[specta::specta]
+pub(super) async fn facets_files_share_links(
+    app: tauri::AppHandle<Wry>,
+    request: facets_ipc::FileShareLinksRequestDto,
+) -> facets_ipc::FileShareLinksResponseDto {
+    facets_host::facets_files_share_links(&DesktopCommandHost::new(&app), request).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub(super) fn facets_files_copy_share_link(
+    app: tauri::AppHandle<Wry>,
+    request: facets_ipc::FileShareLinkRequestDto,
+) -> facets_ipc::FileShareLinkUrlResponseDto {
+    let mut copied =
+        facets_host::facets_files_copy_share_link(&DesktopCommandHost::new(&app), request);
+    if let Some(url) = copied.url.take() {
+        if arboard::Clipboard::new()
+            .and_then(|mut clipboard| clipboard.set_text(url))
+            .is_err()
+        {
+            copied.unavailable_reason =
+                Some(facets_ipc::FileShareLinkUnavailableReasonDto::Unavailable);
+        }
+    }
+    copied
+}
+
+#[tauri::command]
+#[specta::specta]
+pub(super) fn facets_files_revoke_share_link(
+    app: tauri::AppHandle<Wry>,
+    request: facets_ipc::FileShareLinkRequestDto,
+) -> facets_ipc::FileShareLinkRevokeResponseDto {
+    facets_host::facets_files_revoke_share_link(&DesktopCommandHost::new(&app), request)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub(super) fn facets_files_withdraw_upload(
     app: tauri::AppHandle<Wry>,
     request: facets_ipc::FilesWithdrawUploadRequestDto,

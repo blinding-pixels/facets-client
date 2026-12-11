@@ -17,8 +17,8 @@ use super::file_preview_renditions::{
 };
 use super::tree_manifest_projection::ReceivedFileContentFacts;
 use super::{
-    estimated_encrypted_file_size, file_fits_cloud_revision_limit, pad_plaintext_frame,
-    FILE_ENCRYPTION_FRAME_NONCE_BYTES, FILE_ENCRYPTION_FRAME_PLAINTEXT_BYTES,
+    file_fits_cloud_revision_limit, FILE_ENCRYPTION_FRAME_NONCE_BYTES,
+    FILE_ENCRYPTION_FRAME_PLAINTEXT_BYTES,
 };
 use crate::{
     CreateProjectFileRequest, CreateProjectFileSource, CreateSpaceFileRequest,
@@ -550,7 +550,7 @@ impl FilesRuntime {
             let plaintext_frame_len = plaintext_frame.len() as u64;
             observed_plaintext_size_bytes = observed_plaintext_size_bytes.checked_add(plaintext_frame_len).ok_or_else(|| { plaintext_frame.zeroize(); self.store.record_failure(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,crate::RuntimeDiagnosticErrorClass::FILES_INGEST_PLAINTEXT_SIZE_OVERFLOW,crate::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&StoreError::InvalidFileMaterializationState { cause: facets_store::StoreFileMaterializationCause::Direct })); FilesRuntimeError::Store(StoreError::InvalidFileMaterializationState { cause: facets_store::StoreFileMaterializationCause::Direct }) }).and_then(|observed| { if observed <= file_plaintext_size_bytes { Ok(observed) } else { plaintext_frame.zeroize(); self.store.record_failure(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,crate::RuntimeDiagnosticErrorClass::FILES_INGEST_PLAINTEXT_EXCEEDS_DECLARED_SIZE,crate::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&StoreError::InvalidFileMaterializationState { cause: facets_store::StoreFileMaterializationCause::Direct })); Err(FilesRuntimeError::Store(StoreError::InvalidFileMaterializationState { cause: facets_store::StoreFileMaterializationCause::Direct })) } })?;
             let is_final_frame = plaintext_frame.len() < FILE_ENCRYPTION_FRAME_PLAINTEXT_BYTES;
-            let padded_plaintext_size_bytes = pad_plaintext_frame(
+            let padded_plaintext_size_bytes = facets_crypto::pad_plaintext_frame(
                 file_plaintext_size_bytes,
                 is_final_frame,
                 &mut plaintext_frame,
@@ -558,15 +558,16 @@ impl FilesRuntime {
             .ok_or_else(|| { self.store.record_failure(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,crate::RuntimeDiagnosticErrorClass::FILES_INGEST_FRAME_PADDING_UNAVAILABLE,crate::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&StoreError::InvalidFileMaterializationState { cause: facets_store::StoreFileMaterializationCause::Direct })); FilesRuntimeError::Store(StoreError::InvalidFileMaterializationState { cause: facets_store::StoreFileMaterializationCause::Direct }) })?;
             let nonce_bytes =
                 draw_unique_frame_nonce(&mut used_nonces, facets_crypto::fill_file_frame_nonce).map_err(|error| { self.store.record_failure(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,crate::RuntimeDiagnosticErrorClass::FILES_INGEST_NONCE_DRAW_EXHAUSTED,crate::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&StoreError::EncryptionUnavailable { cause: facets_store::StoreEncryptionUnavailableCause::FileNonceDrawExhausted })); error })?;
-            let aad = encryption_frame_aad(
+            let aad = facets_crypto::FileFrameLabel {
                 rendition,
                 revision_id,
-                scope_id,
+                scope_id: scope_id.as_str(),
                 frame_index,
                 file_plaintext_size_bytes,
-                plaintext_frame_len,
-                padded_plaintext_size_bytes as u64,
-            );
+                frame_plaintext_size_bytes: plaintext_frame_len,
+                padded_plaintext_size_bytes,
+            }
+            .to_bytes();
             let encrypted_bytes = cipher
                 .encrypt(&nonce_bytes, plaintext_frame.as_ref(), aad.as_ref())
                 .map_err(|facets_crypto::FileFrameCryptoError| { self.store.record_failure(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,crate::RuntimeDiagnosticErrorClass::FILES_INGEST_CIPHER_ENCRYPT,crate::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&StoreError::EncryptionUnavailable { cause: facets_store::StoreEncryptionUnavailableCause::FileCipherEncrypt })); FilesRuntimeError::Store(StoreError::EncryptionUnavailable { cause: facets_store::StoreEncryptionUnavailableCause::FileCipherEncrypt }) })?;
@@ -613,7 +614,7 @@ impl FilesRuntime {
             Some(crate::RuntimeDiagnosticErrorClass::FILES_INGEST_FRAME_COUNT_EMPTY)
         } else if observed_plaintext_size_bytes != file_plaintext_size_bytes {
             Some(crate::RuntimeDiagnosticErrorClass::FILES_INGEST_FINAL_PLAINTEXT_SIZE_MISMATCH)
-        } else if estimated_encrypted_file_size(file_plaintext_size_bytes)
+        } else if facets_crypto::encrypted_file_revision_size(file_plaintext_size_bytes)
             != Some(observed_encrypted_size_bytes)
         {
             Some(crate::RuntimeDiagnosticErrorClass::FILES_INGEST_FINAL_CIPHERTEXT_SIZE_MISMATCH)
@@ -710,7 +711,7 @@ impl FilesRuntime {
             context,
             authority_now,
         )?;
-        if super::file_encryption_frame_count(manifest.plaintext_size_bytes)
+        if facets_crypto::file_encryption_record_count(manifest.plaintext_size_bytes)
             != Some(manifest.encryption_frame_count)
         {
             self.store.record_failure(crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,crate::RuntimeDiagnosticErrorClass::FILES_INGEST_STORED_FRAME_COUNT_MISMATCH,crate::runtime_foundation::runtime_store_failure_vocabulary::store_error_diagnostic_class(&StoreError::InvalidFileMaterializationState { cause: facets_store::StoreFileMaterializationCause::Direct }));
@@ -899,25 +900,6 @@ fn reject_plaintext_size_over_cloud_limit(size_bytes: u64) -> Result<(), FilesRu
         });
     }
     Ok(())
-}
-
-pub(crate) fn encryption_frame_aad(
-    rendition: FileRevisionRendition,
-    revision_id: &str,
-    scope_id: &facets_sync::ScopeId,
-    frame_index: u64,
-    file_plaintext_size_bytes: u64,
-    plaintext_size_bytes: u64,
-    padded_plaintext_size_bytes: u64,
-) -> Vec<u8> {
-    let domain = match rendition {
-        FileRevisionRendition::Original => "facets-file-encryption-frame-v3",
-        FileRevisionRendition::Preview => "facets-file-preview-frame-v1",
-    };
-    format!(
-        "{domain}\0{revision_id}\0{scope_id}\0{frame_index}\0{file_plaintext_size_bytes}\0{plaintext_size_bytes}\0{padded_plaintext_size_bytes}"
-    )
-    .into_bytes()
 }
 
 const FRAME_NONCE_DRAW_ATTEMPTS: usize = 16;

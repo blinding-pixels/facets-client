@@ -1,4 +1,5 @@
 import type {
+  FileShareLinkDto,
   FilesFileActionDto,
   FilesManifestMaterializationStateDto,
   FilesPreviewDispositionDto,
@@ -13,6 +14,14 @@ export interface ProjectFilesSurfaceTarget {
   projectName: string;
   parentSpaceName: string;
   ownsSpace: boolean;
+  billingFrozen?: boolean;
+}
+
+export interface FileShareContext {
+  spaceId: string;
+  ownsSpace: boolean;
+  billingFrozen: boolean;
+  rememberedLinks: Map<string, FileShareLinkDto[]>;
 }
 
 export interface ProjectFileItem {
@@ -72,6 +81,7 @@ export interface ProjectFileUploadAnnouncement {
 
 export interface ProjectFilesRuntime {
   status: "loading" | "ready" | "unavailable";
+  shareContext: FileShareContext | null;
   heading: string;
   unavailableReason: string | null;
   files: ProjectFileItem[];

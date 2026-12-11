@@ -27,6 +27,12 @@ pub trait CommandHost: facets_ipc::MembershipMutationHost + Clone {
         suggested_file_name: String,
     ) -> impl Future<Output = Option<PathBuf>> + Send;
 
+    fn print_document_pdf(
+        &self,
+        handoff: &facets_runtime::NativeHostHandoffLease<'_>,
+        destination: PathBuf,
+    ) -> impl Future<Output = bool> + Send;
+
     fn native_file_sources(
         &self,
         source: facets_ipc::EmbedNativeFilesSourceDto,
@@ -107,6 +113,8 @@ pub enum CaptureApplySave<T> {
 pub enum PickedFileKind {
     Any,
     Markdown,
+    Pdf,
+    Word,
     Image,
     Backup,
 }
@@ -324,6 +332,8 @@ pub const ALL_RUNTIME_SURFACES: [AppRuntimeSurfaceDto; 5] = [
 ];
 
 pub const COMMANDS_ALLOWED_WHILE_LOCKED: &[&str] = &[
+    "alert_response",
+    "app_leaving",
     "background_sync",
     "device_settings",
     "facets_account_query_status",

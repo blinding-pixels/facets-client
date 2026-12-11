@@ -499,8 +499,7 @@ impl SpacesAdmissionExecutionHost for FacetsRuntime {
         notification_id: String,
         space_id: facets_sync::SpaceId,
         route_path: String,
-        title: String,
-        body: String,
+        action: String,
         action_id: String,
     ) -> Result<(), crate::BackgroundDenial> {
         self.background()
@@ -508,8 +507,7 @@ impl SpacesAdmissionExecutionHost for FacetsRuntime {
                 notification_id,
                 space_id,
                 route_path,
-                title,
-                body,
+                action,
                 action_id,
             )
     }

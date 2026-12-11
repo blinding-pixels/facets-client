@@ -1,10 +1,11 @@
 use crate::StoreError;
 use crate::{
-    FileRevisionRendition, FileUploadJobState, NewFileContentKey, NewFileEncryptionFrame,
-    NewFileFolderNode, NewFileIngestBundle, NewFileManifestRow, NewFileManifestTombstone,
-    NewFileProjectAssociation, NewFileUploadJob, NewRemoteFilesIndexProjection,
-    StoredFileEncryptionFrame, StoredFileFolderNode, StoredFileManifestRow,
-    StoredFileManifestTombstone, StoredFileProjectAssociation, StoredFileUploadJob,
+    FileRevisionRendition, FileShareRevocationTarget, FileShareWork, FileUploadJobState,
+    NewFileContentKey, NewFileEncryptionFrame, NewFileFolderNode, NewFileIngestBundle,
+    NewFileManifestRow, NewFileManifestTombstone, NewFileProjectAssociation, NewFileShareLink,
+    NewFileUploadJob, NewRemoteFilesIndexProjection, StoredFileEncryptionFrame,
+    StoredFileFolderNode, StoredFileManifestRow, StoredFileManifestTombstone,
+    StoredFileProjectAssociation, StoredFileShareLinkSecret, StoredFileUploadJob,
     StoredLinkedFileDeletionNotice,
 };
 
@@ -143,6 +144,46 @@ pub trait FilesManifestStore: Send {
     ) -> Result<Vec<u8>, StoreError>;
 
     fn upsert_file_content_key(&mut self, key: NewFileContentKey) -> Result<(), StoreError>;
+
+    fn record_file_share_link(&mut self, link: NewFileShareLink) -> Result<(), StoreError>;
+
+    fn settle_file_share_create(
+        &mut self,
+        share_id: &str,
+        expires_at_unix_seconds: Option<i64>,
+    ) -> Result<(), StoreError>;
+
+    fn load_file_share_link_secret(
+        &mut self,
+        share_id: &str,
+    ) -> Result<Option<StoredFileShareLinkSecret>, StoreError>;
+
+    fn list_file_share_link_ids(&mut self, file_id: &str) -> Result<Vec<String>, StoreError>;
+
+    fn list_file_share_revocation_targets(
+        &mut self,
+        scope_id: &str,
+    ) -> Result<Vec<FileShareRevocationTarget>, StoreError>;
+
+    fn enqueue_file_share_revocation(
+        &mut self,
+        client_mutation_id: &str,
+        scope_id: &str,
+        target: &FileShareRevocationTarget,
+    ) -> Result<(), StoreError>;
+
+    fn forget_expired_made_share_links(&mut self, now_unix_seconds: i64) -> Result<(), StoreError>;
+
+    fn list_due_file_share_work(
+        &mut self,
+        now_unix_ms: u64,
+    ) -> Result<Vec<FileShareWork>, StoreError>;
+
+    fn settle_file_share_work(
+        &mut self,
+        work: &FileShareWork,
+        next_retry_after_unix_ms: Option<u64>,
+    ) -> Result<(), StoreError>;
 
     fn load_file_content_key(
         &mut self,

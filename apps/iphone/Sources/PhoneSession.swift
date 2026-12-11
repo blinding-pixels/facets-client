@@ -23,9 +23,10 @@ struct TodayState {
     var notifications: [HomeReadModelNotificationDto] = []
     var sync: SyncStatusDto?
     var dayStartsAt: String?
+    var dayEndsAt: String?
     var zone = Instant.zone(nil)
-    var items: [TodayItem] = []
-    var backlog: [TodayItem] = []
+    var items: [OperationalItem] = []
+    var backlog: [OperationalItem] = []
     var openToday: [String: UInt32]?
     var unreadSpaces = 0
     var captureSpaceId: String?
@@ -33,6 +34,13 @@ struct TodayState {
 
     var spaces: [SpacesReadModelSpaceDto] { model?.spaces ?? [] }
     var publishableSpaces: [SpacesReadModelSpaceDto] { spaces.filter(\.canPublish) }
+
+    func item(_ key: String) -> OperationalItem? { (items + backlog).first { $0.key == key } }
+
+    var day: ClosedRange<Date>? {
+        guard let start = dayStartsAt.flatMap(Instant.date), let end = dayEndsAt.flatMap(Instant.date), start < end else { return nil }
+        return start...end
+    }
 
     func todayWords(_ space: SpacesReadModelSpaceDto) -> String? {
         guard [.active, .frozen, .viewOnly].contains(space.standing), let openToday else { return nil }
@@ -60,6 +68,7 @@ final class PhoneSession: ObservableObject {
             heldPass = nil
             heldReads = [:]
             heldAsks = []
+            shareLinksSeen = [:]
         }
     }
     @Published private(set) var today = TodayState()
@@ -86,6 +95,7 @@ final class PhoneSession: ObservableObject {
     @Published private(set) var addSheetOpen = false
     @Published private(set) var listening = false
     @Published var showingPendingInvites = false
+    @Published var alertDestination: Destination?
     @Published private(set) var addInto: SpaceScope?
     @Published var pendingDelete: PendingDelete?
     @Published private(set) var remindersWontAlert = false
@@ -111,6 +121,7 @@ final class PhoneSession: ObservableObject {
     lazy var documentEditor = DocumentEditorHost(session: self)
     @Published var heldReads: [HeldRead: Any] = [:]
     var heldAsks: Set<HeldRead> = []
+    var shareLinksSeen: [String: [FileShareLinkDto]] = [:]
     var heldPass: Task<Void, Never>?
     private var todayReadsStarted = 0
     private let reminderWrites = InOrder()
@@ -341,7 +352,19 @@ final class PhoneSession: ObservableObject {
     func leftApp() {
         lockTimer.left()
         stopDictating()
-        Task { await sendPendingDelete() }
+    }
+
+    func finishLeaving() async {
+        await sendPendingDelete()
+        await addDraftWrites.settled()
+        guard !Task.isCancelled else { return }
+        let outcome = await read { try await self.host.appLeaving(withinMs: 25_000) }.value
+        guard !Task.isCancelled else { return }
+        if outcome == .newData {
+            await rescheduleReminders()
+        } else {
+            await remindersSettled()
+        }
     }
 
     func returned() async {
@@ -364,13 +387,12 @@ final class PhoneSession: ObservableObject {
         }).value else { return }
         let sync = await read { try await self.host.facetsSyncStatus() }.value
         guard started == todayReadsStarted else { return }
-        let spaces = snapshot.spaces?.spaces ?? []
-        let names = Dictionary(spaces.map { ($0.spaceId, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let items = (onDay.overdue.flatMap(\.items) + (onDay.days.first?.items ?? [])).map { TodayItem($0, spaceName: names[$0.spaceId] ?? "") }
+        let places = RecordPlaces(snapshot.spaces)
+        let items = (onDay.overdue + Array(onDay.days.prefix(1))).flatMap { day in day.items.map { OperationalItem($0, place: places($0), on: day) } }
         today = TodayState(
             name: snapshot.profile?.profile.name ?? "", model: snapshot.spaces,
             thoughts: snapshot.home?.quickThoughts ?? [], notifications: snapshot.home?.notifications ?? [],
-            sync: sync, dayStartsAt: onDay.days.first?.startsAt,
+            sync: sync, dayStartsAt: onDay.days.first?.startsAt, dayEndsAt: onDay.days.first?.endsAt,
             zone: Instant.zone(onDay.timeZone),
             items: items.filter { !$0.backlog }, backlog: items.filter(\.backlog),
             openToday: Dictionary(onDay.openToday.filter { $0.sourceProjectId == nil }.map { ($0.spaceId, $0.count) }, uniquingKeysWith: +),
@@ -418,6 +440,17 @@ final class PhoneSession: ObservableObject {
         return outcome
     }
 
+    func answer(_ alert: TappedAlert, actionId: String?, title: String) async {
+        let response: AlertResponseDto? = if let actionId {
+            await read { try await self.host.alertResponse(actionId: actionId, deviceTimeZone: TimeZone.current.identifier) }.value ?? nil
+        } else { .open }
+        switch response {
+        case .open?: alertDestination = alert.destination
+        case let .act(action)?: await reminderAlertAction(alert.request(action), title: title)
+        case nil: break
+        }
+    }
+
     func reminderAlertAction(_ request: ReminderAlertActionRequestDto, title: String) async {
         let answer = await read(refusal: { status in
             switch status {
@@ -426,17 +459,18 @@ final class PhoneSession: ObservableObject {
             case .refused?, .denied?, .unavailable?: "Facets couldn't change this reminder from the alert. Open it in Facets and try again."
             }
         }) { try await host.reminderAlertAction(request: request, withinMs: 25_000) }
-        if let words = answer.words {
-            await read { try await self.notifications.notApplied(title, words: words, sound: self.notificationSound) }
+        if let reason = answer.words,
+           let words = await read({ try await self.host.alertNotApplied(alertId: request.reminderId, title: title, reason: reason) }).value {
+            await showNotice("alert-not-applied.\(UUID().uuidString)", words: words, opensPendingInvites: false, alert: nil)
         }
         await rescheduleReminders()
     }
 
-    func showNotice(_ notificationId: String, title: String, body: String, opensPendingInvites: Bool) async {
+    func showNotice(_ notificationId: String, words: NoticeWords, opensPendingInvites: Bool, alert: NoticeAlert?) async {
         let show = deviceSettings?.notificationShow ?? .nothing
         await read {
-            try await self.notifications.notice(notificationId, title: title, body: body, show: show,
-                                                opensPendingInvites: opensPendingInvites)
+            try await self.notifications.notice(notificationId, words: words, show: show,
+                                                opensPendingInvites: opensPendingInvites, alert: alert)
         }
     }
 
@@ -449,9 +483,13 @@ final class PhoneSession: ObservableObject {
     }
 
     private func replaceReminders() async {
-        guard let upcoming = await read({ try await self.host.facetsRemindersQueryUpcoming() }).value,
+        guard let upcoming = await read({ try await self.host.facetsRemindersQueryUpcoming(
+            deviceTimeZone: TimeZone.current.identifier,
+            deviceTwentyFourHour: [.zeroToTwentyThree, .oneToTwentyFour].contains(Locale.autoupdatingCurrent.hourCycle)) }).value,
               let settings = await read({ try await self.host.deviceSettings() }).value else { return }
-        remindersWontAlert = !(await notifications.replaceAll(with: upcoming.reminders.map(ScheduledReminder.init), show: settings.notificationShow, sound: notificationSound))
+        remindersWontAlert = !(await notifications.replaceAll(with: upcoming.reminders.map(ScheduledReminder.init),
+                                                              categories: upcoming.categories,
+                                                              show: settings.notificationShow, sound: notificationSound))
     }
 
     func loadSounds() async {

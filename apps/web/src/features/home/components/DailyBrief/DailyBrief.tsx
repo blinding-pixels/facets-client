@@ -7,7 +7,8 @@ import {
   type HomeDailyBriefProjection,
   type HomeDailyBriefTypeFilterId
 } from "../../../../domains/home-dashboard";
-import type { SharedReminderSurfaceState } from "../../../shared-surfaces";
+import type { SharedReminderSurfaceState, SharedSurfaceItemChange, SharedSurfaceItemRef } from "../../../shared-surfaces";
+import { useDailyBriefItemActions } from "./DailyBriefItemActions";
 import type { HomeDailyBriefViewModel, HomeOperationalSurfaceStatus } from "../../types";
 import { DailyBriefBacklogList } from "./DailyBriefBacklogList";
 import { DailyBriefHeader } from "./DailyBriefHeader";
@@ -22,10 +23,11 @@ interface DailyBriefProps {
   surfaceStatus: HomeOperationalSurfaceStatus;
   viewModel: HomeDailyBriefViewModel;
   reminders?: SharedReminderSurfaceState;
-  onMoveToTime: (item: DailyBriefMovable, at: string) => Promise<boolean>;
+  changeItem: (item: SharedSurfaceItemRef, change: SharedSurfaceItemChange) => Promise<boolean>;
+  onOpenItem: (item: SharedSurfaceItemRef) => void;
 }
 
-export const DailyBrief = ({ surfaceStatus, viewModel, reminders, onMoveToTime }: DailyBriefProps) => {
+export const DailyBrief = ({ surfaceStatus, viewModel, reminders, changeItem, onOpenItem }: DailyBriefProps) => {
   const [filters, setFilters] = useState(createDefaultDailyBriefTypeFilters);
   const [move, setMove] = useState<DailyBriefMove | null>(null);
   const dragged = useRef<DailyBriefMovable | null>(null);
@@ -49,7 +51,7 @@ export const DailyBrief = ({ surfaceStatus, viewModel, reminders, onMoveToTime }
 
   const place = async (item: DailyBriefMovable, atMs: number) => {
     setMove(null);
-    if (("reason" in item || atMs !== Date.parse(item.timeIso)) && (await onMoveToTime(item, new Date(atMs).toISOString()))) {
+    if (("reason" in item || atMs !== Date.parse(item.timeIso)) && (await changeItem(item, { kind: "move", at: new Date(atMs).toISOString() }))) {
       announceAssertive(`${item.title} moved to ${formatDisplayTime(new Date(atMs))}.`);
     }
   };
@@ -60,6 +62,8 @@ export const DailyBrief = ({ surfaceStatus, viewModel, reminders, onMoveToTime }
     document.getElementById(briefItemDomId(move.item.id))?.focus();
     announceAssertive(`${move.item.title} stays where it was.`);
   };
+
+  const { actions, dialogs } = useDailyBriefItemActions({ canMove: day !== null, changeItem, onOpenItem, onPickUp: pickUp });
 
   const dragProps: DailyBriefDrag = {
     onDragStart: (event, item) => {
@@ -116,7 +120,7 @@ export const DailyBrief = ({ surfaceStatus, viewModel, reminders, onMoveToTime }
         {statusText}
       </p>
       <p id={DAILY_BRIEF_MOVE_HELP_ID} className="sr-only">
-        Space picks it up to move it on today's timeline.
+        Space picks it up to move it on today's timeline. Shift F10 opens its actions.
       </p>
       <div className="grid grid-cols-[minmax(12rem,1fr)_minmax(18rem,2fr)_minmax(12rem,1fr)] items-start gap-md">
         <DailyBriefHeader viewModel={viewModel} />
@@ -136,6 +140,7 @@ export const DailyBrief = ({ surfaceStatus, viewModel, reminders, onMoveToTime }
               headingRef={timelineHeading}
               drag={dragProps}
               onPickUp={pickUp}
+              actions={actions}
               onStep={(minutes) => {
                 if (!move || !day) return;
                 const atMs = onDay(day, move.atMs + minutes * MINUTE_MS);
@@ -174,8 +179,10 @@ export const DailyBrief = ({ surfaceStatus, viewModel, reminders, onMoveToTime }
           canMove={day !== null}
           drag={dragProps}
           onPickUp={pickUp}
+          actions={actions}
         />
       ) : null}
+      {dialogs}
     </section>
   );
 };

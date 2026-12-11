@@ -26,9 +26,10 @@ pub use host_mutations::{
     serialize_host_mutation_envelope, validate_host_client_mutation_id, HostMutationEnvelope,
 };
 pub use operational_records::{
-    apply_operational_mutation, operational_entity_id_for_client_mutation,
-    operational_item_alerts_account, operational_mutation_alerts_members, operational_search_rows,
-    project_operational_records, OperationalEventRecord, OperationalEventSchedule,
+    apply_operational_mutation, operational_activity_alerting,
+    operational_entity_id_for_client_mutation, operational_item_alerts_account,
+    operational_mutation_alerts_members, operational_search_rows, project_operational_records,
+    OperationalActivity, OperationalActivityVerb, OperationalEventRecord, OperationalEventSchedule,
     OperationalItemKind, OperationalMutation, OperationalMutationRefusal, OperationalRecords,
     OperationalReminderLifecycle, OperationalReminderRecord, OperationalReminderSchedule,
     OperationalTaskDue, OperationalTaskRecord, OperationalTaskState, OperationalTaskStatus,

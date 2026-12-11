@@ -282,8 +282,7 @@ mod durable_membership_action {
                 format!("membership-action-stale:{}", job.job_id),
                 job.space_id.clone(),
                 format!("/spaces/{}/overview", job.space_id),
-                "Membership change was not applied".to_string(),
-                format!("Your {action} was not applied. Review the current roster and try again."),
+                action.to_string(),
                 job.job_id.clone(),
             );
         record_membership_transition(

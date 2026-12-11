@@ -2,11 +2,7 @@ use std::io::Write;
 
 use facets_crypto::FileContentKey;
 
-use super::{
-    encryption_frame_aad, file_encryption_frame_count, file_encryption_frame_layout,
-    unpadded_plaintext_frame, FILE_ENCRYPTION_FRAME_AEAD_TAG_BYTES,
-    FILE_ENCRYPTION_FRAME_NONCE_BYTES,
-};
+use super::{FILE_ENCRYPTION_FRAME_AEAD_TAG_BYTES, FILE_ENCRYPTION_FRAME_NONCE_BYTES};
 
 pub(super) enum FileFrameDecryptFailure {
     Invalid(crate::RuntimeDiagnosticErrorClass),
@@ -23,12 +19,12 @@ pub(super) struct FileFrameLayout {
 pub(super) fn file_frame_layouts(
     file_plaintext_size_bytes: u64,
 ) -> Result<Vec<FileFrameLayout>, crate::RuntimeDiagnosticErrorClass> {
-    let frame_count = file_encryption_frame_count(file_plaintext_size_bytes)
+    let frame_count = facets_crypto::file_encryption_record_count(file_plaintext_size_bytes)
         .ok_or(crate::RuntimeDiagnosticErrorClass::FILES_FRAME_FILE_CONTENT_DECRYPT_FILE_FRAME_LAYOUTS_INVALID_1)?;
     (0..frame_count)
         .map(|frame_index| {
             let (plaintext_size_bytes, record_offset_bytes, record_size_bytes) =
-                file_encryption_frame_layout(file_plaintext_size_bytes, frame_index)
+                facets_crypto::file_encryption_record_layout(file_plaintext_size_bytes, frame_index)
                     .ok_or(crate::RuntimeDiagnosticErrorClass::FILES_FRAME_FILE_CONTENT_DECRYPT_FILE_FRAME_LAYOUTS_INVALID_2)?;
             Ok(FileFrameLayout {
                 frame_index,
@@ -76,19 +72,19 @@ pub(super) fn decrypt_file_frames_to_writer(
             .decrypt(
                 nonce,
                 ciphertext,
-                encryption_frame_aad(
+                &facets_crypto::FileFrameLabel {
                     rendition,
                     revision_id,
-                    scope_id,
-                    layout.frame_index,
+                    scope_id: scope_id.as_str(),
+                    frame_index: layout.frame_index,
                     file_plaintext_size_bytes,
-                    layout.plaintext_size_bytes,
+                    frame_plaintext_size_bytes: layout.plaintext_size_bytes,
                     padded_plaintext_size_bytes,
-                )
-                .as_ref(),
+                }
+                .to_bytes(),
             )
             .map_err(|facets_crypto::FileFrameCryptoError| FileFrameDecryptFailure::Invalid(crate::RuntimeDiagnosticErrorClass::FILES_FRAME_FILE_CONTENT_DECRYPT_DECRYPT_FILE_FRAMES_TO_WRITER_INVALID_7))?;
-        let unpadded = unpadded_plaintext_frame(
+        let unpadded = facets_crypto::unpadded_plaintext_frame(
             file_plaintext_size_bytes,
             layout.plaintext_size_bytes,
             layout.frame_index + 1 == layouts.len() as u64,

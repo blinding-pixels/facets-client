@@ -3,16 +3,44 @@
 #![cfg_attr(not(test), deny(clippy::print_stderr))]
 #![cfg_attr(not(test), deny(clippy::print_stdout))]
 #![deny(unreachable_pub)]
-mod client_mutation_id;
 mod digest;
+mod file_frame_crypto;
+mod file_frame_layout;
+mod file_share_link;
+mod keys;
+mod length_prefixed;
+#[cfg(all(feature = "browser", target_arch = "wasm32"))]
+mod share_page_exports;
+
+pub use file_frame_crypto::{
+    FileFrameCipher, FileFrameCryptoError, FileFrameLabel, FileRevisionRendition,
+};
+pub use file_frame_layout::{
+    encrypted_file_revision_size, file_encryption_record_count, file_encryption_record_layout,
+    file_encryption_record_range_from_object_size, pad_plaintext_frame, unpadded_plaintext_frame,
+    FILE_ENCRYPTION_FRAME_AEAD_TAG_BYTES, FILE_ENCRYPTION_FRAME_NONCE_BYTES,
+    FILE_ENCRYPTION_FRAME_PLAINTEXT_BYTES, FULL_FILE_ENCRYPTION_RECORD_BYTES,
+    MAX_ENCRYPTED_FILE_FRAME_BYTES,
+};
+pub use file_share_link::{
+    ShareId, ShareLinkAddress, ShareLinkAuth, ShareLinkError, ShareLinkKeys, ShareLinkMode,
+    SharePayload, SHARE_LINK_ORIGIN, SHARE_SEALED_PAYLOAD_MAX_BYTES,
+};
+pub use keys::file_content_key::{FileContentKey, FileKeyCommitment, FILE_CONTENT_KEY_BYTES};
+pub use zeroize::{Zeroize, Zeroizing};
+
+macro_rules! device {
+    ($($item:item)*) => { $(#[cfg(feature = "device")] $item)* };
+}
+
+device! {
+pub use digest::Sha256Hmac;
+mod client_mutation_id;
 mod envelope;
 mod errors;
-mod file_frame_crypto;
 mod files_integrity_digests;
 mod identity;
 mod invites;
-mod keys;
-mod length_prefixed;
 mod local_integrity_digests;
 mod member_display_name;
 mod mls;
@@ -25,7 +53,6 @@ mod tls_exact_bytes_decoding;
 mod vault;
 
 pub use client_mutation_id::{ClientMutationId, ClientMutationIdError};
-pub use digest::Sha256Hmac;
 pub use envelope::document_epoch::{
     certified_device_signing_key_sha256, document_epoch_max_payload_bytes,
     open_project_document_epoch_body, open_removal_manifest_authorship,
@@ -176,7 +203,6 @@ pub use invites::signed_invite_envelope::{
     VerifiedSignedInviteEnvelope, FACETS_INVITE_CLAIM_SECRET_COMMITMENT_SUITE,
     FACETS_PENDING_INVITE_EXPIRY_MS, FACETS_SIGNED_INVITE_ENVELOPE_SCHEMA_VERSION,
 };
-pub use keys::file_content_key::{FileContentKey, FileKeyCommitment, FILE_CONTENT_KEY_BYTES};
 pub use keys::sqlcipher_passphrase::{
     derive_sqlcipher_database_key, generate_sqlcipher_bootstrap_passphrase, SqlcipherDatabaseKey,
 };
@@ -186,8 +212,9 @@ pub use local_integrity_digests::{
     account_recovery_wrap_client_mutation_id_sha256_hex,
     conflicting_carrier_notification_key_sha256_hex, home_rollup_read_model_generation_sha256_hex,
     membership_client_mutation_id, paid_space_billing_key, paid_space_billing_key_bytes,
-    shell_mutation_request_sha256_hex, space_invite_client_mutation_id_sha256_hex,
-    space_structure_client_mutation_id_sha256_hex, store_migration_sql_sha256_hex,
+    platform_notification_tag_sha256_hex, shell_mutation_request_sha256_hex,
+    space_invite_client_mutation_id_sha256_hex, space_structure_client_mutation_id_sha256_hex,
+    store_migration_sql_sha256_hex, windows_hello_gesture_message_sha256,
     BridgeAuthorityFingerprintHasher,
 };
 pub use member_display_name::{
@@ -344,26 +371,22 @@ pub use vault::{
     unwrap_local_root_with_recovery_phrase_words, validate_portable_recovery_wrap_metadata,
     verify_recovery_root_binding_mac, wrap_local_root_for_background_open_key,
     wrap_local_root_for_platform_unlock_key, wrap_local_root_with_recovery_phrase,
-    wrap_local_root_with_recovery_phrase_words, BackgroundOpenKey, BackgroundOpenVaultProvider,
-    LocalRootSecret, PlatformUnlockChallenge, PlatformUnlockDerivation, PlatformUnlockKeyCreation,
-    PlatformUnlockMaterialSource, PlatformUnlockPeer, PlatformUnlockProviderConfig,
-    PlatformUnlockPublicKey, PlatformUnlockSecret, PlatformUnlockVaultProvider,
-    RecoveryPhraseVaultProvider, UnavailableVaultProvider, VaultDenialCategory,
-    VaultPortabilityClass, VaultProviderContext, VaultProviderDiagnosticClass,
-    VaultProviderFailure, VaultProviderKind, VaultWrapMetadata, VaultWrapProvider,
-    VaultWrapRequest, WrappedLocalRoot, PLATFORM_UNLOCK_PUBLIC_KEY_LEN,
+    wrap_local_root_with_recovery_phrase_words, AndroidUnlockWrapEnvelope, BackgroundOpenKey,
+    BackgroundOpenVaultProvider, LocalRootSecret, PlatformUnlockChallenge,
+    PlatformUnlockDerivation, PlatformUnlockKeyCreation, PlatformUnlockMaterialSource,
+    PlatformUnlockPeer, PlatformUnlockProviderConfig, PlatformUnlockPublicKey,
+    PlatformUnlockSecret, PlatformUnlockVaultProvider, RecoveryPhraseVaultProvider,
+    UnavailableVaultProvider, VaultDenialCategory, VaultPortabilityClass, VaultProviderContext,
+    VaultProviderDiagnosticClass, VaultProviderFailure, VaultProviderKind, VaultWrapMetadata,
+    VaultWrapProvider, VaultWrapRequest, WrappedLocalRoot, PLATFORM_UNLOCK_PUBLIC_KEY_LEN,
     RECOVERY_ROOT_BINDING_MAC_LEN,
 };
 
 #[cfg(test)]
 mod tests;
 
-pub use zeroize::{Zeroize, Zeroizing};
-
-pub use file_frame_crypto::{
-    file_session_suffix, fill_file_frame_nonce, FileFrameCipher, FileFrameCryptoError,
-    FileObjectUploadHasher,
-};
+pub use file_frame_crypto::{file_session_suffix, fill_file_frame_nonce, FileObjectUploadHasher};
 
 #[cfg(any(test, feature = "test-support"))]
 pub use file_frame_crypto::file_object_upload_sha1_hex;
+}

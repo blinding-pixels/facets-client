@@ -63,7 +63,8 @@ const buildTimelineItems = (data: HomeDashboardDailyData): HomeDailyBriefTimelin
       spaceId: event.spaceId,
       spaceName: event.spaceName,
       sourceProjectId: event.sourceProjectId,
-      occurrence: event.occurrence
+      occurrence: event.occurrence,
+      details: event.details
     })),
     ...data.timedTasks.map((task) => ({
       id: task.id,
@@ -76,7 +77,8 @@ const buildTimelineItems = (data: HomeDashboardDailyData): HomeDailyBriefTimelin
       spaceId: task.spaceId,
       spaceName: task.spaceName,
       sourceProjectId: task.sourceProjectId,
-      occurrence: task.occurrence
+      occurrence: task.occurrence,
+      details: task.details
     })),
     ...data.timedReminders.map((reminder) => ({
       id: reminder.id,
@@ -89,7 +91,8 @@ const buildTimelineItems = (data: HomeDashboardDailyData): HomeDailyBriefTimelin
       spaceId: reminder.spaceId,
       spaceName: reminder.spaceName,
       sourceProjectId: reminder.sourceProjectId,
-      occurrence: reminder.occurrence
+      occurrence: reminder.occurrence,
+      details: reminder.details
     }))
   ].sort((left, right) => compareByIsoThenId(left.timeIso, right.timeIso, left.id, right.id));
 
@@ -105,7 +108,8 @@ const buildBacklogItems = (data: HomeDashboardDailyData): HomeDailyBriefBacklogI
       spaceId: task.spaceId,
       spaceName: task.spaceName,
       sourceProjectId: task.sourceProjectId,
-      occurrence: task.occurrence
+      occurrence: task.occurrence,
+      details: task.details
     })),
     ...data.untimedTasks.map((task) => ({
       id: task.id,
@@ -117,7 +121,8 @@ const buildBacklogItems = (data: HomeDashboardDailyData): HomeDailyBriefBacklogI
       spaceId: task.spaceId,
       spaceName: task.spaceName,
       sourceProjectId: task.sourceProjectId,
-      occurrence: task.occurrence
+      occurrence: task.occurrence,
+      details: task.details
     })),
     ...data.overdueReminders.map((reminder) => ({
       id: reminder.id,
@@ -130,6 +135,7 @@ const buildBacklogItems = (data: HomeDashboardDailyData): HomeDailyBriefBacklogI
       spaceName: reminder.spaceName,
       sourceProjectId: reminder.sourceProjectId,
       occurrence: reminder.occurrence,
+      details: reminder.details,
       reminder: { recordId: reminder.recordId, spaceId: reminder.spaceId, occurrence: reminder.occurrence ?? null }
     }))
   ].sort((left, right) => compareByIsoThenId(left.timeIso, right.timeIso, left.id, right.id));

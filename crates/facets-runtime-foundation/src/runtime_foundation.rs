@@ -139,6 +139,9 @@ pub mod home_surface_contracts;
 #[path = "runtime_foundation/background_delivery_contracts.rs"]
 pub mod background_delivery_contracts;
 
+#[path = "runtime_foundation/notification_gateway.rs"]
+pub mod notification_gateway;
+
 #[path = "runtime_foundation/security_contracts.rs"]
 pub mod security_contracts;
 

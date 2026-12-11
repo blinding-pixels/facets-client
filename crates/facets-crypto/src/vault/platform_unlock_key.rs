@@ -6,6 +6,13 @@ use std::sync::{Arc, Mutex};
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
 
+use super::android_platform_unlock_key::{
+    android_unlock_key_creation_from_response, android_unlock_unwrap_from_response,
+    peek_android_unlock_wrap_secret_base64, stage_android_unlock_wrap_secret,
+    take_android_unlock_wrap_secret, wrap_local_root_for_android_unlock_key,
+    AndroidUnlockChallenge, AndroidUnlockKeyCreation, AndroidUnlockWrapEnvelope,
+    AndroidUnlockWrapSecret,
+};
 use super::wrap_cipher::{unwrap_local_root, wrap_local_root, LOCAL_ROOT_LEN};
 use super::{
     compute_vault_lineage_id, LocalRootSecret, ProvisionedVaultWrap, UnwrappedVaultRoot,
@@ -241,6 +248,7 @@ fn validate_key_id(key_id: &str) -> Result<(), VaultProviderFailure> {
 pub struct PlatformUnlockKeyCreation {
     key_id: String,
     public_key: PlatformUnlockPublicKey,
+    android: Option<AndroidUnlockKeyCreation>,
 }
 
 impl PlatformUnlockKeyCreation {
@@ -250,7 +258,24 @@ impl PlatformUnlockKeyCreation {
     ) -> Result<Self, VaultProviderFailure> {
         let key_id = key_id.into();
         validate_key_id(&key_id)?;
-        Ok(Self { key_id, public_key })
+        Ok(Self {
+            key_id,
+            public_key,
+            android: None,
+        })
+    }
+
+    pub(in crate::vault) fn from_android(
+        created: AndroidUnlockKeyCreation,
+    ) -> Result<Self, VaultProviderFailure> {
+        let key_id = created.key_id().to_owned();
+        validate_key_id(&key_id)?;
+        let public_key = created.signing_public_key().clone();
+        Ok(Self {
+            key_id,
+            public_key,
+            android: Some(created),
+        })
     }
 
     pub fn key_id(&self) -> &str {
@@ -259,6 +284,14 @@ impl PlatformUnlockKeyCreation {
 
     pub fn public_key(&self) -> &PlatformUnlockPublicKey {
         &self.public_key
+    }
+
+    pub fn stage_android_wrap_secret(key_id: &str) {
+        stage_android_unlock_wrap_secret(key_id, AndroidUnlockWrapSecret::generate());
+    }
+
+    pub fn staged_android_wrap_secret_base64(key_id: &str) -> Option<Zeroizing<String>> {
+        peek_android_unlock_wrap_secret_base64(key_id)
     }
 }
 
@@ -276,6 +309,7 @@ impl std::fmt::Debug for PlatformUnlockKeyCreation {
 pub struct PlatformUnlockPeer {
     key_id: String,
     peer_public_key: PlatformUnlockPublicKey,
+    android_envelope: Option<AndroidUnlockWrapEnvelope>,
 }
 
 impl PlatformUnlockPeer {
@@ -288,6 +322,20 @@ impl PlatformUnlockPeer {
         Ok(Self {
             key_id,
             peer_public_key,
+            android_envelope: None,
+        })
+    }
+
+    pub fn for_android_envelope(
+        envelope: AndroidUnlockWrapEnvelope,
+    ) -> Result<Self, VaultProviderFailure> {
+        let key_id = envelope.key_id.clone();
+        validate_key_id(&key_id)?;
+        let peer_public_key = envelope.signing_public_key.clone();
+        Ok(Self {
+            key_id,
+            peer_public_key,
+            android_envelope: Some(envelope),
         })
     }
 
@@ -303,6 +351,13 @@ impl PlatformUnlockPeer {
                 VaultDenialCategory::PortableRecoveryRequired,
                 crate::VaultProviderDiagnosticClass::PlatformUnlockWrapPortabilityMismatch,
             ));
+        }
+        if metadata
+            .public_metadata_json
+            .contains("\"androidWrappedKeyIvBase64\"")
+        {
+            let envelope = AndroidUnlockWrapEnvelope::from_metadata(metadata)?;
+            return Self::for_android_envelope(envelope);
         }
         let view = serde_json::from_str::<PlatformWrapMetadataView>(&metadata.public_metadata_json)
             .map_err(|error| {
@@ -335,6 +390,10 @@ impl PlatformUnlockPeer {
     pub fn peer_public_key(&self) -> &PlatformUnlockPublicKey {
         &self.peer_public_key
     }
+
+    pub fn android_envelope(&self) -> Option<&AndroidUnlockWrapEnvelope> {
+        self.android_envelope.as_ref()
+    }
 }
 
 impl std::fmt::Debug for PlatformUnlockPeer {
@@ -357,11 +416,26 @@ struct PlatformWrapMetadataView {
 pub struct PlatformUnlockDerivation {
     peer: PlatformUnlockPeer,
     secret: PlatformUnlockSecret,
+    android_challenge_response: Option<Vec<u8>>,
 }
 
 impl PlatformUnlockDerivation {
     pub fn new(peer: PlatformUnlockPeer, secret: PlatformUnlockSecret) -> Self {
-        Self { peer, secret }
+        Self {
+            peer,
+            secret,
+            android_challenge_response: None,
+        }
+    }
+
+    fn for_android_challenge(peer: PlatformUnlockPeer, response: Vec<u8>) -> Self {
+        Self {
+            peer,
+            secret: PlatformUnlockSecret {
+                bytes: Zeroizing::new([0_u8; PLATFORM_UNLOCK_SECRET_LEN]),
+            },
+            android_challenge_response: Some(response),
+        }
     }
 
     pub fn peer(&self) -> &PlatformUnlockPeer {
@@ -385,6 +459,7 @@ impl std::fmt::Debug for PlatformUnlockDerivation {
 
 pub struct PlatformUnlockChallenge {
     ephemeral: p256::SecretKey,
+    android: Option<AndroidUnlockChallenge>,
     peer: PlatformUnlockPeer,
 }
 
@@ -395,11 +470,42 @@ impl PlatformUnlockChallenge {
             key_id,
             PlatformUnlockPublicKey::from_point(&ephemeral.public_key()),
         )?;
-        Ok(Self { ephemeral, peer })
+        Ok(Self {
+            ephemeral,
+            android: None,
+            peer,
+        })
+    }
+
+    pub fn issue_android(
+        key_id: impl Into<String>,
+        signing_public_key: PlatformUnlockPublicKey,
+    ) -> Result<Self, VaultProviderFailure> {
+        let key_id = key_id.into();
+        let ephemeral = p256::SecretKey::random(&mut facets_clock_entropy::OsEntropy);
+        let challenge = AndroidUnlockChallenge::issue(&key_id)?;
+        let peer = PlatformUnlockPeer::new(key_id, signing_public_key)?;
+        Ok(Self {
+            ephemeral,
+            android: Some(challenge),
+            peer,
+        })
     }
 
     pub fn peer(&self) -> &PlatformUnlockPeer {
         &self.peer
+    }
+
+    pub fn challenge_base64(&self) -> String {
+        if let Some(android) = &self.android {
+            android.challenge_base64()
+        } else {
+            self.peer.peer_public_key().to_base64()
+        }
+    }
+
+    pub fn is_android(&self) -> bool {
+        self.android.is_some()
     }
 
     pub fn verify(
@@ -412,6 +518,13 @@ impl PlatformUnlockChallenge {
                 VaultDenialCategory::PlatformUnlockRequired,
                 crate::VaultProviderDiagnosticClass::PlatformUnlockProofPeerMismatch,
             ));
+        }
+        if let Some(android) = self.android {
+            let response = answer
+                .android_challenge_response
+                .as_deref()
+                .unwrap_or_default();
+            return android.verify(platform_public_key, response);
         }
         let expected = PlatformUnlockSecret::agreed(&self.ephemeral, platform_public_key)?;
         if bool::from(expected.expose_bytes().ct_eq(answer.secret.expose_bytes())) {
@@ -625,6 +738,23 @@ pub fn wrap_local_root_for_platform_unlock_key(
     root_generation: u64,
     local_root: &LocalRootSecret,
 ) -> Result<(WrappedLocalRoot, VaultWrapMetadata), VaultProviderFailure> {
+    if let Some(android) = &created.android {
+        let wrap_secret = take_android_unlock_wrap_secret(android.key_id()).ok_or_else(|| {
+            platform_unlock_failure(
+                VaultDenialCategory::ProviderUnavailable,
+                crate::VaultProviderDiagnosticClass::PlatformUnlockStagedDerivationMissing,
+            )
+        })?;
+        return wrap_local_root_for_android_unlock_key(
+            android,
+            &wrap_secret,
+            account_subject,
+            device_binding_id,
+            vault_id,
+            root_generation,
+            local_root,
+        );
+    }
     let context = VaultProviderContext {
         account_subject: account_subject.to_string(),
         device_binding_id: device_binding_id.to_string(),
@@ -710,6 +840,13 @@ pub fn platform_unlock_key_creation_from_response(
     response: &[u8],
     expected_key_id: &str,
 ) -> Result<PlatformUnlockKeyCreation, VaultProviderFailure> {
+    if response
+        .windows(b"wrappedKekIvBase64".len())
+        .any(|window| window == b"wrappedKekIvBase64")
+    {
+        let created = android_unlock_key_creation_from_response(response, expected_key_id)?;
+        return PlatformUnlockKeyCreation::from_android(created);
+    }
     let wire = serde_json::from_slice::<PlatformUnlockResponseWire<PlatformUnlockKeyCreatedWire>>(
         response,
     )
@@ -787,6 +924,13 @@ pub fn platform_unlock_unwrap_from_response(
     response: &[u8],
     wrap_peer: &PlatformUnlockPeer,
 ) -> Result<PlatformUnlockDerivation, VaultProviderFailure> {
+    if wrap_peer.android_envelope().is_some() {
+        let secret = android_unlock_unwrap_from_response(response, wrap_peer.key_id())?;
+        return Ok(PlatformUnlockDerivation::new(
+            wrap_peer.clone(),
+            PlatformUnlockSecret::from_bytes(secret.expose_bytes())?,
+        ));
+    }
     let wire =
         serde_json::from_slice::<PlatformUnlockResponseWire<PlatformUnlockUnwrappedWire>>(response)
             .map_err(|error| {
@@ -818,6 +962,12 @@ pub fn platform_unlock_challenge_answer_from_response(
     response: &[u8],
     challenge: &PlatformUnlockChallenge,
 ) -> Result<PlatformUnlockDerivation, VaultProviderFailure> {
+    if challenge.is_android() {
+        return Ok(PlatformUnlockDerivation::for_android_challenge(
+            challenge.peer().clone(),
+            response.to_vec(),
+        ));
+    }
     let wire =
         serde_json::from_slice::<PlatformUnlockResponseWire<PlatformUnlockSignedWire>>(response)
             .map_err(|error| {

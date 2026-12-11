@@ -8,6 +8,7 @@ import type {
   AccountWeekdayDto,
 } from "@facets/contracts";
 import { WEEKDAYS, weekdayCopy } from "../../runtime/accountSettingsCopy";
+import { devicePlatform } from "../../../../platform/shell";
 import { AccountDeletionControl, type AccountDeletionSpaceActions } from "../AccountDeletionControl";
 
 interface AccountSettingControlProps {
@@ -99,7 +100,7 @@ const TimeZoneControl = ({
       <option value={AUTOMATIC_TIME_ZONE}>
         {value === null
           ? `Automatic (${zoneLabel(snapshot.effectiveTimeZone)})`
-          : "Automatic, from this Mac"}
+          : `Automatic, from ${devicePlatform.thisDevice}`}
       </option>
       {groups.map(([region, zones]) => (
         <optgroup key={region} label={region}>
@@ -133,7 +134,7 @@ const ClockControl = ({
   >
     {(
       [
-        ["automatic", "Automatic", "from this Mac"],
+        ["automatic", "Automatic", `from ${devicePlatform.thisDevice}`],
         ["twelve-hour", "12-hour", "1:30 PM"],
         ["twenty-four-hour", "24-hour", "13:30"],
       ] as const

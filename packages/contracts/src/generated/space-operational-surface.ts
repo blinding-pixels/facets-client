@@ -26,7 +26,7 @@ export type ReminderAlertActionRequestDto = {
 	action: ReminderAlertActionDto,
 };
 
-export type ReminderSnoozeDto = { kind: "inAnHour" } | { kind: "tomorrow"; deviceTimeZone: string } | { kind: "at"; at: string };
+export type ReminderSnoozeDto = { kind: "inFifteenMinutes" } | { kind: "inAnHour" } | { kind: "tomorrow"; deviceTimeZone: string } | { kind: "at"; at: string };
 
 export type SpaceOperationalAssigneeDto = {
 	memberId: string,

@@ -58,6 +58,7 @@ extension PhoneSession {
                 setting: setting, value: value, clientMutationId: "account-setting:\(UUID().uuidString.lowercased())"))
         }.words
         if setting == .sounds { await loadSounds() }
+        if setting == .timeZone || setting == .clock { await rescheduleReminders() }
         return words
     }
 

@@ -33,7 +33,6 @@ pub struct BackgroundReminderScheduleRequest {
     pub registration_id: String,
     pub notification_id: String,
     pub title: String,
-    pub body: String,
     pub remind_at: String,
 }
 
@@ -63,7 +62,9 @@ pub enum BackgroundNotificationHandoff<T> {
 pub struct BackgroundReminderDeliveryRequest {
     pub notification_id: String,
     pub title: String,
+    pub subtitle: String,
     pub body: String,
+    pub category: &'static str,
     pub presentation: BackgroundNotificationPresentation,
 }
 
@@ -76,8 +77,7 @@ pub struct BackgroundReminderCancelRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BackgroundNotificationShowRequest {
     pub notification_id: String,
-    pub title: String,
-    pub body: String,
+    pub words: crate::Presentation,
     pub route_path: Option<String>,
 }
 
@@ -100,7 +100,7 @@ pub struct SpaceReminderIntent {
     pub recurrence_json: Option<String>,
 }
 
-pub const REMINDER_NOTIFICATION_PREFIX: &str = "reminder:";
+pub(crate) const REMINDER_NOTIFICATION_PREFIX: &str = "reminder:";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpcomingReminder {
@@ -109,7 +109,11 @@ pub struct UpcomingReminder {
     pub space_name: Option<String>,
     pub source_project_id: Option<String>,
     pub title: String,
+    pub occurrence: String,
+    pub occurs_at: chrono::DateTime<chrono::Utc>,
+    pub dated: bool,
     pub remind_at: String,
+    pub fires_at: chrono::DateTime<chrono::Utc>,
     pub fires_in_ms: u64,
 }
 

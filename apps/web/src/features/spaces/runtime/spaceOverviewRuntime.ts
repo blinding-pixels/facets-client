@@ -899,6 +899,7 @@ export const useSpaceOverviewRuntime = ({
         projectName: "Space Files",
         parentSpaceName: space?.name ?? "Space unavailable",
         ownsSpace: space?.billingStatus.canManageBilling ?? false,
+        billingFrozen: space?.billingStatus.state === "frozen",
       },
       pendingInvites,
       manualVerification: manualVerificationView,

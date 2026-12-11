@@ -155,10 +155,7 @@ pub(crate) fn handle_run_event(app: &AppHandle<Wry>, event: &RunEvent) {
         }
         RunEvent::Exit => close_runtime_data_last_resort_on_process_exit(app),
         #[cfg(target_os = "macos")]
-        RunEvent::Opened { urls } => {
-            restore_main_window(app);
-            crate::desktop_commands::handle_opened_urls(app, urls);
-        }
+        RunEvent::Opened { urls } => open_urls(app, urls),
         #[cfg(target_os = "macos")]
         RunEvent::Reopen {
             has_visible_windows: false,
@@ -283,6 +280,16 @@ pub(crate) async fn present_runtime_to_host_with_refresh_async(
     )
     .await
     .map_err(crate::desktop_commands::DesktopCommandError::host_refresh_public_reason)
+}
+
+pub(crate) fn open_urls(app: &AppHandle<Wry>, urls: &[reqwest::Url]) {
+    let url_strings: Vec<String> = urls.iter().map(|url| url.as_str().to_owned()).collect();
+    open_url_strings(app, &url_strings);
+}
+
+pub(crate) fn open_url_strings(app: &AppHandle<Wry>, urls: &[String]) {
+    restore_main_window(app);
+    crate::desktop_commands::handle_opened_url_strings(app, urls);
 }
 
 fn restore_main_window(app: &AppHandle<Wry>) {

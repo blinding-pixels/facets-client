@@ -8,10 +8,7 @@ use super::types::{
     BackgroundNotificationPresentation, BackgroundPlatformAction,
     BackgroundReminderDeliveryRequest,
 };
-use super::{
-    BackgroundDenial, BackgroundNotificationRoute, ConflictingCarrierNotificationDetails,
-    InviteHomeNotificationDetails, LocalSpaceNoticeKind, ProductHomeNotificationDetails,
-};
+use super::{BackgroundDenial, BackgroundNotificationRoute, ConflictingCarrierNotificationDetails};
 
 impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
     pub fn background_local_reminder_states(
@@ -32,7 +29,21 @@ impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
         &self,
         notification_id: &str,
     ) -> Result<Option<(facets_sync::SpaceId, String, String)>, BackgroundDenial> {
+        if let Some((space_id, alert_id)) = crate::AlertKind::of_activity(notification_id) {
+            return Ok(Some((space_id, alert_id.to_string(), String::new())));
+        }
         self.read_local_reminders(|kernel, _| kernel.reminder_occurrence(notification_id))
+    }
+
+    pub fn background_snooze_alert(
+        &self,
+        space_id: &facets_sync::SpaceId,
+        alert_id: &str,
+        until: &str,
+    ) -> Result<bool, BackgroundDenial> {
+        self.read_local_reminders(|kernel, authority| {
+            kernel.snooze_alert(authority, space_id, alert_id, until)
+        })
     }
 
     fn read_local_reminders<T>(
@@ -275,9 +286,8 @@ impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
         notification_id: String,
         space_id: Option<facets_sync::SpaceId>,
         route_path: Option<String>,
-        title: String,
-        body: String,
-        invite_details: Option<InviteHomeNotificationDetails>,
+        notice: crate::Notice,
+        bell: bool,
     ) -> Result<(), BackgroundDenial> {
         if self.authority.state() == LocalRuntimeState::Locked {
             return Err({
@@ -297,9 +307,8 @@ impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
             notification_id,
             space_id,
             route_path,
-            title,
-            body,
-            invite_details.map(ProductHomeNotificationDetails::Invite),
+            notice,
+            bell,
         )
     }
 
@@ -308,8 +317,7 @@ impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
         notification_id: String,
         space_id: facets_sync::SpaceId,
         route_path: String,
-        title: String,
-        body: String,
+        action: String,
         action_id: String,
     ) -> Result<(), BackgroundDenial> {
         if self.authority.state() == LocalRuntimeState::Locked {
@@ -324,9 +332,8 @@ impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
             notification_id,
             Some(space_id),
             Some(route_path),
-            title,
-            body,
-            Some(ProductHomeNotificationDetails::MembershipRetry { action_id }),
+            crate::Notice::Member(crate::MemberNotice::ChangeNotApplied { action, action_id }),
+            true,
         )
     }
 
@@ -360,11 +367,8 @@ impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
             notification_id,
             Some(space_id.clone()),
             Some(format!("/spaces/{space_id}/overview")),
-            "Member removal is taking longer than expected".to_string(),
-            "Facets is still removing a member from this Space and keeps trying while this device is online. Open the Space's members to check whether it finished.".to_string(),
-            Some(ProductHomeNotificationDetails::LocalSpaceNotice(
-                LocalSpaceNoticeKind::MembershipRemovalStuck,
-            )),
+            crate::Notice::Member(crate::MemberNotice::RemovalStuck),
+            true,
         )
     }
 
@@ -394,20 +398,15 @@ impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
         {
             return Ok(());
         }
-        let recipient = recipient_email.unwrap_or("a new member");
-        let body = format!(
-            "Your invite to {recipient} was not sent because you can no longer invite people to this Space."
-        );
         self.background_kernel.enqueue_product_notification(
             &authority,
             notification_id,
             Some(space_id.clone()),
             Some(format!("/spaces/{space_id}/overview")),
-            "Invite not sent".to_string(),
-            body,
-            Some(ProductHomeNotificationDetails::LocalSpaceNotice(
-                LocalSpaceNoticeKind::InviteNotSent,
-            )),
+            crate::Notice::Invite(crate::InviteNotice::NotSent {
+                recipient: recipient_email.map(str::to_string),
+            }),
+            true,
         )
     }
 
@@ -426,24 +425,16 @@ impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
             });
         }
         let authority = self.background_workspace_authority()?;
-        let body = match deleted_by {
-            Some(name) => format!(
-                "A file you linked in document {document_title} was deleted by {name} before it could be attached."
-            ),
-            None => format!(
-                "A file you linked in document {document_title} was deleted before it could be attached."
-            ),
-        };
         self.background_kernel.enqueue_product_notification(
             &authority,
             format!("file-deleted-before-attach:{file_id}:{document_id}"),
             Some(space_id),
             Some("/home".to_string()),
-            "Linked file was deleted".to_string(),
-            body,
-            Some(ProductHomeNotificationDetails::LocalSpaceNotice(
-                LocalSpaceNoticeKind::LinkedFileDeletedBeforeAttach,
-            )),
+            crate::Notice::FileDeleted {
+                document: document_title.to_string(),
+                by: deleted_by.map(str::to_string),
+            },
+            true,
         )
     }
 
@@ -474,19 +465,53 @@ impl<H: BackgroundRuntimeHost + ?Sized> RuntimeBackground<'_, H> {
                 details.lane_sequence,
             )
         );
-        let body = "This Space's sync server sent conflicting versions of the same change, \
-so Facets refused them. Contact the Space owner before you trust new changes in this Space."
-            .to_string();
         self.background_kernel.enqueue_product_notification(
             &authority,
             notification_id,
             Some(space_id),
             Some("/home".to_string()),
-            "Sync refused conflicting updates".to_string(),
-            body,
-            Some(ProductHomeNotificationDetails::LocalSpaceNotice(
-                LocalSpaceNoticeKind::ConflictingCarrier,
-            )),
+            crate::Notice::SyncConflict,
+            true,
+        )
+    }
+
+    pub fn background_enqueue_teammate_activity_notification(
+        &self,
+        space_id: facets_sync::SpaceId,
+        source_project_id: Option<String>,
+        activity: crate::Activity,
+    ) -> Result<(), BackgroundDenial> {
+        if self.authority.state() == LocalRuntimeState::Locked {
+            return Err({
+                let class = crate::RuntimeDiagnosticErrorClass::NOTIFICATION_ENQUEUE_PRODUCT_LOCKED;
+                self.diagnostics.record_runtime_local_failure(
+                    class.as_str(),
+                    crate::RuntimeDiagnosticStage::RUNTIME_AUTHORITY,
+                    class,
+                    false,
+                );
+                BackgroundDenial::Locked
+            });
+        }
+        let authority = self.background_workspace_authority()?;
+        let verb = if activity.assigned_you {
+            "assigned"
+        } else {
+            "added"
+        };
+        self.background_kernel.enqueue_product_notification(
+            &authority,
+            activity
+                .item
+                .activity_id(verb, &space_id, &activity.item_id),
+            Some(space_id.clone()),
+            Some(
+                activity
+                    .item
+                    .route(&space_id, source_project_id.as_deref(), &activity.item_id),
+            ),
+            crate::Notice::Activity(activity),
+            true,
         )
     }
 
@@ -506,9 +531,8 @@ so Facets refused them. Contact the Space owner before you trust new changes in 
             notification_id,
             None,
             Some("/home".to_string()),
-            "Facets account recovered".to_string(),
-            "Your Facets account was recovered. If this was not you, secure your linked account and contact Facets support.".to_string(),
-            Some(ProductHomeNotificationDetails::AccountRecovery),
+            crate::Notice::AccountRecovered,
+            true,
         )
     }
 
@@ -568,7 +592,7 @@ so Facets refused them. Contact the Space owner before you trust new changes in 
         &self,
         notification_id: &str,
         title: &str,
-        body: &str,
+        clock: &crate::AlertClock,
     ) -> Result<Option<BackgroundReminderDeliveryRequest>, BackgroundDenial> {
         let Some(_store_ticket) = self.authority.enter_store_access() else {
             return Err({
@@ -584,7 +608,7 @@ so Facets refused them. Contact the Space owner before you trust new changes in 
         }
         let authority = self.background_workspace_authority()?;
         self.background_kernel
-            .reminder_delivery_request(&authority, notification_id, title, body)
+            .reminder_delivery_request(&authority, notification_id, title, clock)
     }
 
     pub fn background_install_pending_notification_withdrawal(
@@ -598,7 +622,7 @@ so Facets refused them. Contact the Space owner before you trust new changes in 
         &self,
         notification_id: &str,
         title: &str,
-        body: &str,
+        clock: &crate::AlertClock,
         authorize: impl FnOnce() -> BackgroundNotificationAuthorization,
         hand_off: impl FnOnce(&NativeHostHandoffLease<'_>, &BackgroundReminderDeliveryRequest) -> R,
     ) -> BackgroundNotificationHandoff<(BackgroundReminderDeliveryRequest, R)> {
@@ -608,7 +632,7 @@ so Facets refused them. Contact the Space owner before you trust new changes in 
                 BackgroundNotificationHandoff::Refused
             };
         };
-        match self.background_reminder_delivery_request(notification_id, title, body) {
+        match self.background_reminder_delivery_request(notification_id, title, clock) {
             Ok(Some(_)) => {}
             Ok(None) => return BackgroundNotificationHandoff::Obsolete,
             Err(error) => {
@@ -632,8 +656,11 @@ so Facets refused them. Contact the Space owner before you trust new changes in 
                 }
             }
         }
-        let delivery = match self.background_reminder_delivery_request(notification_id, title, body)
-        {
+        let delivery = match self.background_reminder_delivery_request(
+            notification_id,
+            title,
+            clock,
+        ) {
             Ok(Some(delivery)) => delivery,
             Ok(None) => return BackgroundNotificationHandoff::Obsolete,
             Err(error) => {

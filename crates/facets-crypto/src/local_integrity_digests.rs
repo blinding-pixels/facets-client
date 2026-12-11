@@ -8,6 +8,10 @@ pub fn account_picture_sha256_hex(bytes: &[u8]) -> String {
     sha256_hex(bytes)
 }
 
+pub fn windows_hello_gesture_message_sha256(message: &[u8]) -> [u8; 32] {
+    crate::digest::sha256(message)
+}
+
 pub fn account_billing_key(clerk_user_id: &str, facets_account_id: &str) -> String {
     billing_key_text(account_billing_key_bytes(clerk_user_id, facets_account_id))
 }
@@ -74,6 +78,7 @@ const CONFLICTING_CARRIER_NOTIFICATION_KEY_DOMAIN_V1: &[u8] =
     b"facets-conflicting-carrier-notification-key-v1";
 const SHELL_MUTATION_REQUEST_DOMAIN_V1: &[u8] = b"facets-shell-mutation-request-v1";
 const MEMBERSHIP_CLIENT_MUTATION_DOMAIN_V1: &[u8] = b"facets-membership-client-mutation-v1";
+const PLATFORM_NOTIFICATION_TAG_DOMAIN_V1: &[u8] = b"facets-platform-notification-tag-v1";
 
 pub fn membership_client_mutation_id(
     kind: &str,
@@ -137,6 +142,13 @@ pub fn space_invite_client_mutation_id_sha256_hex(client_mutation_id: &str) -> S
     let mut hasher = Sha256Hasher::default();
     hasher.update(SPACE_INVITE_CLIENT_MUTATION_DOMAIN_V1);
     hasher.update(client_mutation_id.as_bytes());
+    hasher.finalize_hex()
+}
+
+pub fn platform_notification_tag_sha256_hex(notification_id: &str) -> String {
+    let mut hasher = Sha256Hasher::default();
+    hasher.update(PLATFORM_NOTIFICATION_TAG_DOMAIN_V1);
+    hasher.update(notification_id.as_bytes());
     hasher.finalize_hex()
 }
 

@@ -15,6 +15,8 @@ import { useRouteReadyFocus } from "./routeReadyFocus";
 import { useProjectTimelineSources } from "./projectTimelineSources";
 import { useAppRuntime } from "../providers/AppRuntimeProvider";
 import { useSidebarFocus } from "../shell/AppShell/sidebar";
+import { useMenuShortcut } from "./useMenuShortcut";
+import { useClaimMenuShortcuts } from "./menuShortcutClaims";
 
 interface ProjectRouteViewProps {
   navigate: (href: string, options?: { replace?: boolean }) => void;
@@ -92,6 +94,16 @@ export const ProjectRouteView = ({
     hostRetractedAt: retractedAtBySpaceId[spaceId],
     target: documentsRuntime.activeDocumentTarget
   });
+  const documentExportReady =
+    documentsSurfaceActive &&
+    readyRuntime !== null &&
+    !readyRuntime.isReadOnly &&
+    activeDocumentRuntime.status === "ready" &&
+    !activeDocumentRuntime.fileBusy;
+  useClaimMenuShortcuts(documentExportReady ? ["export-markdown", "export-pdf", "export-word"] : []);
+  useMenuShortcut("export-markdown", () => documentExportReady && activeDocumentRuntime.exportDocument("markdown"));
+  useMenuShortcut("export-pdf", () => documentExportReady && activeDocumentRuntime.exportDocument("pdf"));
+  useMenuShortcut("export-word", () => documentExportReady && activeDocumentRuntime.exportDocument("word"));
   const focused = useSidebarFocus(
     documentsSurfaceActive && documentsRuntime.activeDocumentTarget ? `${spaceId}:${requestedProjectId}:${documentsRuntime.activeDocumentId}` : null
   );

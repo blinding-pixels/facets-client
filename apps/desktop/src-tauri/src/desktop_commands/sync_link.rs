@@ -24,7 +24,7 @@ pub(super) fn facets_account_poll_sync_link_outcome(
     )
 }
 
-pub(crate) fn handle_opened_urls(app: &tauri::AppHandle<Wry>, urls: &[reqwest::Url]) {
+pub(crate) fn handle_opened_url_strings(app: &tauri::AppHandle<Wry>, urls: &[String]) {
     for url in urls {
         if receive_sync_link_callback(&super::DesktopCommandHost::new(app), url.as_str())
             == SyncLinkCallback::Refused

@@ -28,12 +28,16 @@ impl<H: crate::account::AccountRuntimeHost + ?Sized> crate::account::RuntimeAcco
         &self,
         purpose: RuntimePlatformUnlockPurpose,
     ) -> Result<RuntimePlatformUnlockProofRequest, RuntimeCommandReport> {
-        let key_id = self
-            .current_platform_unlock_wrap_peer()?
-            .key_id()
-            .to_string();
-        let challenge = PlatformUnlockChallenge::issue(key_id)
-            .map_err(|failure| self.platform_unlock_failure_report(failure))?;
+        let peer = self.current_platform_unlock_wrap_peer()?;
+        let challenge = if peer.android_envelope().is_some() {
+            PlatformUnlockChallenge::issue_android(
+                peer.key_id().to_string(),
+                peer.peer_public_key().clone(),
+            )
+        } else {
+            PlatformUnlockChallenge::issue(peer.key_id().to_string())
+        }
+        .map_err(|failure| self.platform_unlock_failure_report(failure))?;
         Ok(RuntimePlatformUnlockProofRequest::for_challenge(
             purpose, challenge,
         ))

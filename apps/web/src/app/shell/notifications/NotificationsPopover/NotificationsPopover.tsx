@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { devicePlatform } from "../../../../platform/shell";
 import { NotificationItem } from "../NotificationItem";
 import { NotificationsEmptyState } from "../NotificationsEmptyState";
 import type { NotificationFilter, ShellNotification } from "../types";
@@ -110,7 +111,7 @@ export const NotificationsPopover = ({
       </header>
       {alertsOff ? (
         <p className="m-0 border-b border-border-muted px-md py-sm text-body-sm text-text">
-          Alerts are off. Turn on notifications for Facets in System Settings.
+          Alerts are off. Turn on notifications for Facets in {devicePlatform.systemSettings}.
         </p>
       ) : null}
       <p id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true" className="sr-only">

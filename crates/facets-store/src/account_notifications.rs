@@ -16,12 +16,18 @@ pub struct AccountNotification {
     pub created_at: String,
 }
 
+impl AccountNotification {
+    pub fn syncs_to_every_device(&self) -> bool {
+        self.entity_kind.as_deref() == Some("space-invite") || self.reason == "account-recovered"
+    }
+}
+
 pub(crate) fn insert_account_notification_in_transaction(
     transaction: &Transaction<'_>,
     notification: &AccountNotification,
 ) -> Result<bool, StoreError> {
     let inserted = insert_account_notification_row(transaction, notification)?;
-    if inserted {
+    if inserted && notification.syncs_to_every_device() {
         crate::sqlite_stores::sync_step_retry_store::mark_account_record_owed_in_connection(
             transaction,
             facets_crypto::AccountSealedRecordKind::Notices,

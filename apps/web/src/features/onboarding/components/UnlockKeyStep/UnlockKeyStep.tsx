@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { devicePlatform } from "../../../../platform/shell";
 import { BusyButton } from "../../../../ui/BusyButton";
 
 interface UnlockKeyStepProps {
@@ -25,10 +26,10 @@ export const UnlockKeyStep = ({
           className="m-0 font-serif text-heading-1 focus:outline-none"
           tabIndex={-1}
         >
-          Unlock on this Mac
+          Unlock on {devicePlatform.thisDevice}
         </h1>
         <p className="m-0 text-text-secondary">
-          Facets opens with Touch ID or your Mac password. The key stays on this Mac, so a copy of your data can't be opened anywhere else.
+          Facets opens with {devicePlatform.unlockMethodDetail}. The key stays on {devicePlatform.thisDevice}, so a copy of your data can't be opened anywhere else.
         </p>
       </div>
       <BusyButton

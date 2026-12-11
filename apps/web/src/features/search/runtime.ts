@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QuerySearchContextDto } from "@facets/contracts";
+import { devicePlatform } from "../../platform/shell";
 import { searchQueryKeys } from "./queryKeys";
 
 export type SearchOverlayPhase = "empty" | "loading" | "ready" | "unavailable";
@@ -115,7 +116,7 @@ export const searchUnavailableMessage = (error: unknown): string => {
     case "grant-missing":
       return "Search will be ready once Facets finishes setting up.";
     case "grant-revoked":
-      return "Search is off because access on this Mac was removed.";
+      return `Search is off because access on ${devicePlatform.thisDevice} was removed.`;
     case "store-unavailable":
       return "Search can't read your data right now. Try again.";
     case "provider-unavailable":

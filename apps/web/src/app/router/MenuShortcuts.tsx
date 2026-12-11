@@ -18,6 +18,7 @@ import {
 import { useShellRuntime } from "../providers/ShellProvider";
 import { focusCaptureInput } from "../../ui/CaptureDraft";
 import { useMenuShortcut } from "./useMenuShortcut";
+import { useClaimedMenuShortcuts } from "./menuShortcutClaims";
 import { useSearchOverlayHotkey } from "./searchOverlayState";
 import type { MatchedAppRoute } from "./routes";
 
@@ -56,7 +57,8 @@ export const MenuShortcuts = ({ navigate, openSearch, route }: MenuShortcutsProp
   const enabled = (["home", "search", "notifications", "quick-thoughts", "settings", "sidebar"] as MenuShortcut[]).concat(
     routeSpace?.membershipStatus === "closed" ? [] : ["capture"],
     documentSpace ? ["new-document"] : [],
-    writableSpaces.length > 0 ? ["upload-file"] : []
+    writableSpaces.length > 0 ? ["upload-file"] : [],
+    useClaimedMenuShortcuts()
   );
   const enabledKey = enabled.join(" ");
 

@@ -932,12 +932,21 @@ struct RecoveryPhraseRestoreHelperRequest<'a> {
     valid_words: &'a [&'static str],
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod platform {
     use std::ffi::{c_void, CStr, CString};
     use std::os::raw::c_char;
     use std::ptr::NonNull;
     use std::sync::Arc;
+
+    #[cfg(target_os = "windows")]
+    use crate::native::windows::recovery_phrase_window::{
+        facets_native_recovery_phrase_begin_lifecycle_observation,
+        facets_native_recovery_phrase_cancel,
+        facets_native_recovery_phrase_end_lifecycle_observation,
+        facets_native_recovery_phrase_free_string, facets_native_recovery_phrase_restore,
+        facets_native_recovery_phrase_show,
+    };
 
     use bip39::Language;
     use facets_runtime::RuntimeRecoveryPhraseNativeDisplay;
@@ -1233,6 +1242,7 @@ mod platform {
         }
     }
 
+    #[cfg(target_os = "macos")]
     unsafe extern "C" {
         #[cfg(not(test))]
         fn facets_native_recovery_phrase_begin_lifecycle_observation(
@@ -1333,7 +1343,7 @@ mod platform {
         super::response_to_restore_outcome(response)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     mod tests {
         use std::path::{Path, PathBuf};
         use std::process::Command;
@@ -1421,7 +1431,7 @@ mod platform {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod platform {
     use std::sync::Arc;
 

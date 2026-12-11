@@ -47,12 +47,12 @@ impl BackgroundAuthorityStore for SqlcipherLocalUpdateStore {
         replace_background_reminder_intents_in_connection(&mut self.connection, space_id, intents)
     }
 
-    fn background_reminder_intent_is_current(
+    fn current_background_reminder_time(
         &mut self,
         notification_id: &str,
-    ) -> Result<bool, StoreError> {
+    ) -> Result<Option<(String, bool)>, StoreError> {
         measure_store_call!();
-        crate::background::background_reminder_intent_is_current_in_connection(
+        crate::background::current_background_reminder_time_in_connection(
             &self.connection,
             notification_id,
         )

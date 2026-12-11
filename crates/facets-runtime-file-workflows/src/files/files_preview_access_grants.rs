@@ -200,9 +200,8 @@ impl From<crate::FilesRuntimeError> for FilesOpenFlowError {
             | crate::FilesRuntimeError::RemoteMaterializationUnavailable { .. }
             | crate::FilesRuntimeError::ObjectEdge { .. }
             | crate::FilesRuntimeError::ObjectBroker { .. }
-            | crate::FilesRuntimeError::MaterializationInProgress => {
-                Self::Unavailable(error.gate_failure())
-            }
+            | crate::FilesRuntimeError::MaterializationInProgress
+            | crate::FilesRuntimeError::ShareLink(_) => Self::Unavailable(error.gate_failure()),
             crate::FilesRuntimeError::PathEscape => Self::PathEscape,
             crate::FilesRuntimeError::Io {
                 operation,

@@ -1,5 +1,11 @@
 import type { FacetsIpcTransport } from "../ipc";
 import type {
+  CreateFileShareLinkRequestDto,
+  FileShareLinkRequestDto,
+  FileShareLinkRevokeResponseDto,
+  FileShareLinksRequestDto,
+  FileShareLinksResponseDto,
+  FileShareLinkUrlResponseDto,
   FileTreeMutationResponseDto,
   MoveFileNodeToTrashRequestDto,
   FilesDeleteRequestDto,
@@ -75,5 +81,13 @@ export const createFacetsFilesAdapter = (ipc: FacetsIpcTransport): FacetsFilesAd
   deleteFile: (request: FilesDeleteRequestDto): Promise<FilesDeleteResponseDto> =>
     ipc.send(FACETS_FILES_COMMANDS.deleteFilePermanently, { request }),
   withdrawUpload: (request: FilesDeleteRequestDto): Promise<FilesActionResultDto> =>
-    ipc.send(FACETS_FILES_COMMANDS.withdrawUpload, { request })
+    ipc.send(FACETS_FILES_COMMANDS.withdrawUpload, { request }),
+  createShareLink: (request: CreateFileShareLinkRequestDto): Promise<FileShareLinkUrlResponseDto> =>
+    ipc.send(FACETS_FILES_COMMANDS.createShareLink, { request }),
+  shareLinks: (request: FileShareLinksRequestDto): Promise<FileShareLinksResponseDto> =>
+    ipc.send(FACETS_FILES_COMMANDS.shareLinks, { request }),
+  copyShareLink: (request: FileShareLinkRequestDto): Promise<FileShareLinkUrlResponseDto> =>
+    ipc.send(FACETS_FILES_COMMANDS.copyShareLink, { request }),
+  revokeShareLink: (request: FileShareLinkRequestDto): Promise<FileShareLinkRevokeResponseDto> =>
+    ipc.send(FACETS_FILES_COMMANDS.revokeShareLink, { request })
 });

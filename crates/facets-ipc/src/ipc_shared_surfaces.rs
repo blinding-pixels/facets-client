@@ -338,6 +338,7 @@ pub enum SpaceOperationalMutationDto {
 )]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ReminderSnoozeDto {
+    InFifteenMinutes,
     InAnHour,
     Tomorrow { device_time_zone: String },
     At { at: String },
@@ -359,6 +360,7 @@ impl ReminderSnoozeDto {
                     Ok(at)
                 };
             }
+            Self::InFifteenMinutes => now + chrono::Duration::minutes(15),
             Self::InAnHour => now + chrono::Duration::hours(1),
             Self::Tomorrow { device_time_zone } => {
                 let zone = runtime
@@ -777,66 +779,100 @@ pub fn apply_reminder_alert_action(
     runtime: &FacetsRuntime,
     request: ReminderAlertActionRequestDto,
 ) -> SpaceOperationalSurfaceMutationResultDto {
+    use facets_runtime::AlertKind;
     let ReminderAlertActionRequestDto {
         space_id,
         reminder_id,
-        occurrence,
+        occurrence: occurrence_text,
         action,
     } = request;
     let records = load_space_operational_surface(runtime, space_id.clone()).records;
-    let task_id = reminder_id.strip_prefix(facets_runtime::TASK_ALERT_PREFIX);
-    let source_project_id = records.and_then(|records| match task_id {
-        Some(task_id) => records
+    let (kind, item_id) = AlertKind::of(&reminder_id);
+    let item_id = item_id.to_owned();
+    let source_project_id = records.and_then(|records| match kind {
+        AlertKind::Task => records
             .tasks
             .into_iter()
-            .find(|task| task.id == task_id)
+            .find(|task| task.id == item_id)
             .and_then(|task| task.source_project_id),
-        None => records
+        AlertKind::Reminder => records
             .reminders
             .into_iter()
-            .find(|reminder| reminder.id == reminder_id)
+            .find(|reminder| reminder.id == item_id)
             .and_then(|reminder| reminder.source_project_id),
+        AlertKind::Event => None,
     });
-    let seen = Some(occurrence.clone());
-    let (choice, mutation) = match (action, task_id) {
-        (ReminderAlertActionDto::Done, Some(item_id)) => (
+    let occurrence = (!occurrence_text.is_empty()).then(|| occurrence_text.clone());
+    let (choice, mutation) = match (action, kind) {
+        (ReminderAlertActionDto::Snooze { until }, AlertKind::Task | AlertKind::Event) => {
+            return match until.until(runtime) {
+                Err(refusal) => refused_change(space_id, refusal),
+                Ok(at) => {
+                    match runtime
+                        .background()
+                        .background_snooze_alert(&space_id, &reminder_id, &at)
+                    {
+                        Ok(true) => {
+                            let mut result = unavailable_mutation_result(
+                                space_id,
+                                None,
+                                SpaceRefusalReasonDto::Unavailable,
+                            );
+                            result.status = SpaceOperationalSurfaceCommandStatusDto::Applied;
+                            result.unavailable_reason = None;
+                            result
+                        }
+                        Ok(false) => refused_change(
+                            space_id,
+                            SpaceOperationalMutationRefusalDto::EntityOutOfScope,
+                        ),
+                        Err(denial) => unavailable_mutation_result(
+                            space_id,
+                            None,
+                            crate::errors::sync_gate_refusal_space_authority_refusal(
+                                runtime,
+                                &facets_runtime::SyncGateRefusal::from(denial),
+                            )
+                            .reason(),
+                        ),
+                    }
+                }
+            };
+        }
+        (ReminderAlertActionDto::Done, AlertKind::Event) => {
+            return refused_change(
+                space_id,
+                SpaceOperationalMutationRefusalDto::InvalidMutation,
+            )
+        }
+        (ReminderAlertActionDto::Done, AlertKind::Task) => (
             "done",
             SpaceOperationalMutationDto::CompleteTask {
-                item_id: item_id.to_owned(),
+                item_id,
                 source_project_id,
-                occurrence: seen,
+                occurrence,
             },
         ),
-        (ReminderAlertActionDto::Done, None) => (
+        (ReminderAlertActionDto::Done, AlertKind::Reminder) => (
             "done",
             SpaceOperationalMutationDto::DismissReminder {
-                reminder_id: reminder_id.clone(),
+                reminder_id: item_id,
                 source_project_id,
-                occurrence: seen,
+                occurrence,
             },
         ),
-        (ReminderAlertActionDto::Snooze { until }, task_id) => (
+        (ReminderAlertActionDto::Snooze { until }, AlertKind::Reminder) => (
             match until {
+                ReminderSnoozeDto::InFifteenMinutes => "in-fifteen-minutes",
                 ReminderSnoozeDto::InAnHour => "in-an-hour",
                 ReminderSnoozeDto::Tomorrow { .. } => "tomorrow",
                 ReminderSnoozeDto::At { .. } => "at",
             },
-            match task_id {
-                Some(item_id) => SpaceOperationalMutationDto::RescheduleTask {
-                    item_id: item_id.to_owned(),
-                    source_project_id,
-                    at: match until.until(runtime) {
-                        Ok(at) => at,
-                        Err(refusal) => return refused_change(space_id, refusal),
-                    },
-                    occurrence: seen,
-                },
-                None => SpaceOperationalMutationDto::SnoozeReminder {
-                    reminder_id: reminder_id.clone(),
-                    source_project_id,
-                    until,
-                    occurrence: seen,
-                },
+            SpaceOperationalMutationDto::SnoozeReminder {
+                reminder_id: item_id,
+                source_project_id,
+                until,
+                occurrence,
             },
         ),
     };
@@ -844,7 +880,7 @@ pub fn apply_reminder_alert_action(
         runtime,
         ApplySpaceOperationalMutationRequestDto {
             space_id,
-            client_mutation_id: format!("reminder-alert:{reminder_id}:{occurrence}:{choice}"),
+            client_mutation_id: format!("reminder-alert:{reminder_id}:{occurrence_text}:{choice}"),
             mutation,
             authored_at: None,
         },

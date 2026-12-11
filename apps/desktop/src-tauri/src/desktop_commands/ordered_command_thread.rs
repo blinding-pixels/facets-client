@@ -82,7 +82,7 @@ mod tests {
     use tauri::webview::InvokeRequest;
     use tauri::{Listener, Manager, WebviewWindowBuilder};
 
-    const EXPORT_TO_NATIVE_FILE: &str = "facets_documents_export_markdown_to_native_file";
+    const EXPORT_TO_NATIVE_FILE: &str = "facets_documents_export_to_native_file";
     const SAVE_DOCUMENT_UPDATE: &str = "facets_documents_save_document_update";
     const PENDING_SAVES_FLUSHED: &str = "facets_window_pending_saves_flushed";
     const WINDOW_ASKED_TO_SAVE: &str = "window asked to save";

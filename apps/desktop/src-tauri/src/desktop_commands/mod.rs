@@ -44,8 +44,7 @@ pub(crate) use facets_host::DesktopSyncLinkCoordinator;
 #[cfg(feature = "test-support")]
 pub(crate) use home_spaces::{execute_local_bridge_membership_mutation, execute_space_deletion};
 pub(crate) use ordered_command_thread::OrderedCommandThread;
-#[cfg(target_os = "macos")]
-pub(crate) use sync_link::handle_opened_urls;
+pub(crate) use sync_link::handle_opened_url_strings;
 pub(crate) use vault::{close_runtime_data_and_refresh, lock_facets_and_refresh};
 #[path = "documents.rs"]
 mod documents;
@@ -105,6 +104,7 @@ fn collect_command_registry() -> SpectaBuilder<Wry> {
             vault::facets_vault_lock,
             vault::facets_window_pending_saves_flushed,
             shell_search::facets_window_set_menu_shortcuts,
+            shell_search::facets_app_install_update,
             status::facets_sync_status,
             status::facets_sync_activity,
             status::facets_relay_status,
@@ -127,7 +127,7 @@ fn collect_command_registry() -> SpectaBuilder<Wry> {
             home_spaces::facets_spaces_query_storage,
             documents::facets_documents_list_project_documents,
             documents::facets_documents_import_markdown_from_native_file,
-            documents::facets_documents_export_markdown_to_native_file,
+            documents::facets_documents_export_to_native_file,
             documents::facets_documents_query_file_embeds,
             documents::facets_documents_embed_file,
             documents::facets_documents_embed_native_files,
@@ -157,6 +157,10 @@ fn collect_command_registry() -> SpectaBuilder<Wry> {
             files::facets_files_prepare_delete,
             files::facets_files_delete_permanently,
             files::facets_files_withdraw_upload,
+            files::facets_files_create_share_link,
+            files::facets_files_share_links,
+            files::facets_files_copy_share_link,
+            files::facets_files_revoke_share_link,
             home_spaces::facets_home_read_model_query,
             home_spaces::facets_spaces_read_model_query,
             home_spaces::facets_space_detail_query,

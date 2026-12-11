@@ -623,12 +623,16 @@ async fn run_websocket_loop(
         )?;
     }
 
-    let (socket, _) = match super::gateway::dial_relay_websocket(request).await {
-        Ok(connection) => {
+    let socket = match super::gateway::dial_relay_websocket(request).await {
+        Ok((socket, response)) => {
+            super::client_protocol_notice::observe_websocket_answer(
+                response.status(),
+                response.headers(),
+            );
             if let Some(ready_tx) = ready_tx {
                 ready_tx.send(Ok(()));
             }
-            connection
+            socket
         }
         Err(error) => {
             let error = websocket_connect_error(error);
@@ -868,6 +872,10 @@ async fn run_connected_websocket_session(
 fn websocket_connect_error(error: tokio_tungstenite::tungstenite::Error) -> RelayClientError {
     match error {
         tokio_tungstenite::tungstenite::Error::Http(response) => {
+            super::client_protocol_notice::observe_websocket_answer(
+                response.status(),
+                response.headers(),
+            );
             relay_error_from_status_body(response.status().as_u16(), response.body().as_deref())
         }
         error => RelayClientError::Transport(error.into()),

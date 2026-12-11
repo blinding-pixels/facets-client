@@ -88,7 +88,7 @@ impl FilesRuntime {
                     })?
                     .filter(|stored_size| {
                         Some(*stored_size)
-                            == super::estimated_encrypted_file_size(rendition_plaintext_size_bytes)
+                            == facets_crypto::encrypted_file_revision_size(rendition_plaintext_size_bytes)
                     })
                     .ok_or(FilesRuntimeError::InvalidVerifiedEncryptionFrameContract(crate::RuntimeDiagnosticErrorClass::FILES_FRAME_FILES_BROKER_UPLOAD_ORCHESTRATION_UPLOAD_FILE_JOB_WITH_BROKER_CONTRACT_3))?;
                 ensure_cloud_file_revision_within_limit(encrypted_revision_size_bytes)?;
@@ -810,7 +810,8 @@ fn upload_attempt_report(error: &FilesRuntimeError) -> facets_sync::AttemptRepor
         | FilesRuntimeError::InvalidVerifiedEncryptionFrameContract(_)
         | FilesRuntimeError::MissingRelayConfig
         | FilesRuntimeError::StaleQuotaReservation
-        | FilesRuntimeError::PathEscape => {
+        | FilesRuntimeError::PathEscape
+        | FilesRuntimeError::ShareLink(_) => {
             AttemptReport::NotPrepared(RetryReason::LocalPreparation)
         }
     }

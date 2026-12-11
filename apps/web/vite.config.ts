@@ -31,7 +31,15 @@ export default defineConfig(({ command, mode }) => {
       fs: { allow: [repositoryRoot] }
     },
     build: {
-      outDir: "dist"
+      outDir: "dist",
+      rollupOptions: {
+        // The Android screens build only for the Android app (`--mode android`), so the Mac app's bundle
+        // carries none of them.
+        input: {
+          main: resolve(webRoot, "index.html"),
+          ...(mode === "android" ? { android: resolve(webRoot, "android.html") } : {})
+        }
+      }
     },
     resolve: {
       alias: {

@@ -89,7 +89,9 @@ pub mod platform;
 pub mod uri_component;
 pub use runtime_foundation::account_contracts::RuntimeAccountBootstrapSnapshot;
 pub use runtime_foundation::files_contracts::FilesAuthorityError;
-pub use runtime_foundation::files_contracts::{FilesRuntimeError, RemoteFileMaterializationStage};
+pub use runtime_foundation::files_contracts::{
+    FileShareLinkRefusal, FilesRuntimeError, RemoteFileMaterializationStage,
+};
 pub use runtime_foundation::runtime_control_contracts::RuntimeControlEnvelopePayload;
 pub use runtime_foundation::runtime_control_contracts::RuntimeControlHost;
 pub use runtime_foundation::sync_admitted_participant_identity_gate_vocabulary::AdmittedParticipantIdentityVerdict;
@@ -248,6 +250,10 @@ pub use runtime_foundation::background_delivery_contracts::ConflictingCarrierNot
 pub use runtime_foundation::mls_received_epoch_application_signature_values::TransitionRefusal;
 pub use runtime_foundation::mls_received_epoch_application_signature_values::TransitionStep;
 pub use runtime_foundation::mls_received_epoch_application_signature_values::TransitionWait;
+pub use runtime_foundation::notification_gateway::{
+    Activity, AlertChoice, AlertClock, AlertKind, Group, InviteNotice, MemberNotice, Notice,
+    Notification, Presentation, Timed,
+};
 pub use runtime_foundation::recipient_admission_contracts::RecipientKeyPackagePoolTransport;
 pub use runtime_foundation::recipient_admission_contracts::RuntimeConsumedRecipientKeyPackage;
 pub use runtime_foundation::recipient_admission_contracts::RuntimeRecipientKeyPackagePoolStatus;

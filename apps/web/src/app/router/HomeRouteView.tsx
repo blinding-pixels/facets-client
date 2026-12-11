@@ -1,3 +1,4 @@
+import type { SearchResultTargetDto } from "@facets/contracts";
 import { useEffect } from "react";
 import { UnavailableShellState } from "../shell/states/UnavailableShellState";
 import { useAppRuntime } from "../providers/AppRuntimeProvider";
@@ -6,16 +7,18 @@ import { HomeScreen } from "../../features/home";
 import { useHomeRouteRuntime } from "../../features/home/hooks/useHomeRouteRuntime";
 import type { HomeRouteState } from "./homeRouteState";
 import { useRouteReadyFocus } from "./routeReadyFocus";
-import type { SharedSurfaceSelectedItem } from "../../features/shared-surfaces";
+import type { SharedSurfaceItemRef, SharedSurfaceSelectedItem } from "../../features/shared-surfaces";
+import { buildSearchResultHref } from "./searchResultHref";
 
 interface HomeRouteViewProps {
+  navigate: (href: string) => void;
   onCreateSpace: () => void;
   onLikelySpaceChange: (spaceId: string | null) => void;
   onSelectSpace: (spaceId: string) => void;
   routeState: HomeRouteState;
 }
 
-export const HomeRouteView = ({ onCreateSpace, onLikelySpaceChange, onSelectSpace, routeState }: HomeRouteViewProps) => {
+export const HomeRouteView = ({ navigate, onCreateSpace, onLikelySpaceChange, onSelectSpace, routeState }: HomeRouteViewProps) => {
   const appRuntime = useAppRuntime();
   const { warmCaptureParser } = useShellRuntime();
   const runtime = useHomeRouteRuntime({
@@ -50,6 +53,10 @@ export const HomeRouteView = ({ onCreateSpace, onLikelySpaceChange, onSelectSpac
       onCreateSpace={onCreateSpace}
       onOpenQuickThoughts={routeState.openQuickThoughts}
       onSelectSpace={onSelectSpace}
+      onOpenItem={(item) => {
+        const href = buildSearchResultHref(operationalItemTarget(item));
+        if (href) navigate(href);
+      }}
       runtime={homeRuntime}
       sharedSurfaceRuntime={runtime.sharedSurfaceRuntime}
       operationalSurfaceStatus={runtime.operationalSurfaceStatus}
@@ -78,4 +85,11 @@ const selectedSharedItemForHomeRoute = (
     default:
       return null;
   }
+};
+
+const operationalItemTarget = ({ spaceId, sourceProjectId, type, recordId }: SharedSurfaceItemRef): SearchResultTargetDto => {
+  const shared = { spaceId, surface: type, itemId: recordId, entityKind: null, fileId: null };
+  return sourceProjectId
+    ? { kind: "project-surface", sourceProjectId, documentId: null, ...shared }
+    : { kind: "space-overview", ...shared };
 };

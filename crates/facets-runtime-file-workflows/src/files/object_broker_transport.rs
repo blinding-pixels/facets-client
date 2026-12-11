@@ -522,6 +522,52 @@ impl ObjectBrokerClient {
         )
     }
 
+    pub(crate) fn create_file_share(
+        &self,
+        request: &facets_sync::relay::transport::file_share_links::CreateFileShareRequest,
+    ) -> Result<facets_sync::relay::transport::file_share_links::CreatedFileShare, FilesRuntimeError>
+    {
+        self.space_post_json(
+            &request.scope_id,
+            facets_sync::relay::transport::file_share_links::FILE_SHARE_CREATE_ROUTE,
+            request,
+        )
+    }
+
+    pub(crate) fn list_file_shares(
+        &self,
+        request: &facets_sync::relay::transport::file_share_links::ListFileSharesRequest,
+    ) -> Result<facets_sync::relay::transport::file_share_links::FileShareList, FilesRuntimeError>
+    {
+        self.space_post_json(
+            &request.scope_id,
+            facets_sync::relay::transport::file_share_links::FILE_SHARE_LIST_ROUTE,
+            request,
+        )
+    }
+
+    pub(crate) fn revoke_file_share(
+        &self,
+        request: &facets_sync::relay::transport::file_share_links::RevokeFileShareRequest,
+    ) -> Result<(), FilesRuntimeError> {
+        self.space_post_without_response(
+            &request.scope_id,
+            facets_sync::relay::transport::file_share_links::FILE_SHARE_REVOKE_ROUTE,
+            request,
+        )
+    }
+
+    pub(crate) fn revoke_file_shares(
+        &self,
+        request: &facets_sync::relay::transport::file_share_links::RevokeFileSharesRequest,
+    ) -> Result<(), FilesRuntimeError> {
+        self.space_post_without_response(
+            &request.scope_id,
+            facets_sync::relay::transport::file_share_links::FILE_SHARE_REVOKE_FILE_ROUTE,
+            request,
+        )
+    }
+
     pub(crate) fn complete_file_revision_delete(
         &self,
         request: &DeleteFileRevisionRequest,

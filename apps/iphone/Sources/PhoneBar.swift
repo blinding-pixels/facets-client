@@ -168,7 +168,7 @@ struct BarButton: View {
                     .accessibilityHidden(true)
                 Text(item.title)
                     .font(Tokens.Typeface.status)
-                    .foregroundStyle(tint)
+                    .foregroundStyle(item.selected ? Tokens.Tint.selected : tint)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }

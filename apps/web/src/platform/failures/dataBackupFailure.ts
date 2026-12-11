@@ -3,10 +3,11 @@ import {
   type DataBackupUnavailableReasonDto,
 } from "@facets/contracts";
 import type { FailureFix, FailureMeaning } from "./failureMeaning";
+import { devicePlatform } from "../shell";
 
 const dataBackupWords = {
   "unlock-required": "The backup couldn't continue. Unlock Facets and try again.",
-  opening: "Facets is still opening your data on this Mac.",
+  opening: `Facets is still opening your data on ${devicePlatform.thisDevice}.`,
   "connection-required": "Couldn't reach your cloud backups. Check your connection and try again.",
   "recovery-words-required": "The recovery words didn't match. Check your 24 words and try again.",
   "choose-another-file": "This backup couldn't be read. Choose another backup file.",

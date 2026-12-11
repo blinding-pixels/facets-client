@@ -1,5 +1,6 @@
 mod authority_sql;
 mod encryption_frame_sql;
+mod file_share_link_sql;
 mod file_upload_job_transitions;
 pub(crate) mod files_authority;
 mod files_journal;
@@ -17,6 +18,10 @@ mod tree_sql;
 pub(crate) use authority_sql::*;
 pub use encryption_frame_sql::file_ingest_staging_id;
 pub(crate) use encryption_frame_sql::*;
+pub(crate) use file_share_link_sql::*;
+pub use file_share_link_sql::{
+    FileShareRevocationTarget, FileShareWork, NewFileShareLink, StoredFileShareLinkSecret,
+};
 pub(crate) use file_upload_job_transitions::*;
 pub(crate) use files_journal::*;
 pub use files_materialization_state::{recovery_disposition, FileRecoveryDisposition};

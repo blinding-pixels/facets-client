@@ -2,7 +2,7 @@ use crate::CommandHost;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-pub const DOCUMENT_EDITOR_COMMANDS: [&str; 16] = [
+pub const DOCUMENT_EDITOR_COMMANDS: [&str; 17] = [
     "facets_diagnostics_record_web_event",
     "facets_backend_status",
     "facets_background_status",
@@ -14,11 +14,12 @@ pub const DOCUMENT_EDITOR_COMMANDS: [&str; 16] = [
     "facets_documents_embed_file",
     "facets_documents_embed_native_files",
     "facets_documents_import_markdown_from_native_file",
-    "facets_documents_export_markdown_to_native_file",
+    "facets_documents_export_to_native_file",
     "facets_files_prepare_delete",
     "facets_files_delete_permanently",
     "facets_files_open_externally",
     "facets_files_export",
+    "facets_files_materialize",
 ];
 
 #[derive(Deserialize)]
@@ -124,13 +125,9 @@ pub async fn document_editor_send(
             host,
             crate::facets_documents_import_markdown_from_native_file(host).await,
         ),
-        "facets_documents_export_markdown_to_native_file" => encode(
+        "facets_documents_export_to_native_file" => encode(
             host,
-            crate::facets_documents_export_markdown_to_native_file(
-                host,
-                decode(host, request_json)?,
-            )
-            .await,
+            crate::facets_documents_export_to_native_file(host, decode(host, request_json)?).await,
         ),
         "facets_files_prepare_delete" => encode(
             host,
@@ -147,6 +144,10 @@ pub async fn document_editor_send(
         "facets_files_export" => encode(
             host,
             crate::facets_files_export(host, decode(host, request_json)?),
+        ),
+        "facets_files_materialize" => encode(
+            host,
+            crate::facets_files_materialize(host, decode(host, request_json)?),
         ),
         _ => None,
     }

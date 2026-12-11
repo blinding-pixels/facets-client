@@ -19,6 +19,10 @@ struct ScheduledReminder: Equatable {
     let id: String
     let title: String
     let spaceName: String
+    let body: String
+    let category: String
+    let quietCategory: String
+    let hidden: String
     let firesIn: TimeInterval
     let occurrence: [String: String]
 
@@ -26,38 +30,47 @@ struct ScheduledReminder: Equatable {
         id = "facets.reminder.\(reminder.spaceId).\(reminder.reminderId).\(reminder.remindAt)"
         title = reminder.title
         spaceName = reminder.spaceName ?? "Facets"
+        (body, category, quietCategory, hidden) = (reminder.body, reminder.category, reminder.quietCategory, reminder.hidden)
         firesIn = TimeInterval(reminder.firesInMs) / 1000
-        occurrence = ["spaceId": reminder.spaceId, "reminderId": reminder.reminderId, "occurrence": reminder.remindAt]
+        occurrence = (["spaceId": reminder.spaceId, "reminderId": reminder.reminderId, "occurrence": reminder.occurrence,
+                      "surface": reminder.surface, "itemId": reminder.itemId, "projectId": reminder.sourceProjectId]
+            as [String: String?]).compactMapValues { $0 }
+    }
+}
+
+struct TappedAlert {
+    let spaceId: String
+    let reminderId: String
+    let occurrence: String
+    let destination: Destination
+
+    init?(_ info: [AnyHashable: Any]) {
+        guard let spaceId = info["spaceId"] as? String, let reminderId = info["reminderId"] as? String,
+              let occurrence = info["occurrence"] as? String else { return nil }
+        (self.spaceId, self.reminderId, self.occurrence) = (spaceId, reminderId, occurrence)
+        destination = Destination(spaceId: spaceId, projectId: info["projectId"] as? String,
+                                  surface: info["surface"] as? String ?? "hub", itemId: info["itemId"] as? String)
+    }
+
+    func request(_ action: ReminderAlertActionDto) -> ReminderAlertActionRequestDto {
+        ReminderAlertActionRequestDto(spaceId: spaceId, reminderId: reminderId, occurrence: occurrence, action: action)
     }
 }
 
 final class ReminderNotifications {
-    private static let category = "facets.reminder"
-    private static let actionable = "facets.reminder.actions"
     private let center: UNUserNotificationCenter
 
     init(center: UNUserNotificationCenter = .current()) {
         self.center = center
     }
 
-    private static let actions = [
-        ("facets.reminder.done", "Mark done"),
-        ("facets.reminder.hour", "Snooze 1 hour"),
-        ("facets.reminder.tomorrow", "Snooze until tomorrow"),
-    ]
-
     @MainActor private static let delegate = Delegate()
 
-    @MainActor static func install(acting: @escaping (ReminderAlertActionRequestDto, String) async -> Void,
+    @MainActor static func install(answering: @escaping (TappedAlert, String?, String) async -> Void,
                                    openingPendingInvites: @escaping () async -> Void) {
-        delegate.acting = acting
+        delegate.answering = answering
         delegate.openingPendingInvites = openingPendingInvites
-        let center = UNUserNotificationCenter.current()
-        center.delegate = delegate
-        center.setNotificationCategories([UNNotificationCategory(
-            identifier: actionable,
-            actions: actions.map { UNNotificationAction(identifier: $0.0, title: $0.1, options: [.authenticationRequired]) },
-            intentIdentifiers: [])])
+        UNUserNotificationCenter.current().delegate = delegate
     }
 
     static func alertsDenied() async -> Bool {
@@ -65,7 +78,7 @@ final class ReminderNotifications {
     }
 
     @MainActor private final class Delegate: NSObject, UNUserNotificationCenterDelegate {
-        var acting: ((ReminderAlertActionRequestDto, String) async -> Void)?
+        var answering: ((TappedAlert, String?, String) async -> Void)?
         var openingPendingInvites: (() async -> Void)?
 
         func userNotificationCenter(_ center: UNUserNotificationCenter,
@@ -74,52 +87,33 @@ final class ReminderNotifications {
         }
 
         func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-            if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-               response.notification.request.content.userInfo["opensPendingInvites"] as? Bool == true {
+            let content = response.notification.request.content
+            let tapped = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+            if tapped, content.userInfo["opensPendingInvites"] as? Bool == true {
                 await openingPendingInvites?()
             }
-            guard let request = ReminderNotifications.action(for: response) else { return }
-            await acting?(request, response.notification.request.content.title)
+            guard let alert = TappedAlert(content.userInfo) else { return }
+            await answering?(alert, tapped ? nil : response.actionIdentifier, content.title)
         }
     }
 
-    func notApplied(_ title: String, words: String, sound: String?) async throws {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = words
-        content.sound = Self.sound(named: sound)
-        content.categoryIdentifier = Self.category
-        try await center.add(UNNotificationRequest(identifier: "facets.reminder.not-applied.\(UUID().uuidString)",
-                                                   content: content, trigger: nil))
-    }
-
-    func notice(_ notificationId: String, title: String, body: String, show: DeviceNotificationShowDto,
-                opensPendingInvites: Bool) async throws {
+    func notice(_ notificationId: String, words: NoticeWords, show: DeviceNotificationShowDto,
+                opensPendingInvites: Bool, alert: NoticeAlert?) async throws {
         guard await allowed(asking: false) else { return }
         let content = UNMutableNotificationContent()
         if show == .content {
-            (content.title, content.body) = (title, body)
+            (content.title, content.body, content.categoryIdentifier) = (words.title, words.body, words.category)
         } else {
-            content.body = "You have a new notification"
+            (content.body, content.categoryIdentifier) = (words.hidden, words.quietCategory)
         }
-        content.sound = .default
-        content.userInfo = ["opensPendingInvites": opensPendingInvites]
+        let wakes = await center.deliveredNotifications().map(\.request)
+            .filter { $0.content.userInfo["wake"] as? Bool == true }.map(\.identifier)
+        center.removeDeliveredNotifications(withIdentifiers: wakes)
+        content.sound = wakes.isEmpty ? .default : nil
+        content.userInfo = (["opensPendingInvites": opensPendingInvites, "spaceId": alert?.spaceId,
+                             "reminderId": alert?.reminderId, "occurrence": alert.map { _ in "" }, "surface": alert?.surface,
+                             "itemId": alert?.itemId, "projectId": alert?.sourceProjectId] as [String: Any?]).compactMapValues { $0 }
         try await center.add(UNNotificationRequest(identifier: "facets.notice.\(notificationId)", content: content, trigger: nil))
-    }
-
-    static func action(for response: UNNotificationResponse) -> ReminderAlertActionRequestDto? {
-        let info = response.notification.request.content.userInfo
-        let action: ReminderAlertActionDto
-        switch response.actionIdentifier {
-        case actions[0].0: action = .done
-        case actions[1].0: action = .snooze(until: .inAnHour)
-        case actions[2].0: action = .snooze(until: .tomorrow(deviceTimeZone: TimeZone.current.identifier))
-        default: return nil
-        }
-        guard let spaceId = info["spaceId"] as? String,
-              let reminderId = info["reminderId"] as? String,
-              let occurrence = info["occurrence"] as? String else { return nil }
-        return ReminderAlertActionRequestDto(spaceId: spaceId, reminderId: reminderId, occurrence: occurrence, action: action)
     }
 
     static func sound(named name: String?) -> UNNotificationSound {
@@ -132,14 +126,15 @@ final class ReminderNotifications {
         case .content:
             content.title = reminder.title
             content.subtitle = reminder.spaceName
+            content.body = reminder.body
         case .nameOnly:
             content.title = reminder.spaceName
-            content.body = "You have a reminder"
+            content.body = reminder.hidden
         case .nothing:
-            content.body = "You have a reminder"
+            content.body = reminder.hidden
         }
         content.sound = Self.sound(named: sound)
-        content.categoryIdentifier = show == .content ? actionable : category
+        content.categoryIdentifier = show == .content ? reminder.category : reminder.quietCategory
         content.userInfo = reminder.occurrence
         return content
     }
@@ -151,7 +146,14 @@ final class ReminderNotifications {
         center.removeDeliveredNotifications(withIdentifiers: delivered)
     }
 
-    func replaceAll(with reminders: [ScheduledReminder], show: DeviceNotificationShowDto, sound: String?) async -> Bool {
+    func replaceAll(with reminders: [ScheduledReminder], categories: [AlertCategoryDto], show: DeviceNotificationShowDto,
+                    sound: String?) async -> Bool {
+        center.setNotificationCategories(Set(categories.map { category in
+            UNNotificationCategory(identifier: category.id, actions: category.actions.map {
+                UNNotificationAction(identifier: $0.id, title: $0.title, options: $0.opens ? [.foreground] : [.authenticationRequired])
+            }, intentIdentifiers: [],
+            hiddenPreviewsBodyPlaceholder: NSString.localizedUserNotificationString(forKey: category.placeholder, arguments: nil))
+        }))
         let wanted = Dictionary(reminders.map { ($0.id, Self.request(for: $0, show: show, sound: sound)) },
                                 uniquingKeysWith: { first, _ in first })
         let pending = Dictionary(await center.pendingNotificationRequests()
@@ -171,7 +173,7 @@ final class ReminderNotifications {
     }
 
     private static func isReminder(_ request: UNNotificationRequest) -> Bool {
-        [category, actionable].contains(request.content.categoryIdentifier)
+        request.content.userInfo["reminderId"] != nil
     }
 
     private static func request(for reminder: ScheduledReminder, show: DeviceNotificationShowDto, sound: String?) -> UNNotificationRequest {
@@ -219,7 +221,7 @@ struct NotificationSettingsView: View {
                 .pickerStyle(.inline)
             }
             Section {
-                Text("Reminders are set on this iPhone ahead of time. With No name or content they say only “You have a reminder”.")
+                Text("Reminders are set on this iPhone ahead of time. With No name or content they say only what kind they are, such as “1 new Calendar notification”.")
             }
             if let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
                 Section {

@@ -5,8 +5,8 @@ use std::{
 };
 
 use facets_runtime::{
-    BackgroundNotificationHandoff, BackgroundReminderScheduleRequest, FacetsRuntime,
-    NativeHostHandoffLease,
+    BackgroundNotificationHandoff, BackgroundReminderDeliveryRequest,
+    BackgroundReminderScheduleRequest, FacetsRuntime, NativeHostHandoffLease,
 };
 use tauri::{AppHandle, Manager, Wry};
 
@@ -14,7 +14,7 @@ use crate::shell::{
     emit_background_status, emit_runtime_status, route_background_notification_click,
 };
 
-type DesktopAppHandle = AppHandle<Wry>;
+pub(crate) type DesktopAppHandle = AppHandle<Wry>;
 
 #[derive(Clone)]
 pub(crate) struct BackgroundNotificationHost {
@@ -27,7 +27,7 @@ struct BackgroundNotificationHostInner {
     held_actions: Mutex<Vec<(String, facets_ipc::ReminderAlertActionDto)>>,
 }
 
-use facets_runtime::BackgroundNotificationAuthorization as NotificationAuthorization;
+pub(crate) use facets_runtime::BackgroundNotificationAuthorization as NotificationAuthorization;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NotificationDeliveryOutcome {
@@ -36,24 +36,30 @@ enum NotificationDeliveryOutcome {
     Retryable,
 }
 
-type AuthorizationAnswer = Box<dyn FnOnce(NotificationAuthorization) + Send>;
+pub(crate) type AuthorizationAnswer = Box<dyn FnOnce(NotificationAuthorization) + Send>;
 
-use super::background_notification_submission::SubmissionConfirmation;
+pub(crate) use super::background_notification_submission::SubmissionConfirmation;
 
-trait BackgroundNotificationBridge: Send + Sync {
+pub(crate) trait BackgroundNotificationBridge: Send + Sync {
     fn authorize(&self, on_answer: AuthorizationAnswer) -> NotificationAuthorization;
 
     fn submit(
         &self,
         handoff: &NativeHostHandoffLease<'_>,
-        notification_id: &str,
-        title: &str,
-        body: &str,
+        content: &BackgroundReminderDeliveryRequest,
     ) -> Result<SubmissionConfirmation, &'static str>;
 
     fn withdraw_pending(&self);
 
     fn clear_reminder(&self, notification_id: &str) -> Result<(), &'static str>;
+
+    fn time_zone(&self) -> String {
+        "UTC".to_string()
+    }
+
+    fn twenty_four_hour(&self) -> bool {
+        false
+    }
 }
 
 impl BackgroundNotificationHost {
@@ -333,16 +339,9 @@ fn deliver_reminder(
     match runtime.background().background_hand_off_reminder(
         &request.notification_id,
         &request.title,
-        &request.body,
+        &facets_ipc::alert_clock(runtime, &bridge.time_zone(), bridge.twenty_four_hour()),
         || authorize_notification(runtime, bridge, on_answer),
-        |handoff, delivery| {
-            bridge.submit(
-                handoff,
-                &delivery.notification_id,
-                &delivery.title,
-                &delivery.body,
-            )
-        },
+        |handoff, delivery| bridge.submit(handoff, delivery),
     ) {
         BackgroundNotificationHandoff::HandedOff((delivery, submitted)) => confirm_notification(
             runtime,
@@ -375,9 +374,14 @@ fn deliver_notification(
         |handoff| {
             bridge.submit(
                 handoff,
-                &request.notification_id,
-                &request.title,
-                &request.body,
+                &BackgroundReminderDeliveryRequest {
+                    notification_id: request.notification_id.clone(),
+                    title: request.words.title.clone(),
+                    subtitle: request.words.subtitle.clone(),
+                    body: request.words.body.clone(),
+                    category: request.words.category,
+                    presentation: facets_runtime::BackgroundNotificationPresentation::Full,
+                },
             )
         },
     ) {
@@ -427,6 +431,9 @@ fn due_after(remind_at: &str, now: std::time::SystemTime) -> Duration {
 fn build_background_notification_bridge(
     app: &DesktopAppHandle,
 ) -> Result<Arc<dyn BackgroundNotificationBridge>, &'static str> {
+    if let Some(bridge) = crate::native::build_background_notification_bridge(app) {
+        return bridge;
+    }
     Ok(Arc::new(NoopBackgroundNotificationBridge::new(
         app,
         facets_runtime::RuntimeDiagnosticErrorClass::NOTIFICATION_AUTHORIZE_PLATFORM_UNSUPPORTED,
@@ -468,9 +475,7 @@ impl BackgroundNotificationBridge for NoopBackgroundNotificationBridge {
     fn submit(
         &self,
         _handoff: &NativeHostHandoffLease<'_>,
-        _notification_id: &str,
-        _title: &str,
-        _body: &str,
+        _content: &BackgroundReminderDeliveryRequest,
     ) -> Result<SubmissionConfirmation, &'static str> {
         self.diagnostics.record_runtime_local_failure(
             "native-notification-submit",
@@ -559,10 +564,12 @@ mod macos {
         define_class, rc::Retained, runtime::ProtocolObject, DefinedClass, MainThreadOnly,
     };
     use objc2_foundation::{
-        MainThreadMarker, NSArray, NSError, NSObject, NSObjectProtocol, NSSet, NSString, NSTimeZone,
+        MainThreadMarker, NSArray, NSDateFormatter, NSError, NSLocale, NSObject, NSObjectProtocol,
+        NSSet, NSString, NSTimeZone,
     };
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNMutableNotificationContent, UNNotification, UNNotificationAction,
+        NSStringUNUserNotificationCenterSupport, UNAuthorizationOptions,
+        UNMutableNotificationContent, UNNotification, UNNotificationAction,
         UNNotificationActionOptions, UNNotificationCategory, UNNotificationCategoryOptions,
         UNNotificationDefaultActionIdentifier, UNNotificationDismissActionIdentifier,
         UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
@@ -581,41 +588,23 @@ mod macos {
         pub(super) on_action: Box<dyn Fn(String, facets_ipc::ReminderAlertActionDto) + Send + Sync>,
     }
 
-    const REMINDER_ACTIONS: [(&str, &str); 3] = [
-        ("facets-reminder-done", "Mark done"),
-        ("facets-reminder-hour", "Snooze 1 hour"),
-        ("facets-reminder-tomorrow", "Snooze until tomorrow"),
-    ];
-
-    fn reminder_action(action_id: &str) -> Option<facets_ipc::ReminderAlertActionDto> {
-        use facets_ipc::{ReminderAlertActionDto::*, ReminderSnoozeDto::*};
-        Some(
-            match REMINDER_ACTIONS
-                .iter()
-                .position(|(id, _)| *id == action_id)?
-            {
-                0 => Done,
-                1 => Snooze { until: InAnHour },
-                _ => Snooze {
-                    until: Tomorrow {
-                        device_time_zone: NSTimeZone::localTimeZone().name().to_string(),
-                    },
-                },
-            },
-        )
-    }
-
     impl NotificationResponseHandler {
         pub(super) fn receive_response(&self, response: &UNNotificationResponse) {
             let notification_id = response.notification().request().identifier().to_string();
             let action_id = response.actionIdentifier().to_string();
             let dismiss_identifier = unsafe { UNNotificationDismissActionIdentifier }.to_string();
             let default_identifier = unsafe { UNNotificationDefaultActionIdentifier }.to_string();
+            let response = facets_ipc::alert_response(
+                &action_id,
+                NSTimeZone::localTimeZone().name().to_string(),
+            );
             if action_id == dismiss_identifier {
                 (self.on_dismiss)(notification_id);
-            } else if action_id == default_identifier {
+            } else if action_id == default_identifier
+                || response == Some(facets_ipc::AlertResponseDto::Open)
+            {
                 (self.on_click)(notification_id);
-            } else if let Some(action) = reminder_action(&action_id) {
+            } else if let Some(facets_ipc::AlertResponseDto::Act { action }) = response {
                 (self.on_action)(notification_id, action);
             }
         }
@@ -662,56 +651,56 @@ mod macos {
         }
     }
 
-    const BACKGROUND_NOTIFICATION_CATEGORY_ID: &str = "facets-background";
-    const REMINDER_NOTIFICATION_CATEGORY_ID: &str = "facets-reminder";
-
     pub(super) fn notification_categories() -> Retained<NSSet<UNNotificationCategory>> {
-        let category = |id: &str, actions: &NSArray<UNNotificationAction>| {
-            UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_options(
-                &NSString::from_str(id),
-                actions,
-                &NSArray::new(),
-                UNNotificationCategoryOptions::CustomDismissAction,
-            )
-        };
-        let actions = REMINDER_ACTIONS.map(|(id, title)| {
-            UNNotificationAction::actionWithIdentifier_title_options(
-                &NSString::from_str(id),
-                &NSString::from_str(title),
-                UNNotificationActionOptions::empty(),
-            )
-        });
-        NSSet::from_slice(&[
-            &*category(BACKGROUND_NOTIFICATION_CATEGORY_ID, &NSArray::new()),
-            &*category(
-                REMINDER_NOTIFICATION_CATEGORY_ID,
-                &NSArray::from_retained_slice(&actions),
-            ),
-        ])
+        let categories = facets_runtime::AlertKind::categories()
+            .map(|(id, choices, group)| {
+                let actions = choices
+                    .iter()
+                    .map(|choice| {
+                        UNNotificationAction::actionWithIdentifier_title_options(
+                            &NSString::from_str(choice.id()),
+                            &NSString::from_str(choice.title()),
+                            if *choice == facets_runtime::AlertChoice::Open {
+                                UNNotificationActionOptions::Foreground
+                            } else {
+                                UNNotificationActionOptions::empty()
+                            },
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                let placeholder = unsafe {
+                    NSString::localizedUserNotificationStringForKey_arguments(
+                        &NSString::from_str(&group.placeholder()),
+                        None,
+                    )
+                };
+                UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_hiddenPreviewsBodyPlaceholder_options(
+                    &NSString::from_str(id),
+                    &NSArray::from_retained_slice(&actions),
+                    &NSArray::new(),
+                    &placeholder,
+                    UNNotificationCategoryOptions::CustomDismissAction,
+                )
+            })
+            .collect::<Vec<_>>();
+        NSSet::from_retained_slice(&categories)
     }
 
     pub(super) fn notification_request(
-        notification_id: &str,
-        title: &str,
-        body: &str,
+        delivery: &super::BackgroundReminderDeliveryRequest,
     ) -> Retained<UNNotificationRequest> {
         let content = UNMutableNotificationContent::new();
-        content.setTitle(&NSString::from_str(title));
-        content.setBody(&NSString::from_str(body));
+        content.setTitle(&NSString::from_str(&delivery.title));
+        content.setSubtitle(&NSString::from_str(&delivery.subtitle));
+        content.setBody(&NSString::from_str(&delivery.body));
         let sound = match facets_host::notification_sound() {
             Some(name) => UNNotificationSound::soundNamed(&NSString::from_str(name)),
             None => UNNotificationSound::defaultSound(),
         };
         content.setSound(Some(&sound));
-        content.setCategoryIdentifier(&NSString::from_str(
-            if notification_id.starts_with(facets_runtime::REMINDER_NOTIFICATION_PREFIX) {
-                REMINDER_NOTIFICATION_CATEGORY_ID
-            } else {
-                BACKGROUND_NOTIFICATION_CATEGORY_ID
-            },
-        ));
+        content.setCategoryIdentifier(&NSString::from_str(delivery.category));
         UNNotificationRequest::requestWithIdentifier_content_trigger(
-            &NSString::from_str(notification_id),
+            &NSString::from_str(&delivery.notification_id),
             &content,
             None,
         )
@@ -818,12 +807,10 @@ mod macos {
         fn submit(
             &self,
             handoff: &NativeHostHandoffLease<'_>,
-            notification_id: &str,
-            title: &str,
-            body: &str,
+            content: &super::BackgroundReminderDeliveryRequest,
         ) -> Result<SubmissionConfirmation, &'static str> {
             let center = UNUserNotificationCenter::currentNotificationCenter();
-            let request = notification_request(notification_id, title, body);
+            let request = notification_request(content);
             Ok(
                 super::super::background_notification_submission::submit_notification(
                     handoff,
@@ -837,6 +824,19 @@ mod macos {
         fn withdraw_pending(&self) {
             UNUserNotificationCenter::currentNotificationCenter()
                 .removeAllPendingNotificationRequests();
+        }
+
+        fn time_zone(&self) -> String {
+            NSTimeZone::localTimeZone().name().to_string()
+        }
+
+        fn twenty_four_hour(&self) -> bool {
+            NSDateFormatter::dateFormatFromTemplate_options_locale(
+                &NSString::from_str("j"),
+                0,
+                Some(&NSLocale::autoupdatingCurrentLocale()),
+            )
+            .is_some_and(|format| !format.to_string().contains('a'))
         }
 
         fn clear_reminder(&self, notification_id: &str) -> Result<(), &'static str> {
@@ -989,10 +989,10 @@ mod tests {
         fn submit(
             &self,
             _handoff: &NativeHostHandoffLease<'_>,
-            notification_id: &str,
-            title: &str,
-            body: &str,
+            content: &facets_runtime::BackgroundReminderDeliveryRequest,
         ) -> Result<SubmissionConfirmation, &'static str> {
+            let (notification_id, title, body) =
+                (&content.notification_id, &content.title, &content.body);
             {
                 let mut failures = self.transient_submission_failures.lock().unwrap();
                 if *failures > 0 {
@@ -1530,9 +1530,8 @@ mod tests {
                         "product-retry".into(),
                         Some(grant.space_id.clone()),
                         Some("/home".into()),
-                        "Product retry".into(),
-                        "Recover automatically".into(),
-                        None,
+                        facets_runtime::Notice::SyncConflict,
+                        false,
                     )
                     .unwrap();
             }
@@ -1878,7 +1877,7 @@ mod tests {
                     bridge
                         .submitted()
                         .iter()
-                        .map(|(title, _)| title.as_str())
+                        .map(|(title, _)| title.split(" at ").next().unwrap_or_default())
                         .collect::<Vec<_>>(),
                     vec!["Private b"],
                     "a removed intent must not cross the final permission handoff"
@@ -1953,8 +1952,8 @@ mod tests {
                 )
                 .await;
                 assert_eq!(
-                    bridge.submitted().last().unwrap().0,
-                    "Fresh c",
+                    bridge.submitted().last().unwrap().0.split(" at ").next(),
+                    Some("Fresh c"),
                     "fresh requests must interrupt a 32-second retry wait"
                 );
             } else if mode == "denied" {
@@ -1981,7 +1980,7 @@ mod tests {
                     bridge
                         .submitted()
                         .iter()
-                        .map(|(title, _)| title.as_str())
+                        .map(|(title, _)| title.split(" at ").next().unwrap_or_default())
                         .collect::<Vec<_>>(),
                     vec!["Private a"],
                     "committed siblings must fire while another write keeps failing"
@@ -2076,7 +2075,7 @@ mod tests {
                         bridge
                             .submitted()
                             .iter()
-                            .filter(|(submitted, _)| submitted == title)
+                            .filter(|(submitted, _)| submitted.split(" at ").next() == Some(title))
                             .count(),
                         2
                     );
@@ -2108,8 +2107,16 @@ mod tests {
             #[cfg(target_os = "macos")]
             if mode == "native-dismiss" {
                 let submitted = bridge.submitted.lock().unwrap()[0].clone();
-                let request =
-                    super::macos::notification_request(&submitted.0, &submitted.1, &submitted.2);
+                let request = super::macos::notification_request(
+                    &facets_runtime::BackgroundReminderDeliveryRequest {
+                        notification_id: submitted.0.clone(),
+                        title: submitted.1,
+                        subtitle: String::new(),
+                        body: submitted.2,
+                        category: facets_runtime::AlertKind::Reminder.category(),
+                        presentation: facets_runtime::BackgroundNotificationPresentation::Full,
+                    },
+                );
                 let categories = super::macos::notification_categories();
                 assert!(categories.iter().any(|category| category.identifier() == request.content().categoryIdentifier()
                     && category.options().contains(objc2_user_notifications::UNNotificationCategoryOptions::CustomDismissAction)),

@@ -23,7 +23,9 @@ pub use facets_runtime_foundation::runtime_capabilities::RuntimeYdocMaintenanceA
 
 pub(crate) use facets_runtime_foundation::runtime_capabilities::RuntimeReplayDiagnosticsAccess;
 
-pub(crate) use facets_runtime_foundation::runtime_capabilities::RuntimeReceivedSpaceUpdates;
 pub(crate) use facets_runtime_foundation::runtime_capabilities::RuntimeRemoteChangePresentation;
 pub(crate) use facets_runtime_foundation::runtime_capabilities::RuntimeSyncProgressCourierAccess;
 pub(crate) use facets_runtime_foundation::runtime_capabilities::RuntimeSyncProgressReportingAccess;
+pub(crate) use facets_runtime_foundation::runtime_capabilities::{
+    ReceivedSpacePage, RuntimeReceivedSpaceUpdates,
+};

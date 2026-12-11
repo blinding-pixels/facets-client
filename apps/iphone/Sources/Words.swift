@@ -31,6 +31,27 @@ enum SyncWords {
     }
 }
 
+enum UpdateWords {
+    static func notice(_ sync: SyncStatusDto?, times: Times) -> String? {
+        guard let sync else { return nil }
+        let day = sync.updateDeadline.map { times.words(Instant.date(ms: $0.stopsSyncingAtUnixMs), .day) }
+        if sync.servicePhase == .updateRequired {
+            let stopped = day.map { "Your changes stopped syncing on \($0)." } ?? "Your changes stopped syncing."
+            return "A new version of Facets is out. \(stopped) Update to send them. The update is free."
+        }
+        guard let deadline = sync.updateDeadline, let day else { return nil }
+        return "A new version of Facets is out. Your changes stop syncing \(daysLeft(deadline.daysLeft)), on \(day). The update is free."
+    }
+
+    private static func daysLeft(_ days: UInt32) -> String {
+        switch days {
+        case 0: "today"
+        case 1: "tomorrow"
+        default: "in \(days) days"
+        }
+    }
+}
+
 enum SpaceWords {
     static func refusal(_ reason: SpaceRefusalReasonDto) -> String {
         switch reason {

@@ -1,5 +1,4 @@
 use super::{
-    estimated_encrypted_file_size,
     file_content_decrypt::{
         decrypt_file_frames_to_writer, file_frame_layouts, FileFrameDecryptFailure, FileFrameLayout,
     },
@@ -232,7 +231,7 @@ fn validate_frame_download_capability(
     rendition_plaintext_size_bytes: u64,
     layout: &FileFrameLayout,
 ) -> Result<(), FilesRuntimeError> {
-    let expected_object_size = estimated_encrypted_file_size(rendition_plaintext_size_bytes)
+    let expected_object_size = facets_crypto::encrypted_file_revision_size(rendition_plaintext_size_bytes)
         .ok_or_else(|| remote_materialization_unavailable(RemoteFileMaterializationStage::DownloadCapability,crate::RuntimeDiagnosticErrorClass::FILES_MATERIALIZATION_REMOTE_MATERIALIZATION_VALIDATE_FRAME_DOWNLOAD_CAPABILITY_EXPECTED_OBJECT_SIZE_1))?;
     let diagnostic = if capability.file_id != relay_file_id {
         Some(crate::RuntimeDiagnosticErrorClass::FILES_MATERIALIZATION_REMOTE_MATERIALIZATION_VALIDATE_FRAME_DOWNLOAD_CAPABILITY_FILE_ID_INVALID_1)

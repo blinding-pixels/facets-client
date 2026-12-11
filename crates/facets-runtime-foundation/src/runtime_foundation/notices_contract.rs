@@ -14,14 +14,12 @@ pub struct NoticesContents {
 }
 
 impl NoticesContents {
-    pub fn syncs_to_every_device(notice: &AccountNotification) -> bool {
-        notice.entity_kind.as_deref() == Some("space-invite")
-            || notice.reason == "account-recovered"
-    }
-
     pub fn from_notices(notices: impl IntoIterator<Item = AccountNotification>) -> Self {
         let mut by_id = BTreeMap::<String, AccountNotification>::new();
-        for notice in notices.into_iter().filter(Self::syncs_to_every_device) {
+        for notice in notices
+            .into_iter()
+            .filter(AccountNotification::syncs_to_every_device)
+        {
             match by_id.get_mut(&notice.notification_id) {
                 Some(known) => {
                     known.read_at = match (known.read_at.take(), notice.read_at) {

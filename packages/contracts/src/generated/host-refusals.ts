@@ -10,7 +10,7 @@ export type DataBackupUnavailableReasonDto = "unlock-required" | "opening" | "co
 
 export type DeliveredInviteDiscoveryUnavailableReasonDto = "account-verification-required" | "account-verification-unavailable" | "account-session-invalid" | "account-session-expired" | "account-link-required" | "local-store-locked" | "local-store-not-open" | "local-unlock-required" | "cloud-session-required" | "relay-unavailable" | "facets-relay-url-not-configured" | "identity-assertion-required" | "identity-assertion-invalid" | "invite-invalid" | "sync-epoch-mismatch" | "store-unavailable";
 
-export type DocumentMarkdownUnavailableReasonDto = "authority-unavailable" | "unsupported-file-type" | "file-too-large" | "read-failed" | "write-failed" | "attachments-incomplete";
+export type DocumentFileUnavailableReasonDto = "authority-unavailable" | "unsupported-file-type" | "file-too-large" | "read-failed" | "write-failed" | "attachments-incomplete" | "print-failed";
 
 export type FilesUnavailableReasonDto = "locked" | "deferred" | "picker-dismissed" | "materialization-required" | "too-large" | "quota-denied" | "upload-denied" | "delete-denied" | "provider-denied" | "cloud-denied" | "cloud-unavailable" | "original-uploading" | "space-closed" | "unavailable";
 
@@ -289,11 +289,12 @@ export const openSpaceBillingUnavailableReasonDispositions: Record<OpenSpaceBill
 	"billing-management-unavailable": "none",
 };
 
-export const documentMarkdownUnavailableReasonDispositions: Record<DocumentMarkdownUnavailableReasonDto, RefusalDispositionDto> = {
+export const documentFileUnavailableReasonDispositions: Record<DocumentFileUnavailableReasonDto, RefusalDispositionDto> = {
 	"authority-unavailable": "act",
 	"unsupported-file-type": "act",
 	"file-too-large": "act",
 	"read-failed": "act",
 	"write-failed": "act",
 	"attachments-incomplete": "act",
+	"print-failed": "act",
 };

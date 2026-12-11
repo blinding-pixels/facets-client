@@ -58,6 +58,7 @@ export interface DocumentEditorRuntimeController {
   destroy: () => void;
   refreshEditable: () => void;
   exportMarkdown: (fileEmbedLinks?: ReadonlyMap<string, MarkdownFileEmbedLink>) => string | null;
+  currentDocument: () => ProseMirrorNode | null;
   fileEmbedIds: () => string[];
   focusAnchor: (comment: DocumentCommentRecord) => "resolved" | "unresolved";
   focusDocumentStart: () => void;
@@ -219,6 +220,7 @@ export const mountDocumentEditor = ({
     refreshEditable: () => view?.setProps({}),
     exportMarkdown: (fileEmbedLinks) =>
       view ? serializeMarkdownDocument(view.state.doc, fileEmbedLinks) : null,
+    currentDocument: () => view?.state.doc ?? null,
     fileEmbedIds: () => (view ? fileEmbedIdsInDocument(view.state.doc) : []),
     focusAnchor: (comment) => {
       if (!view) {

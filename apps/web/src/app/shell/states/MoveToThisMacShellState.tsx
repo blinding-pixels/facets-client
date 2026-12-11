@@ -1,4 +1,5 @@
 import { ShellStateFrame } from "./ShellStateFrame";
+import { devicePlatform } from "../../../platform/shell";
 import { BusyButton } from "../../../ui/BusyButton";
 
 interface MoveToThisMacShellStateProps {
@@ -14,7 +15,7 @@ export const MoveToThisMacShellState = ({
 }: MoveToThisMacShellStateProps) => (
   <ShellStateFrame
     heading="Your Facets data is ready to move here"
-    description="Sign in to Facets in the browser, then enter your recovery phrase. This Mac becomes your Facets Mac and your other Mac stops opening your data."
+    description={`Sign in to Facets in the browser, then enter your recovery phrase. ${devicePlatform.ThisDevice} becomes your Facets ${devicePlatform.deviceNoun} and ${devicePlatform.otherDevice} stops opening your data.`}
     actions={
       <div className="grid gap-xs">
         <BusyButton

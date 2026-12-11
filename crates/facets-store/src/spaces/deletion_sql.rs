@@ -195,6 +195,14 @@ fn delete_file_rows(
         params![space_id.as_str()],
     )?;
     connection.execute(
+        "DELETE FROM made_share_links WHERE space_id = ?1 OR scope_id = ?1",
+        params![space_id.as_str()],
+    )?;
+    connection.execute(
+        "DELETE FROM share_link_revocations WHERE scope_id = ?1",
+        params![space_id.as_str()],
+    )?;
+    connection.execute(
         "DELETE FROM file_access_sessions
          WHERE scope_id = ?1
             OR file_id IN (SELECT file_id FROM file_manifest_rows WHERE space_id = ?1 OR scope_id = ?1)

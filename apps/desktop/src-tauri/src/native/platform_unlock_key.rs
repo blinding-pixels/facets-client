@@ -1,13 +1,22 @@
 use facets_host::{PlatformUnlockKey, PlatformUnlockOperation, PlatformUnlockTransportFailure};
 use facets_runtime::Zeroizing;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use std::ffi::CString;
 #[cfg(target_os = "macos")]
-use std::{ffi::CString, os::raw::c_char};
+use std::os::raw::c_char;
+
+#[cfg(target_os = "windows")]
+use crate::native::windows::platform_unlock_key::{
+    facets_platform_unlock_key_cancel_before, facets_platform_unlock_key_create,
+    facets_platform_unlock_key_discard_all, facets_platform_unlock_key_free_string,
+    facets_platform_unlock_key_sign_challenge, facets_platform_unlock_key_unwrap,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct NativePlatformUnlockKey;
 
 impl PlatformUnlockKey for NativePlatformUnlockKey {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     fn perform(
         &self,
         operation: PlatformUnlockOperation,
@@ -38,7 +47,7 @@ impl PlatformUnlockKey for NativePlatformUnlockKey {
         .ok_or(PlatformUnlockTransportFailure::NoResponse)
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     fn perform(
         &self,
         _operation: PlatformUnlockOperation,
@@ -48,12 +57,12 @@ impl PlatformUnlockKey for NativePlatformUnlockKey {
         Err(PlatformUnlockTransportFailure::UnsupportedPlatform)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     fn cancel_before(&self, cancel_epoch: u64) {
         unsafe { facets_platform_unlock_key_cancel_before(cancel_epoch) };
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     fn cancel_before(&self, _cancel_epoch: u64) {}
 }
 

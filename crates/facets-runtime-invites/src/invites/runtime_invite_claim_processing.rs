@@ -1376,7 +1376,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
     ) -> Result<(), InviteAdmissionRefusal> {
         let invite_id = admission_invite.invite_id.clone();
         let invite_id = invite_id.as_str();
-        let _admission_timing = self.diagnostics.begin_runtime_admission_timing(invite_id);
+        let admission_timing = self.diagnostics.begin_runtime_admission_timing(invite_id);
         if self.host.sync_egress_stopped() {
             return Err(InviteAdmissionRefusal::Gate(
                 crate::SyncGateRefusal::SyncServiceUnavailable,
@@ -1541,6 +1541,7 @@ impl<H: InviteOrchestrationRuntimeHost + ?Sized> RuntimeInviteOrchestration<'_, 
                 .membership_active_observed_at_unix_ms
                 .is_some()
             {
+                admission_timing.discard();
                 let marker = self
                     .host
                     .claimed_invite_join_bootstrap_repair_input(self.store, invite_id)?;
